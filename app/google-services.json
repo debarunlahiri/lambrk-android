@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "593099810882",
+    "project_id": "lambrk-b5a90",
+    "storage_bucket": "lambrk-b5a90.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:593099810882:android:3c0474336b84209ef6e5db",
+        "android_client_info": {
+          "package_name": "com.lambrk.android"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "593099810882-1t2k6s3tvc6pn5mie6184pe82p785st9.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.lambrk.android",
+            "certificate_hash": "a012f55a0531f38077376be2860eca98de213d3f"
+          }
+        },
+        {
+          "client_id": "593099810882-r8q074iqbogivo74n1gf4ug81pvrg80p.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBOqRIW1kcwoGjEGS6cNG2lelOPbs6q1aY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "593099810882-r8q074iqbogivo74n1gf4ug81pvrg80p.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

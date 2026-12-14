@@ -1,0 +1,25 @@
+package com.lambrk.android.core.network.api
+
+import com.lambrk.android.core.network.dto.*
+import retrofit2.http.*
+
+interface FeedApi {
+    @GET("api/feed")
+    suspend fun feed(
+        @Query("limit") limit: Int = 20,
+        @Query("sortBy") sortBy: String? = null,
+        @Query("fromFollowingOnly") fromFollowingOnly: Boolean? = null,
+    ): FeedResponseDto
+
+    @GET("api/feed/hot")
+    suspend fun hot(@Query("limit") limit: Int = 20): FeedResponseDto
+
+    @GET("api/feed/new")
+    suspend fun new(@Query("limit") limit: Int = 20): FeedResponseDto
+
+    @GET("api/feed/top")
+    suspend fun top(@Query("limit") limit: Int = 20, @Query("timePeriod") timePeriod: String = "all"): FeedResponseDto
+
+    @GET("api/feed/discover")
+    suspend fun discover(@Query("limit") limit: Int = 20): FeedResponseDto
+}

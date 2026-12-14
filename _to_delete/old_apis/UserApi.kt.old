@@ -1,0 +1,57 @@
+package com.lambrk.android.core.network.api
+
+import com.lambrk.android.core.network.dto.*
+import retrofit2.http.*
+
+interface UserApi {
+    @GET("api/users/me")
+    suspend fun me(): UserDto
+
+    @PUT("api/users/me")
+    suspend fun updateMe(@Body body: UpdateUserRequestDto): UserDto
+
+    @GET("api/users/username/{username}")
+    suspend fun byUsername(@Path("username") username: String): UserDto
+
+    @GET("api/users/me/privacy")
+    suspend fun privacy(): PrivacySettingsDto
+
+    @PUT("api/users/me/privacy")
+    suspend fun updatePrivacy(@Body body: Map<String, Boolean>): PrivacySettingsDto
+
+    @POST("api/users/{id}/follow")
+    suspend fun follow(@Path("id") id: String, @Query("source") source: String = "profile")
+
+    @DELETE("api/users/{id}/follow")
+    suspend fun unfollow(@Path("id") id: String)
+
+    @GET("api/users/{id}/followers")
+    suspend fun followers(@Path("id") id: String, @Query("page") page: Int, @Query("size") size: Int = 20): PageDto<UserDto>
+
+    @GET("api/users/{id}/following")
+    suspend fun following(@Path("id") id: String, @Query("page") page: Int, @Query("size") size: Int = 20): PageDto<UserDto>
+
+    @GET("api/users/{id}/friends")
+    suspend fun friends(@Path("id") id: String, @Query("page") page: Int, @Query("size") size: Int = 20): PageDto<UserDto>
+
+    @POST("api/users/{id}/friend-request")
+    suspend fun sendFriendRequest(@Path("id") id: String, @Body body: FriendRequestBodyDto = FriendRequestBodyDto())
+
+    @DELETE("api/users/{id}/friend-request")
+    suspend fun cancelFriendRequest(@Path("id") id: String)
+
+    @POST("api/users/{id}/friend-request/accept")
+    suspend fun acceptFriendRequest(@Path("id") id: String)
+
+    @POST("api/users/{id}/friend-request/decline")
+    suspend fun declineFriendRequest(@Path("id") id: String)
+
+    @DELETE("api/users/{id}/friend")
+    suspend fun removeFriend(@Path("id") id: String)
+
+    @GET("api/users/me/friend-requests/incoming")
+    suspend fun incomingFriendRequests(@Query("page") page: Int = 0, @Query("size") size: Int = 20): PageDto<FriendRequestDto>
+
+    @DELETE("api/users/{id}")
+    suspend fun deleteAccount(@Path("id") id: String)
+}

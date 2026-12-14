@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Plain HTTP is allowed to every host, in debug and release builds, so the app can reach:
+   - the Lightsail server (http://65.2.206.215:4400)
+   - your Mac on the local network (AppConfig.LOCAL_IP, any 192.168.x.x / 10.x.x.x address)
+   - the emulator host alias 10.0.2.2 and localhost
+  Android can't whitelist IP ranges, so a base-config is the only way to cover changing LAN IPs.
+  Once the server has a domain with HTTPS, set cleartextTrafficPermitted="false" here and keep
+  a <domain-config> only for the local hosts you still need.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

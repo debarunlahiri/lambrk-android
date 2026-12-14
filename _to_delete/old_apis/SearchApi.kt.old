@@ -1,0 +1,18 @@
+package com.lambrk.android.core.network.api
+
+import com.lambrk.android.core.network.dto.*
+import retrofit2.http.*
+
+interface SearchApi {
+    @GET("api/search/{type}")
+    suspend fun search(
+        @Path("type") type: String, // all | posts | users | communities | comments
+        @Query("query") query: String,
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 20,
+        @Query("sort") sort: String = "RELEVANCE",
+    ): SearchResponseDto
+
+    @GET("api/search/suggestions")
+    suspend fun suggestions(@Query("query") query: String, @Query("type") type: String = "posts"): List<String>
+}

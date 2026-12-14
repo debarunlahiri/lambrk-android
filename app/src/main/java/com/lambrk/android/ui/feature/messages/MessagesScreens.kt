@@ -1,0 +1,171 @@
+package com.lambrk.android.ui.feature.messages
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.outlined.Message
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lambrk.android.domain.model.Conversation
+import com.lambrk.android.ui.base.CollectEvents
+import com.lambrk.android.ui.components.*
+import com.lambrk.android.ui.navigation.AppNavigator
+import com.lambrk.android.ui.theme.Lambrk
+import com.lambrk.android.ui.util.timeAgo
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MessagesScreen(nav: AppNavigator, vm: ConversationsViewModel = hiltViewModel()) {
+    val list by vm.conversations.collectAsStateWithLifecycle()
+    val s by vm.state.collectAsStateWithLifecycle()
+    val c = Lambrk.colors
+    var newChat by rememberSaveable { mutableStateOf(false) }
+    // Nobody to reply to yet: offer people to message straight away, once.
+    var offered by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(s.emptyInbox) {
+        if (s.emptyInbox && !offered) { offered = true; newChat = true }
+    }
+    // No socket yet: keep the inbox current while it is on screen.
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) { vm.refresh(); delay(10_000) }
+        }
+    }
+    CollectEvents(vm.events, nav)
+
+    var query by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf(InboxFilter.ALL) }
+    val shown = list.filter { conv ->
+        when (filter) {
+            InboxFilter.ALL -> true
+            InboxFilter.UNREAD -> conv.unreadCount > 0
+            InboxFilter.GROUPS -> conv.isGroup
+        } && (query.isBlank() || conv.title.contains(query.trim(), true) ||
+            conv.members.any { it.username.contains(query.trim(), true) || it.displayName.contains(query.trim(), true) })
+    }
+
+    Scaffold(
+        topBar = {
+            LambrkTopBar("Messages", onBack = nav::back) {
+                IconButton(onClick = { newChat = true }) { Icon(Fa.Pen, "New message", Modifier.size(20.dp)) }
+            }
+        },
+    ) { padding ->
+        PullToRefreshBox(isRefreshing = s.loading && list.isNotEmpty(), onRefresh = vm::refresh, modifier = Modifier.padding(padding).fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
+                if (list.isNotEmpty()) {
+                    item(key = "search") {
+                        TextField(
+                            value = query, onValueChange = { query = it }, placeholder = { Text("Search chats", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            leadingIcon = { Icon(Fa.Search, null, Modifier.size(16.dp)) },
+                            trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Fa.Close, "Clear", Modifier.size(14.dp)) } },
+                            singleLine = true, shape = RoundedCornerShape(24.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = c.surface, unfocusedContainerColor = c.surface,
+                                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                            ),
+                        )
+                    }
+                    item(key = "filters") {
+                        Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            InboxFilter.entries.forEach { option -> PillChip(option.label, filter == option, { filter = option }) }
+                        }
+                    }
+                }
+                when {
+                    s.loading && list.isEmpty() -> item { LoadingState() }
+                    s.error != null && list.isEmpty() -> item { ErrorState(s.error!!, vm::refresh) }
+                    list.isEmpty() -> item {
+                        EmptyState(
+                            "Your inbox is chilling", "No chats yet. Find someone cool and slide into their DMs", EmptyArt.Messages,
+                            actionLabel = "New message", onAction = { newChat = true },
+                        )
+                    }
+                    shown.isEmpty() -> item { Text("No chats match.", color = c.muted, modifier = Modifier.padding(24.dp)) }
+                    else -> items(shown, key = { it.conversationId }) { conv ->
+                        ConversationRow(conv) { nav.conversation(conv.conversationId) }
+                    }
+                }
+            }
+        }
+    }
+
+    if (newChat) {
+        NewMessageSheet(
+            onDismiss = { newChat = false },
+            onChat = { username -> newChat = false; nav.chat(username) },
+            onGroupCreated = { id -> newChat = false; nav.conversation(id) },
+        )
+    }
+}
+
+private enum class InboxFilter(val label: String) { ALL("All"), UNREAD("Unread"), GROUPS("Groups") }
+
+@Composable
+private fun ConversationRow(conv: Conversation, onClick: () -> Unit) {
+    val c = Lambrk.colors
+    val unread = conv.unreadCount > 0
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (conv.isGroup) {
+            // Two faces overlapping say "group" at a glance.
+            Box(Modifier.size(56.dp)) {
+                conv.members.getOrNull(1)?.let { UserAvatar(it, 38.dp, Modifier.align(Alignment.TopEnd)) }
+                conv.members.getOrNull(0)?.let {
+                    UserAvatar(it, 40.dp, Modifier.align(Alignment.BottomStart).border(2.dp, c.background, CircleShape))
+                }
+            }
+        } else {
+            Avatar(conv.members.firstOrNull()?.avatarUrl, conv.title.take(2).uppercase(), 56.dp)
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                if (conv.isGroup) conv.title else conv.members.firstOrNull()?.displayName ?: conv.title,
+                style = MaterialTheme.typography.titleMedium, fontWeight = if (unread) FontWeight.ExtraBold else FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            val preview = conv.lastMessage?.let { if (conv.lastMessageMine) "You: $it" else it } ?: "Say hi"
+            Text(
+                preview, style = MaterialTheme.typography.bodyMedium, color = if (unread) c.foreground else c.muted,
+                fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            Text(timeAgo(conv.lastMessageAt), color = if (unread) c.foreground else c.muted, style = MaterialTheme.typography.labelSmall)
+            Spacer(Modifier.height(6.dp))
+            when {
+                unread -> Badge(containerColor = c.accent, contentColor = c.onAccent) { Text(if (conv.unreadCount > 99) "99+" else "${conv.unreadCount}") }
+                conv.muted -> Text("Muted", color = c.muted, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}

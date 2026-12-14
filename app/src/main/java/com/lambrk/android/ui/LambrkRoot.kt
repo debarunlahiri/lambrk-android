@@ -1,0 +1,514 @@
+package com.lambrk.android.ui
+
+import com.lambrk.android.ui.components.Fa
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
+import com.lambrk.android.ui.components.LambrkSnackbarHost
+import com.lambrk.android.ui.components.MediaSnackbarVisuals
+import com.lambrk.android.ui.components.UploadProgressPill
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Login
+import androidx.compose.material.icons.automirrored.outlined.Message
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.GroupAdd
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
+import com.lambrk.android.MainActivity
+import com.lambrk.android.core.push.PushNavigation
+import com.lambrk.android.ui.feature.accounts.AccountsViewModel
+import com.lambrk.android.ui.feature.accounts.SaveLoginDialog
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.lambrk.android.core.realtime.RealtimeManager
+import com.lambrk.android.domain.model.User
+import com.lambrk.android.domain.repository.AuthRepository
+import com.lambrk.android.ui.base.LocalSnackbar
+import com.lambrk.android.ui.components.LocalSharePost
+import com.lambrk.android.ui.components.LocalShareProfile
+import com.lambrk.android.ui.feature.share.ShareItem
+import com.lambrk.android.ui.feature.share.toShareItem
+import com.lambrk.android.ui.feature.share.ShareSheet
+import com.lambrk.android.ui.components.BrandText
+import com.lambrk.android.ui.components.UserAvatar
+import com.lambrk.android.ui.feature.auth.AuthBottomSheet
+import com.lambrk.android.ui.feature.auth.SetupScreen
+import com.lambrk.android.ui.feature.bookmarks.BookmarksScreen
+import com.lambrk.android.ui.feature.community.CommunityScreen
+import com.lambrk.android.ui.feature.community.CreateCommunityScreen
+import com.lambrk.android.ui.feature.compose.ComposeScreen
+import com.lambrk.android.ui.feature.explore.DiscoverScreen
+import com.lambrk.android.ui.feature.explore.ExploreScreen
+import com.lambrk.android.ui.feature.files.FilesScreen
+import com.lambrk.android.ui.feature.home.HomeScreen
+import com.lambrk.android.ui.feature.home.HotScreen
+import com.lambrk.android.ui.feature.loopmix.LoopMixScreen
+import com.lambrk.android.ui.feature.messages.ChatScreen
+import com.lambrk.android.ui.feature.messages.MessagesScreen
+import com.lambrk.android.ui.feature.notifications.NotificationsScreen
+import com.lambrk.android.ui.feature.post.PostDetailScreen
+import com.lambrk.android.ui.feature.profile.EditProfileScreen
+import com.lambrk.android.ui.feature.profile.ProfileScreen
+import com.lambrk.android.ui.feature.profile.SocialScreen
+import com.lambrk.android.ui.feature.search.SearchScreen
+import com.lambrk.android.ui.feature.settings.SettingsScreen
+import com.lambrk.android.ui.navigation.AppNavigator
+import com.lambrk.android.ui.navigation.BookmarksRoute
+import com.lambrk.android.ui.navigation.ChatRoute
+import com.lambrk.android.ui.navigation.CommunityRoute
+import com.lambrk.android.ui.navigation.ComposeRoute
+import com.lambrk.android.ui.feature.compose.LoopMixUploadScreen
+import com.lambrk.android.ui.navigation.ComposeKind
+import com.lambrk.android.ui.navigation.CreateCommunityRoute
+import com.lambrk.android.ui.navigation.DiscoverRoute
+import com.lambrk.android.ui.navigation.EditProfileRoute
+import com.lambrk.android.ui.navigation.ExploreRoute
+import com.lambrk.android.ui.navigation.FilesRoute
+import com.lambrk.android.ui.navigation.HomeRoute
+import com.lambrk.android.ui.navigation.HotRoute
+import com.lambrk.android.ui.navigation.LoginRoute
+import com.lambrk.android.ui.navigation.LoopMixRoute
+import com.lambrk.android.ui.navigation.LoopMixPlayerRoute
+import com.lambrk.android.ui.navigation.MessagesRoute
+import com.lambrk.android.ui.navigation.NotificationsRoute
+import com.lambrk.android.ui.navigation.PostRoute
+import com.lambrk.android.ui.navigation.ProfileRoute
+import com.lambrk.android.ui.navigation.RegisterRoute
+import com.lambrk.android.ui.navigation.SearchRoute
+import com.lambrk.android.ui.navigation.SettingsRoute
+import com.lambrk.android.ui.navigation.SetupRoute
+import com.lambrk.android.ui.navigation.SocialRoute
+import com.lambrk.android.ui.navigation.UserRoute
+import com.lambrk.android.ui.navigation.isTab
+import com.lambrk.android.ui.navigation.lambrkEnter
+import com.lambrk.android.ui.navigation.lambrkExit
+import com.lambrk.android.ui.navigation.lambrkPopEnter
+import com.lambrk.android.ui.navigation.lambrkPopExit
+import com.lambrk.android.ui.theme.Lambrk
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class RootViewModel @Inject constructor(
+    authRepository: AuthRepository,
+    realtime: RealtimeManager,
+    val uploads: com.lambrk.android.core.upload.UploadManager,
+) : ViewModel() {
+    val user: StateFlow<User?> = authRepository.currentUser
+    val unreadNotifications: StateFlow<Int> = realtime.unreadNotifications
+    val unreadMessages: StateFlow<Int> = realtime.unreadMessages
+    val pendingSetup = authRepository.pendingSetup
+}
+
+private fun NavDestination?.isTopLevel() = this != null && isTab()
+
+@Composable
+fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewModel = hiltViewModel()) {
+    val controller = rememberNavController()
+    val nav = remember(controller) { AppNavigator(controller) }
+    val user by vm.user.collectAsStateWithLifecycle()
+    val unreadNotifications by vm.unreadNotifications.collectAsStateWithLifecycle()
+    val unreadMessages by vm.unreadMessages.collectAsStateWithLifecycle()
+    val entry by controller.currentBackStackEntryAsState()
+    val destination = entry?.destination
+    val snackbar = remember { SnackbarHostState() }
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    val loggedIn = user != null
+
+    // Every screen holds data for one account, so switching starts the app afresh.
+    val context = LocalContext.current
+    var shownUserId by rememberSaveable { mutableStateOf(user?.id) }
+    LaunchedEffect(user?.id) {
+        val previous = shownUserId
+        val current = user?.id
+        shownUserId = current
+        if (previous != null && current != null && previous != current) {
+            context.startActivity(
+                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+            )
+        }
+    }
+    // A new account's setup step must survive that restart.
+    val pendingSetup by vm.pendingSetup.collectAsStateWithLifecycle()
+    LaunchedEffect(loggedIn, pendingSetup) {
+        if (loggedIn && pendingSetup != null) controller.navigate(SetupRoute) { launchSingleTop = true }
+    }
+
+    // A tapped notification, once its account is the one signed in.
+    val pushed by PushNavigation.target.collectAsStateWithLifecycle()
+    LaunchedEffect(pushed, user?.id) {
+        val target = pushed ?: return@LaunchedEffect
+        if (user?.id != target.userId) return@LaunchedEffect
+        val conversationId = target.conversationId
+        val postId = target.postId
+        val username = target.username
+        when {
+            conversationId != null -> nav.conversation(conversationId)
+            postId != null -> nav.post(postId)
+            username != null -> nav.user(username)
+            else -> nav.open(NotificationsRoute)
+        }
+        PushNavigation.done()
+    }
+
+    // Upload results (published or failed) arrive here whatever screen the user is on.
+    val uploading by vm.uploads.active.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) {
+        vm.uploads.events.collect { event ->
+            launch {
+                when (event) {
+                    is com.lambrk.android.core.upload.UploadEvent.Published -> {
+                        val result = snackbar.showSnackbar(
+                            MediaSnackbarVisuals(event.message, event.thumbnail, isError = false, actionLabel = if (event.postId != null || event.storyUserId != null) "View" else null),
+                        )
+                        if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                            val postId = event.postId
+                            val storyUserId = event.storyUserId
+                            when {
+                                storyUserId != null -> nav.open(com.lambrk.android.ui.navigation.StoryViewerRoute(storyUserId))
+                                postId == null -> Unit
+                                event.isLoopMix -> nav.open(com.lambrk.android.ui.navigation.LoopMixPlayerRoute(postId))
+                                else -> nav.post(postId)
+                            }
+                        }
+                    }
+                    is com.lambrk.android.core.upload.UploadEvent.Failed -> {
+                        val result = snackbar.showSnackbar(
+                            MediaSnackbarVisuals("Upload failed: ${event.message}. Saved to drafts.", event.thumbnail, isError = true, actionLabel = "Drafts"),
+                        )
+                        if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) nav.open(com.lambrk.android.ui.navigation.DraftsRoute)
+                    }
+                }
+            }
+        }
+    }
+
+    // Screens that need an account open the sign-in sheet when signed out.
+    fun guarded(route: Any) = if (loggedIn) nav.open(route) else nav.login()
+
+    var sharing by remember { mutableStateOf<ShareItem?>(null) }
+    CompositionLocalProvider(
+        LocalSnackbar provides snackbar,
+        LocalSharePost provides { post -> sharing = post.toShareItem() },
+        LocalShareProfile provides { profile -> sharing = profile.toShareItem() },
+    ) {
+        ModalNavigationDrawer(
+            drawerState = drawer,
+            gesturesEnabled = destination?.hasRoute<HomeRoute>() == true || drawer.isOpen,
+            drawerContent = {
+                AppDrawer(user, unreadMessages) { route ->
+                    scope.launch { drawer.close() }
+                    when (route) {
+                        is BookmarksRoute, is MessagesRoute, is FilesRoute, is SettingsRoute -> guarded(route)
+                        else -> nav.open(route)
+                    }
+                }
+            },
+        ) {
+            Scaffold(
+                snackbarHost = { LambrkSnackbarHost(snackbar) },
+                bottomBar = {
+                    // Shown on top-level tabs only. No slide: up/down motion is reserved for bottom sheets.
+                    if (destination.isTopLevel()) {
+                        BottomBar(destination, loggedIn, unreadNotifications) { route ->
+                            when (route) {
+                                is ComposeRoute -> guarded(route)
+                                is LoginRoute, is RegisterRoute -> nav.open(route)
+                                // Home is the start destination: popping back to it is enough. Navigating to it with
+                                // restoreState would restore the stack just saved *under* Home (e.g. LoopMix).
+                                is HomeRoute -> if (!controller.popBackStack<HomeRoute>(inclusive = false, saveState = true)) {
+                                    controller.navigate(HomeRoute) { launchSingleTop = true }
+                                }
+                                else -> controller.navigate(route) {
+                                    popUpTo(HomeRoute) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            }
+                        }
+                    }
+                },
+                contentWindowInsets = WindowInsets(0),
+            ) { padding ->
+                Box(Modifier.fillMaxSize()) {
+                NavHost(
+                    navController = controller,
+                    startDestination = HomeRoute,
+                    enterTransition = lambrkEnter,
+                    exitTransition = lambrkExit,
+                    popEnterTransition = lambrkPopEnter,
+                    popExitTransition = lambrkPopExit,
+                    modifier = Modifier
+                        .padding(bottom = padding.calculateBottomPadding())
+                        .background(MaterialTheme.colorScheme.background),
+                ) {
+                    composable<HomeRoute> {
+                        HomeScreen(
+                            nav = nav,
+                            unreadMessages = unreadMessages,
+                            isLoggedIn = loggedIn,
+                            user = user,
+                            onOpenDrawer = { scope.launch { drawer.open() } },
+                        )
+                    }
+                    composable<HotRoute> { HotScreen(nav) }
+                    composable<LoopMixRoute> { LoopMixScreen(nav) }
+                    composable<LoopMixPlayerRoute> { LoopMixScreen(nav) }
+                    composable<SetupRoute> { SetupScreen(onFinished = nav::resetToHome) }
+                    composable<ExploreRoute> { ExploreScreen(nav) }
+                    composable<DiscoverRoute> { DiscoverScreen(nav) }
+                    composable<SearchRoute> { SearchScreen(nav) }
+                    composable<PostRoute> { PostDetailScreen(nav) }
+                    composable<ComposeRoute> { entry ->
+                        // LoopMix gets its own Reels-style flow; posts and regular videos use the composer.
+                        when (entry.toRoute<ComposeRoute>().kind) {
+                            ComposeKind.LOOPMIX -> LoopMixUploadScreen(nav, user)
+                            ComposeKind.STORY -> com.lambrk.android.ui.feature.stories.StoryCreateScreen(nav)
+                            else -> ComposeScreen(nav, user)
+                        }
+                    }
+                    composable<com.lambrk.android.ui.navigation.StoryViewerRoute> {
+                        com.lambrk.android.ui.feature.stories.StoryViewerScreen(nav)
+                    }
+                    composable<CreateCommunityRoute> { CreateCommunityScreen(nav) }
+                    composable<com.lambrk.android.ui.navigation.DraftsRoute> { com.lambrk.android.ui.feature.drafts.DraftsScreen(nav) }
+                    composable<CommunityRoute> { CommunityScreen(nav) }
+                    composable<NotificationsRoute> { NotificationsScreen(nav) }
+                    composable<MessagesRoute> { MessagesScreen(nav) }
+                    composable<ChatRoute> { ChatScreen(nav) }
+                    composable<BookmarksRoute> { BookmarksScreen(nav) }
+                    composable<ProfileRoute> { ProfileScreen(nav, showBack = false) }
+                    composable<UserRoute> { ProfileScreen(nav, showBack = true) }
+                    composable<SocialRoute> { SocialScreen(nav) }
+                    composable<SettingsRoute> { SettingsScreen(nav) }
+                    composable<EditProfileRoute> { EditProfileScreen(nav) }
+                    composable<FilesRoute> { FilesScreen(nav) }
+                }
+                UploadProgressPill(uploading, Modifier.align(Alignment.TopCenter).statusBarsPadding())
+            }
+            }
+        }
+
+        val savePrompt by accountsVm.savePrompt.collectAsStateWithLifecycle()
+        savePrompt?.let { asking ->
+            // Wait until signing in (and new-account setup) is out of the way.
+            if (nav.authSheet == null && pendingSetup == null) {
+                SaveLoginDialog(asking, onSave = accountsVm::saveCurrent, onDecline = accountsVm::declineSave)
+            }
+        }
+
+        sharing?.let { item -> ShareSheet(item, onDismiss = { sharing = null }) }
+
+        nav.authSheet?.let { mode ->
+            AuthBottomSheet(
+                initialMode = mode,
+                initialUsername = nav.authUsername,
+                onDismiss = nav::dismissAuth,
+                onDone = nav::afterAuth,
+            )
+        }
+    }
+}
+
+// ─── Bottom navigation (Material 3 NavigationBar with pill indicators) ───
+// Home · LoopMix · Explore · Notifications/Hot · Profile/Sign in. Create lives in the Home top bar.
+
+private data class BarItem(
+    val label: String,
+    val icon: ImageVector,
+    val selectedIcon: ImageVector,
+    val route: Any,
+    val selected: Boolean,
+    val badge: Int = 0,
+)
+
+@Composable
+private fun BottomBar(
+    destination: NavDestination?,
+    loggedIn: Boolean,
+    unread: Int,
+    onNavigate: (Any) -> Unit,
+) {
+    val c = Lambrk.colors
+    val left = listOf(
+        BarItem("Home", Fa.Home, Fa.Home, HomeRoute, destination?.hasRoute<HomeRoute>() == true),
+        BarItem("LoopMix", Fa.PlayCircle, Fa.PlayCircleSolid, LoopMixRoute, destination?.hasRoute<LoopMixRoute>() == true),
+    )
+    val right = if (loggedIn) {
+        listOf(
+            BarItem("Alerts", Fa.Bell, Fa.BellSolid, NotificationsRoute, destination?.hasRoute<NotificationsRoute>() == true, unread),
+            BarItem("Profile", Fa.User, Fa.UserSolid, ProfileRoute, destination?.hasRoute<ProfileRoute>() == true),
+        )
+    } else {
+        listOf(
+            BarItem("Hot", Fa.Fire, Fa.Fire, HotRoute, destination?.hasRoute<HotRoute>() == true),
+            BarItem("Sign in", Fa.SignIn, Fa.SignIn, LoginRoute, selected = false),
+        )
+    }
+    val itemColors = NavigationBarItemDefaults.colors(
+        selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        selectedTextColor = c.foreground,
+        indicatorColor = c.accent.copy(alpha = 0.18f),
+        unselectedIconColor = c.muted,
+        unselectedTextColor = c.muted,
+    )
+
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp) {
+        left.forEach { BarNavItem(it, itemColors, onNavigate) }
+        BarNavItem(
+            BarItem("Explore", Fa.Compass, Fa.CompassSolid, ExploreRoute, destination?.hasRoute<ExploreRoute>() == true),
+            itemColors,
+            onNavigate,
+        )
+        right.forEach { BarNavItem(it, itemColors, onNavigate) }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.BarNavItem(
+    item: BarItem,
+    colors: androidx.compose.material3.NavigationBarItemColors,
+    onNavigate: (Any) -> Unit,
+) {
+    NavigationBarItem(
+        selected = item.selected,
+        onClick = { onNavigate(item.route) },
+        icon = {
+            BadgedBox(badge = { if (item.badge > 0) Badge { Text(if (item.badge > 99) "99+" else "${item.badge}") } }) {
+                Icon(if (item.selected) item.selectedIcon else item.icon, contentDescription = item.label)
+            }
+        },
+        label = {
+            Text(
+                item.label,
+                fontWeight = if (item.selected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        colors = colors,
+    )
+}
+
+// ─── Drawer (mirrors the web sidebar, minus Docs) ───
+
+@Composable
+private fun AppDrawer(user: User?, unreadMessages: Int, onNavigate: (Any) -> Unit) {
+    val c = Lambrk.colors
+    ModalDrawerSheet(
+        drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
+    ) {
+        Column(Modifier.padding(20.dp)) {
+            BrandText("Lambrk", MaterialTheme.typography.headlineMedium)
+            Spacer(Modifier.height(16.dp))
+            if (user != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { onNavigate(ProfileRoute) }) {
+                    UserAvatar(user, 44.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(user.displayName, fontWeight = FontWeight.Bold)
+                        Text("@${user.username}", color = c.muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+        val items = buildList<Triple<String, ImageVector, Any>> {
+            add(Triple("Discover", Fa.Sparkle, DiscoverRoute))
+            add(Triple("Hot", Fa.Fire, HotRoute))
+            add(Triple("Search", Fa.Search, SearchRoute()))
+            add(Triple("Create community", Fa.UserPlus, CreateCommunityRoute))
+            if (user != null) {
+                add(Triple("Messages", Fa.Message, MessagesRoute))
+                add(Triple("Bookmarks", Fa.Bookmark, BookmarksRoute))
+                add(Triple("My files", Fa.Folder, FilesRoute))
+                add(Triple("Settings", Fa.Settings, SettingsRoute))
+            } else {
+                add(Triple("Sign in", Fa.SignIn, LoginRoute))
+                add(Triple("Create account", Fa.UserPlus, RegisterRoute))
+            }
+        }
+        items.forEach { (label, icon, route) ->
+            NavigationDrawerItem(
+                label = { Text(label) },
+                icon = { Icon(icon, null) },
+                badge = { if (route == MessagesRoute && unreadMessages > 0) Badge { Text("$unreadMessages") } },
+                selected = false,
+                onClick = { onNavigate(route) },
+                shape = RoundedCornerShape(50),
+                modifier = Modifier.padding(horizontal = 12.dp),
+            )
+        }
+    }
+}

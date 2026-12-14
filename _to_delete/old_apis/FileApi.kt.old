@@ -1,0 +1,29 @@
+package com.lambrk.android.core.network.api
+
+import com.lambrk.android.core.network.dto.*
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
+import retrofit2.http.*
+
+interface FileApi {
+    @Multipart
+    @POST("api/files/upload")
+    suspend fun upload(
+        @Part files: List<MultipartBody.Part>,
+        @Part("type") type: RequestBody,
+        @Part("isPublic") isPublic: RequestBody,
+        @Part("isNSFW") isNsfw: RequestBody,
+    ): List<FileDto>
+
+    @GET("api/files")
+    suspend fun mine(@Query("page") page: Int, @Query("size") size: Int = 30): PageDto<FileDto>
+
+    @GET("api/files/type/{type}")
+    suspend fun byType(@Path("type") type: String, @Query("page") page: Int, @Query("size") size: Int = 30): PageDto<FileDto>
+
+    @GET("api/files/stats")
+    suspend fun stats(): FileStatsDto
+
+    @DELETE("api/files/{id}")
+    suspend fun delete(@Path("id") id: String)
+}

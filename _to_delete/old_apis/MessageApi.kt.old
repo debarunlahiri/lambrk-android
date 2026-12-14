@@ -1,0 +1,27 @@
+package com.lambrk.android.core.network.api
+
+import com.lambrk.android.core.network.dto.*
+import retrofit2.http.*
+
+interface MessageApi {
+    @GET("api/messages/conversations")
+    suspend fun conversations(@Query("page") page: Int = 0, @Query("size") size: Int = 30): PageDto<ConversationDto>
+
+    @GET("api/messages/conversations/{username}")
+    suspend fun open(@Path("username") username: String): ConversationDto
+
+    @GET("api/messages/{conversationId}")
+    suspend fun messages(@Path("conversationId") conversationId: String, @Query("page") page: Int, @Query("size") size: Int = 30): PageDto<ChatMessageDto>
+
+    @POST("api/messages")
+    suspend fun send(@Body body: SendMessageRequestDto): ChatMessageDto
+
+    @PUT("api/messages/{id}/read")
+    suspend fun markRead(@Path("id") id: String)
+
+    @DELETE("api/messages/{id}")
+    suspend fun delete(@Path("id") id: String)
+
+    @GET("api/messages/unread/count")
+    suspend fun unreadCount(): Int
+}
