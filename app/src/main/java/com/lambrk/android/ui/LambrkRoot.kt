@@ -343,6 +343,7 @@ fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewMode
                     composable<CreateCommunityRoute> { CreateCommunityScreen(nav) }
                     composable<com.lambrk.android.ui.navigation.DraftsRoute> { com.lambrk.android.ui.feature.drafts.DraftsScreen(nav) }
                     composable<CommunityRoute> { CommunityScreen(nav) }
+                    composable<com.lambrk.android.ui.navigation.EditCommunityRoute> { com.lambrk.android.ui.feature.community.EditCommunityScreen(nav) }
                     composable<NotificationsRoute> { NotificationsScreen(nav) }
                     composable<MessagesRoute> { MessagesScreen(nav) }
                     composable<ChatRoute> { ChatScreen(nav) }

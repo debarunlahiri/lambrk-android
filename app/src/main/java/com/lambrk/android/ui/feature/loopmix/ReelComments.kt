@@ -1,5 +1,7 @@
 package com.lambrk.android.ui.feature.loopmix
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -230,7 +232,7 @@ fun ReelCommentsSheet(
                     OutlinedTextField(
                         value = s.draft,
                         onValueChange = vm::onDraft,
-                        placeholder = { Text("Add a comment…", color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), placeholder = { Text("Add a comment…", color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         shape = RoundedCornerShape(24.dp),
                         maxLines = 4,
                         colors = OutlinedTextFieldDefaults.colors(

@@ -71,6 +71,11 @@ interface CommunityRepository {
         isPublic: Boolean, isRestricted: Boolean, isOver18: Boolean, categoryIds: List<String>,
         icon: Uri?, banner: Uri?,
     ): Result<Community>
+    suspend fun update(
+        communityId: String, title: String, description: String, sidebarText: String,
+        isPublic: Boolean, isRestricted: Boolean, isOver18: Boolean,
+    ): Result<Community>
+    suspend fun uploadImages(communityId: String, icon: Uri?, banner: Uri?): Result<Unit>
     suspend fun setSubscribed(communityId: String, subscribed: Boolean): Result<Unit>
     suspend fun mySubscriptions(): Result<List<Community>>
     suspend fun categories(): Result<List<Category>>

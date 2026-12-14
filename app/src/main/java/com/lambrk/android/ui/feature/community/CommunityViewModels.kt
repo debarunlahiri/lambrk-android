@@ -13,6 +13,7 @@ import com.lambrk.android.domain.repository.PostRepository
 import com.lambrk.android.ui.base.BaseViewModel
 import com.lambrk.android.ui.base.PostsViewModel
 import com.lambrk.android.ui.navigation.CommunityRoute
+import com.lambrk.android.ui.navigation.EditCommunityRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -68,6 +69,14 @@ class CommunityViewModel @Inject constructor(
         }
     }
 
+    /** Re-reads the header quietly, e.g. after coming back from editing. */
+    fun refreshDetails() {
+        if (_state.value.community == null) return
+        viewModelScope.launch {
+            communityRepository.byName(name).onSuccess { c -> _state.update { it.copy(community = c) } }
+        }
+    }
+
     fun toggleJoin() = requireLogin("join communities") {
         val c = _state.value.community ?: return@requireLogin
         val target = !c.isSubscribed
@@ -102,6 +111,12 @@ data class CreateCommunityState(
     val saving: Boolean = false,
     val error: String? = null,
     val createdName: String? = null,
+    // Only used when editing an existing community.
+    val id: String? = null,
+    val iconUrl: String? = null,
+    val bannerUrl: String? = null,
+    val loading: Boolean = false,
+    val saved: Boolean = false,
 ) {
     val nameValid get() = Regex("^[A-Za-z0-9_]{3,21}$").matches(name)
     val canSubmit get() = nameValid && title.isNotBlank() && description.isNotBlank() && !saving
@@ -138,7 +153,60 @@ class CreateCommunityViewModel @Inject constructor(
                 s.name, s.title, s.description, s.sidebar, s.isPublic, s.isRestricted, s.isOver18,
                 s.selectedCategories.toList(), s.icon, s.banner,
             )
-                .onSuccess { c -> _state.update { it.copy(saving = false, createdName = c.name) } }
+                .onSuccess { c ->
+                    // The community exists now, so a failed image upload mustn't look like a failed create.
+                    if (s.icon != null || s.banner != null) {
+                        communityRepository.uploadImages(c.id, s.icon, s.banner)
+                            .onFailure { message("Community created, but the images didn't upload. Add them from Edit community.") }
+                    }
+                    _state.update { it.copy(saving = false, createdName = c.name) }
+                }
+                .onFailure { e -> _state.update { it.copy(saving = false, error = e.message) } }
+        }
+    }
+}
+
+@HiltViewModel
+class EditCommunityViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val communityRepository: CommunityRepository,
+    authRepository: AuthRepository,
+) : BaseViewModel(authRepository) {
+
+    private val name = savedStateHandle.toRoute<EditCommunityRoute>().name
+    private val _state = MutableStateFlow(CreateCommunityState(name = name, loading = true))
+    val state: StateFlow<CreateCommunityState> = _state.asStateFlow()
+
+    init { load() }
+
+    fun load() {
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null) }
+            communityRepository.byName(name)
+                .onSuccess { c ->
+                    _state.update {
+                        it.copy(
+                            loading = false, id = c.id, title = c.title, description = c.description.orEmpty(),
+                            sidebar = c.sidebarText.orEmpty(), isPublic = c.isPublic, isRestricted = c.isRestricted,
+                            isOver18 = c.isOver18, iconUrl = c.iconUrl, bannerUrl = c.headerUrl,
+                        )
+                    }
+                }
+                .onFailure { e -> _state.update { it.copy(loading = false, error = e.message) } }
+        }
+    }
+
+    fun update(transform: (CreateCommunityState) -> CreateCommunityState) = _state.update { transform(it).copy(error = null) }
+
+    fun save() {
+        val s = _state.value
+        val id = s.id ?: return
+        if (s.saving || s.title.isBlank()) return
+        viewModelScope.launch {
+            _state.update { it.copy(saving = true, error = null) }
+            communityRepository.update(id, s.title, s.description, s.sidebar, s.isPublic, s.isRestricted, s.isOver18)
+                .mapCatching { communityRepository.uploadImages(id, s.icon, s.banner).getOrThrow() }
+                .onSuccess { _state.update { it.copy(saving = false, saved = true) } }
                 .onFailure { e -> _state.update { it.copy(saving = false, error = e.message) } }
         }
     }

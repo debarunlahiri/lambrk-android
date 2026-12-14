@@ -45,6 +45,9 @@ fun CommunityDto.toDomain() = Community(
     isOver18 = isOver18 == true,
     isSubscribed = isUserSubscribed == true,
     isModerator = isUserModerator == true,
+    isPublic = isPublic != false,
+    isRestricted = isRestricted == true,
+    creatorId = createdBy?.id,
     categories = categories.orEmpty().map { it.toDomain() },
     createdAt = createdAt,
 )

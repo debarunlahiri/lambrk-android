@@ -19,6 +19,17 @@ interface CommunityApi {
     @POST("api/communities")
     suspend fun create(@Body body: NodeCreateCommunityRequest): Envelope<NodeCommunityWrapperDto>
 
+    @PATCH("api/communities/{id}")
+    suspend fun update(@Path("id") id: String, @Body body: NodeUpdateCommunityRequest): Envelope<NodeCommunityWrapperDto>
+
+    @Multipart
+    @PUT("api/communities/{id}/icon")
+    suspend fun uploadIcon(@Path("id") id: String, @Part image: okhttp3.MultipartBody.Part): Envelope<NodeCommunityWrapperDto>
+
+    @Multipart
+    @PUT("api/communities/{id}/banner")
+    suspend fun uploadBanner(@Path("id") id: String, @Part image: okhttp3.MultipartBody.Part): Envelope<NodeCommunityWrapperDto>
+
     @POST("api/communities/{id}/subscribe")
     suspend fun join(@Path("id") id: String): Envelope<Unit>
 

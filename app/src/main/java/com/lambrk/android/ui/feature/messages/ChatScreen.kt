@@ -1,5 +1,7 @@
 package com.lambrk.android.ui.feature.messages
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -313,7 +315,7 @@ private fun Composer(
         ) { Icon(Fa.Plus, "Attach", Modifier.size(18.dp)) }
         Spacer(Modifier.width(8.dp))
         TextField(
-            value = draft, onValueChange = onDraft, placeholder = { Text("Message", maxLines = 1, overflow = TextOverflow.Ellipsis) }, maxLines = 5,
+            value = draft, onValueChange = onDraft, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), placeholder = { Text("Message", maxLines = 1, overflow = TextOverflow.Ellipsis) }, maxLines = 5,
             shape = RoundedCornerShape(24.dp),
             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
             colors = TextFieldDefaults.colors(

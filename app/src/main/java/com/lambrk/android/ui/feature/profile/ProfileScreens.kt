@@ -1,5 +1,7 @@
 package com.lambrk.android.ui.feature.profile
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -507,10 +509,10 @@ fun EditProfileScreen(nav: AppNavigator, vm: EditProfileViewModel = hiltViewMode
             }
             Column(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val shape = RoundedCornerShape(16.dp)
-                OutlinedTextField(s.displayName, { v -> vm.update { it.copy(displayName = v.take(50)) } }, label = { Text("Display name") }, singleLine = true, shape = shape, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(s.bio, { v -> vm.update { it.copy(bio = v.take(160)) } }, label = { Text("Bio") }, minLines = 3, shape = shape, modifier = Modifier.fillMaxWidth(),
+                OutlinedTextField(s.displayName, { v -> vm.update { it.copy(displayName = v.take(50)) } }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words), label = { Text("Display name") }, singleLine = true, shape = shape, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(s.bio, { v -> vm.update { it.copy(bio = v.take(160)) } }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), label = { Text("Bio") }, minLines = 3, shape = shape, modifier = Modifier.fillMaxWidth(),
                     supportingText = { Text("${s.bio.length}/160") })
-                OutlinedTextField(s.location, vm::onLocationChange, label = { Text("Location") }, singleLine = true, shape = shape, modifier = Modifier.fillMaxWidth(),
+                OutlinedTextField(s.location, vm::onLocationChange, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words), label = { Text("Location") }, singleLine = true, shape = shape, modifier = Modifier.fillMaxWidth(),
                     supportingText = s.placesError?.let { { Text(it) } })
                 if (s.places.isNotEmpty()) PlaceSuggestions(s.places, vm::onPlacePicked)
                 OutlinedTextField(s.website, { v -> vm.update { it.copy(website = v.take(100)) } }, label = { Text("Website") }, singleLine = true, shape = shape, modifier = Modifier.fillMaxWidth())

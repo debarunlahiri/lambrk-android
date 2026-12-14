@@ -38,6 +38,7 @@ object ComposeKind {
 @Serializable data object DraftsRoute
 @Serializable data object CreateCommunityRoute
 @Serializable data class CommunityRoute(val name: String)
+@Serializable data class EditCommunityRoute(val name: String)
 @Serializable data object NotificationsRoute
 @Serializable data object MessagesRoute
 /** A chat, opened by the other person's [username] or, for groups and the inbox, by [conversationId]. */

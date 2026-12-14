@@ -9,6 +9,7 @@ import com.lambrk.android.core.network.api.VoteApi
 import com.lambrk.android.core.network.dto.NodeCommunitiesDto
 import com.lambrk.android.core.network.dto.NodeCreateCommentRequest
 import com.lambrk.android.core.network.dto.NodeCreateCommunityRequest
+import com.lambrk.android.core.network.dto.NodeUpdateCommunityRequest
 import com.lambrk.android.core.network.dto.NodeVoteRequest
 import com.lambrk.android.core.network.dto.require
 import com.lambrk.android.data.mapper.toDomain
@@ -28,6 +29,7 @@ import javax.inject.Singleton
 @Singleton
 class CommunityRepositoryImpl @Inject constructor(
     private val api: CommunityApi,
+    private val uploader: com.lambrk.android.data.remote.UriUploader,
 ) : CommunityRepository {
 
     private val pager = CursorPager()
@@ -44,7 +46,7 @@ class CommunityRepositoryImpl @Inject constructor(
         api.byName(name).require().community.toLegacy().toDomain()
     }
 
-    /** The Node backend stores name, display name, description and visibility only. */
+    /** Images are uploaded afterwards with [uploadImages]; the backend has no categories. */
     override suspend fun create(
         name: String,
         title: String,
@@ -63,8 +65,30 @@ class CommunityRepositoryImpl @Inject constructor(
                 displayName = title.trim().ifBlank { name.trim() },
                 description = description.trim().ifBlank { null },
                 isPublic = isPublic,
+                rules = sidebarText.trim().ifBlank { null },
+                isRestricted = isRestricted,
+                isOver18 = isOver18,
             ),
         ).require().community.toLegacy().toDomain()
+    }
+
+    override suspend fun update(
+        communityId: String,
+        title: String,
+        description: String,
+        sidebarText: String,
+        isPublic: Boolean,
+        isRestricted: Boolean,
+        isOver18: Boolean,
+    ) = safeCall {
+        val request = NodeUpdateCommunityRequest(title.trim(), description.trim(), sidebarText.trim(), isPublic, isRestricted, isOver18)
+        api.update(communityId, request).require().community.toLegacy().toDomain()
+    }
+
+    override suspend fun uploadImages(communityId: String, icon: Uri?, banner: Uri?) = safeCall {
+        if (icon != null) api.uploadIcon(communityId, uploader.part("image", icon)).require()
+        if (banner != null) api.uploadBanner(communityId, uploader.part("image", banner)).require()
+        Unit
     }
 
     override suspend fun setSubscribed(communityId: String, subscribed: Boolean): Result<Unit> = safeCall {

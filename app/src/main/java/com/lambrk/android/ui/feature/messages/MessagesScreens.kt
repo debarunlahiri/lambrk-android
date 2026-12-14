@@ -1,5 +1,7 @@
 package com.lambrk.android.ui.feature.messages
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -79,7 +81,7 @@ fun MessagesScreen(nav: AppNavigator, vm: ConversationsViewModel = hiltViewModel
                 if (list.isNotEmpty()) {
                     item(key = "search") {
                         TextField(
-                            value = query, onValueChange = { query = it }, placeholder = { Text("Search chats", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            value = query, onValueChange = { query = it }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words), placeholder = { Text("Search chats", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             leadingIcon = { Icon(Fa.Search, null, Modifier.size(16.dp)) },
                             trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Fa.Close, "Clear", Modifier.size(14.dp)) } },
                             singleLine = true, shape = RoundedCornerShape(24.dp),

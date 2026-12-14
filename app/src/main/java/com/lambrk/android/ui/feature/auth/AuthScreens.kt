@@ -1,5 +1,6 @@
 package com.lambrk.android.ui.feature.auth
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import com.lambrk.android.ui.components.Fa
 import android.graphics.BitmapFactory
 import android.util.Base64
@@ -227,9 +228,10 @@ fun AuthBottomSheet(
                         AuthField("Username", s.username, vm::onUsername, error = s.fieldErrors["username"])
                         PasswordField("Password", s.password, vm::onPassword, onDone = vm::login, error = s.fieldErrors["password"])
                     } else if (s.step == 0) {
-                        AuthField("Your name", s.name, vm::onName)
+                        AuthField("Your name", s.name, vm::onName, capitalization = KeyboardCapitalization.Words)
                         AuthField(
                             label = "Bio (optional)",
+                            capitalization = KeyboardCapitalization.Sentences,
                             value = s.bio,
                             onChange = vm::onBio,
                             supporting = "${s.bio.length}/160",
@@ -488,6 +490,7 @@ private fun AuthField(
     value: String,
     onChange: (String) -> Unit,
     keyboardType: KeyboardType = KeyboardType.Text,
+    capitalization: KeyboardCapitalization = KeyboardCapitalization.None,
     error: String? = null,
     supporting: String? = null,
     imeAction: ImeAction = ImeAction.Next,
@@ -500,7 +503,7 @@ private fun AuthField(
         singleLine = true,
         isError = error != null,
         supportingText = (error ?: supporting)?.let { { Text(it) } },
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+        keyboardOptions = KeyboardOptions(capitalization = capitalization, keyboardType = keyboardType, imeAction = imeAction),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth(),

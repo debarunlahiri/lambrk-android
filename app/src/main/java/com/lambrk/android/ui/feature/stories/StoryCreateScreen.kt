@@ -1,5 +1,7 @@
 package com.lambrk.android.ui.feature.stories
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -119,7 +121,7 @@ fun StoryCreateScreen(nav: AppNavigator, vm: StoryCreateViewModel = hiltViewMode
                 OutlinedTextField(
                     value = s.caption,
                     onValueChange = vm::caption,
-                    placeholder = { Text("Add a caption...", color = Color.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), placeholder = { Text("Add a caption...", color = Color.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
                     colors = OutlinedTextFieldDefaults.colors(

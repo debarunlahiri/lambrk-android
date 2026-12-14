@@ -1,5 +1,7 @@
 package com.lambrk.android.ui.feature.share
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -158,7 +160,7 @@ fun ShareSheet(item: ShareItem, onDismiss: () -> Unit, vm: ShareViewModel = hilt
         Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(bottom = 12.dp)) {
             if (vm.signedIn) {
                 TextField(
-                    value = query, onValueChange = { query = it }, placeholder = { Text("Send to…", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    value = query, onValueChange = { query = it }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words), placeholder = { Text("Send to…", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     leadingIcon = { Icon(Fa.Search, null, Modifier.size(16.dp)) },
                     singleLine = true, shape = RoundedCornerShape(24.dp),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -188,7 +190,7 @@ fun ShareSheet(item: ShareItem, onDismiss: () -> Unit, vm: ShareViewModel = hilt
             if (s.selected.isNotEmpty()) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextField(
-                        value = note, onValueChange = { note = it.take(500) }, placeholder = { Text("Add a message", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        value = note, onValueChange = { note = it.take(500) }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), placeholder = { Text("Add a message", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         shape = RoundedCornerShape(16.dp), maxLines = 3, modifier = Modifier.fillMaxWidth(),
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = c.surface, unfocusedContainerColor = c.surface,

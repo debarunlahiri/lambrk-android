@@ -1,5 +1,7 @@
 package com.lambrk.android.ui.feature.post
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -146,7 +148,7 @@ private fun CommentComposer(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextField(
-                    value = draft, onValueChange = onDraft, placeholder = { Text("Add a comment…", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    value = draft, onValueChange = onDraft, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), placeholder = { Text("Add a comment…", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     modifier = Modifier.weight(1f).clip(RoundedCornerShape(24.dp)), maxLines = 4,
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = c.surface, unfocusedContainerColor = c.surface,

@@ -1,5 +1,7 @@
 package com.lambrk.android.ui.feature.compose
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -87,7 +89,7 @@ fun ComposeScreen(nav: AppNavigator, me: User?, vm: ComposeViewModel = hiltViewM
                         Text("@${me?.username ?: "username"}", color = c.muted, style = MaterialTheme.typography.bodySmall)
                         TextField(
                             value = s.content, onValueChange = vm::onContent,
-                            placeholder = { Text(s.placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), placeholder = { Text(s.placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Light),
                             modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp),
                             colors = TextFieldDefaults.colors(

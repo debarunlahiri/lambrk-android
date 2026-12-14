@@ -56,6 +56,9 @@ data class Community(
     val isOver18: Boolean,
     val isSubscribed: Boolean,
     val isModerator: Boolean,
+    val isPublic: Boolean,
+    val isRestricted: Boolean,
+    val creatorId: String?,
     val categories: List<Category>,
     val createdAt: String?,
 )

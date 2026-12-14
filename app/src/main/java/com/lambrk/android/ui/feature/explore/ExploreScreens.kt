@@ -1,5 +1,7 @@
 package com.lambrk.android.ui.feature.explore
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
 import com.lambrk.android.ui.navigation.SearchRoute
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -52,7 +54,7 @@ fun ExploreScreen(nav: AppNavigator, vm: ExploreViewModel = hiltViewModel()) {
             LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
                 item {
                     OutlinedTextField(
-                        value = s.query, onValueChange = vm::onQuery, placeholder = { Text("Search Lambrk", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        value = s.query, onValueChange = vm::onQuery, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), placeholder = { Text("Search Lambrk", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         leadingIcon = { Icon(Fa.Search, null) },
                         trailingIcon = { if (s.query.isNotEmpty()) IconButton(onClick = { vm.onQuery("") }) { Icon(Fa.Close, "Clear") } },
                         singleLine = true, shape = RoundedCornerShape(24.dp),
@@ -70,7 +72,8 @@ fun ExploreScreen(nav: AppNavigator, vm: ExploreViewModel = hiltViewModel()) {
                         s.searching -> item { LoadingState() }
                         s.searchError != null -> item { ErrorState(s.searchError!!) }
                         results != null -> searchResults(results, s.query, nav, me, nav.postActions(vm)) { c ->
-                            if (c.isSubscribed) OutlinedButton(onClick = { vm.toggleJoin(c) }) { Text("Joined") }
+                            if (me != null && c.creatorId == me) OutlinedButton(onClick = { nav.community(c.name) }) { Text("Admin") }
+                            else if (c.isSubscribed) OutlinedButton(onClick = { vm.toggleJoin(c) }) { Text("Joined") }
                             else Button(onClick = { vm.toggleJoin(c) }) { Text("Join") }
                         }
                     }
@@ -94,7 +97,7 @@ fun ExploreScreen(nav: AppNavigator, vm: ExploreViewModel = hiltViewModel()) {
                         s.loading && s.trending.isEmpty() -> item { LoadingState() }
                         s.error != null && s.trending.isEmpty() -> item { ErrorState(s.error!!, vm::load) }
                         s.visibleTrending.isEmpty() -> item { EmptyState("Nothing trending yet", "The next big thing could start with you. Check back soon", EmptyArt.Explore) }
-                        else -> items(s.visibleTrending, key = { it.id }) { c -> CommunityItem(c, nav, vm) }
+                        else -> items(s.visibleTrending, key = { it.id }) { c -> CommunityItem(c, me, nav, vm) }
                     }
                 }
             }
@@ -103,9 +106,10 @@ fun ExploreScreen(nav: AppNavigator, vm: ExploreViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun CommunityItem(c: Community, nav: AppNavigator, vm: ExploreViewModel) {
+private fun CommunityItem(c: Community, me: String?, nav: AppNavigator, vm: ExploreViewModel) {
     CommunityRow(c, onClick = { nav.community(c.name) }) {
-        if (c.isSubscribed) OutlinedButton(onClick = { vm.toggleJoin(c) }) { Text("Joined") }
+        if (me != null && c.creatorId == me) OutlinedButton(onClick = { nav.community(c.name) }) { Text("Admin") }
+        else if (c.isSubscribed) OutlinedButton(onClick = { vm.toggleJoin(c) }) { Text("Joined") }
         else Button(onClick = { vm.toggleJoin(c) }) { Text("Join") }
     }
 }

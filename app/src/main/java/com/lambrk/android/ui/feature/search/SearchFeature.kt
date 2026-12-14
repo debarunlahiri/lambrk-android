@@ -1,5 +1,6 @@
 package com.lambrk.android.ui.feature.search
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -128,7 +129,7 @@ fun SearchScreen(nav: AppNavigator, vm: SearchViewModel = hiltViewModel()) {
                     leadingIcon = { Icon(Fa.Search, null) },
                     trailingIcon = { if (s.query.isNotEmpty()) IconButton(onClick = vm::clear) { Icon(Fa.Close, "Clear") } },
                     singleLine = true, shape = RoundedCornerShape(24.dp),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { vm.search() }),
                     modifier = Modifier.weight(1f).focusRequester(focus),
                 )

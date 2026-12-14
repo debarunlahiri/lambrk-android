@@ -90,7 +90,11 @@ data class NodeCommunityDto(
     val displayName: String? = null,
     val description: String? = null,
     val iconUrl: String? = null,
+    val bannerUrl: String? = null,
+    val rules: String? = null,
     val isPublic: Boolean = true,
+    val isRestricted: Boolean = false,
+    val isOver18: Boolean = false,
     val creator: NodeUserDto? = null,
     val postCount: Int? = null,
     val memberCount: Int? = null,
@@ -113,6 +117,19 @@ data class NodeCreateCommunityRequest(
     val displayName: String,
     val description: String? = null,
     val isPublic: Boolean = true,
+    val rules: String? = null,
+    val isRestricted: Boolean = false,
+    val isOver18: Boolean = false,
+)
+
+@Serializable
+data class NodeUpdateCommunityRequest(
+    val displayName: String,
+    val description: String,
+    val rules: String,
+    val isPublic: Boolean,
+    val isRestricted: Boolean,
+    val isOver18: Boolean,
 )
 
 // ─── Posts ───

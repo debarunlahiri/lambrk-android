@@ -1,5 +1,7 @@
 package com.lambrk.android.ui.feature.compose
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextOverflow
 import com.lambrk.android.ui.components.Fa
 import android.graphics.Bitmap
@@ -277,7 +279,7 @@ private fun ShareStep(
                     TextField(
                         value = state.content,
                         onValueChange = onCaption,
-                        placeholder = { Text("Write a caption… add #hashtags", color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), placeholder = { Text("Write a caption… add #hashtags", color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp),
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = Color.Transparent,
