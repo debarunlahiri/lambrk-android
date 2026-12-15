@@ -162,7 +162,7 @@ class ChatViewModel @Inject constructor(
             val latest = update.messages
             val known = _state.value.messages.mapTo(HashSet()) { it.id }
             _state.update { s ->
-                s.copy(messages = (latest + s.messages).distinctBy { it.id }.sortedByDescending { it.createdAt }, typing = update.typing)
+                s.copy(messages = (latest + s.messages).distinctBy { it.id }.sortedByDescending { it.createdAt }, typing = update.typing, members = update.members.ifEmpty { s.members })
             }
             if (latest.any { it.id !in known && it.senderUsername != me }) repo.markRead(id)
         }

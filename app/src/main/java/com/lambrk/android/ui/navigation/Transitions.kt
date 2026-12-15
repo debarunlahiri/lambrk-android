@@ -26,9 +26,9 @@ object LambrkMotion {
 fun NavDestination.tabIndex() = when {
     hasRoute<HomeRoute>() -> 0
     hasRoute<LoopMixRoute>() -> 1
-    hasRoute<ExploreRoute>() -> 2
+    hasRoute<MessagesRoute>() -> 2
+    hasRoute<ExploreRoute>() -> 3
     hasRoute<HotRoute>() -> 3
-    hasRoute<NotificationsRoute>() -> 3
     hasRoute<ProfileRoute>() -> 4
     else -> -1
 }

@@ -109,37 +109,35 @@ fun PostCard(
                     maxLines = if (expanded) Int.MAX_VALUE else 8, overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (post.media.isNotEmpty()) {
-                Spacer(Modifier.height(10.dp))
-                MediaGrid(post.media)
-            }
-            // Actions spread across the width, starting on the same line as the text.
-            Row(
-                Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp).offset(x = (-8).dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ActionButton(
-                    icon = if (post.userVote == Vote.LIKE) Fa.ThumbsUpSolid else Fa.ThumbsUp,
-                    label = compact(post.likeCount),
-                    tint = if (post.userVote == Vote.LIKE) c.accent else c.muted,
-                    description = "Like",
-                ) { actions.onVote(post, Vote.LIKE) }
-                ActionButton(
-                    icon = if (post.userVote == Vote.DISLIKE) Fa.ThumbsDownSolid else Fa.ThumbsDown,
-                    label = compact(post.dislikeCount),
-                    tint = if (post.userVote == Vote.DISLIKE) c.accent else c.muted,
-                    description = "Dislike",
-                ) { actions.onVote(post, Vote.DISLIKE) }
-                ActionButton(Fa.Comment, compact(post.commentCount), c.muted, "Comments") { actions.onOpen(post) }
-                ActionButton(
-                    icon = if (post.isBookmarked) Fa.BookmarkSolid else Fa.Bookmark,
-                    label = null,
-                    tint = if (post.isBookmarked) c.accent else c.muted,
-                    description = "Bookmark",
-                ) { actions.onBookmark(post) }
-                ActionButton(Fa.ShareAlt, null, c.muted, "Share") { share(post) }
-            }
+        }
+    }
+    // Actions spread from edge to edge. With each button's own 8 dp, the icons sit 16 dp in from the sides.
+    val footer = @Composable {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ActionButton(
+                icon = if (post.userVote == Vote.LIKE) Fa.ThumbsUpSolid else Fa.ThumbsUp,
+                label = compact(post.likeCount),
+                tint = if (post.userVote == Vote.LIKE) c.accent else c.muted,
+                description = "Like",
+            ) { actions.onVote(post, Vote.LIKE) }
+            ActionButton(
+                icon = if (post.userVote == Vote.DISLIKE) Fa.ThumbsDownSolid else Fa.ThumbsDown,
+                label = compact(post.dislikeCount),
+                tint = if (post.userVote == Vote.DISLIKE) c.accent else c.muted,
+                description = "Dislike",
+            ) { actions.onVote(post, Vote.DISLIKE) }
+            ActionButton(Fa.Comment, compact(post.commentCount), c.muted, "Comments") { actions.onOpen(post) }
+            ActionButton(
+                icon = if (post.isBookmarked) Fa.BookmarkSolid else Fa.Bookmark,
+                label = null,
+                tint = if (post.isBookmarked) c.accent else c.muted,
+                description = "Bookmark",
+            ) { actions.onBookmark(post) }
+            ActionButton(Fa.ShareAlt, null, c.muted, "Share") { share(post) }
         }
     }
 
@@ -170,18 +168,21 @@ fun PostCard(
                 avatar()
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    // Name, handle and time share one line; the handle gives way first.
+                    // Name on top, handle and time underneath.
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            post.author.displayName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false).clickable { actions.onAuthor(post.author.username) },
-                        )
-                        if (post.author.isVerified) { Spacer(Modifier.width(4.dp)); VerifiedBadge() }
-                        Text(
-                            " @${post.author.username}", color = c.muted, style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-                        )
-                        Text(" · ${timeAgo(post.createdAt)}", color = c.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    post.author.displayName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false).clickable { actions.onAuthor(post.author.username) },
+                                )
+                                if (post.author.isVerified) { Spacer(Modifier.width(4.dp)); VerifiedBadge() }
+                            }
+                            Text(
+                                "@${post.author.username} · ${timeAgo(post.createdAt)}", color = c.muted,
+                                style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                         Spacer(Modifier.width(4.dp))
                         more()
                     }
@@ -190,6 +191,11 @@ fun PostCard(
                 }
             }
         }
+        if (post.media.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            MediaCarousel(post.media)
+        }
+        footer()
         HorizontalDivider(color = c.border)
     }
 

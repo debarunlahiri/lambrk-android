@@ -134,6 +134,7 @@ fun NotificationsScreen(nav: AppNavigator, vm: NotificationsViewModel = hiltView
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = nav::back) { Icon(Fa.Back, "Back") }
             PageHeader("Your", "Notifications", "Stay up to date with your activity", Modifier.weight(1f))
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Fa.More, "More") }

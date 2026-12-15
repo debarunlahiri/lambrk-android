@@ -35,6 +35,7 @@ import com.lambrk.android.ui.base.CollectEvents
 import com.lambrk.android.ui.components.*
 import com.lambrk.android.ui.navigation.AppNavigator
 import com.lambrk.android.ui.theme.Lambrk
+import com.lambrk.android.ui.util.presence
 import com.lambrk.android.ui.util.timeAgo
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -71,7 +72,7 @@ fun MessagesScreen(nav: AppNavigator, vm: ConversationsViewModel = hiltViewModel
 
     Scaffold(
         topBar = {
-            LambrkTopBar("Messages", onBack = nav::back) {
+            LambrkTopBar("Messages") {
                 IconButton(onClick = { newChat = true }) { Icon(Fa.Pen, "New message", Modifier.size(20.dp)) }
             }
         },
@@ -144,7 +145,10 @@ private fun ConversationRow(conv: Conversation, onClick: () -> Unit) {
                 }
             }
         } else {
-            Avatar(conv.members.firstOrNull()?.avatarUrl, conv.title.take(2).uppercase(), 56.dp)
+            Avatar(
+                conv.members.firstOrNull()?.avatarUrl, conv.title.take(2).uppercase(), 56.dp,
+                Modifier.onlineDot(conv.members.firstOrNull()?.online == true),
+            )
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -159,6 +163,10 @@ private fun ConversationRow(conv: Conversation, onClick: () -> Unit) {
                 preview, style = MaterialTheme.typography.bodyMedium, color = if (unread) c.foreground else c.muted,
                 fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
+            val other = conv.members.firstOrNull().takeUnless { conv.isGroup }
+            presence(other?.online == true, other?.lastSeenAt)?.let {
+                Text(it, style = MaterialTheme.typography.labelSmall, color = if (other?.online == true) c.success else c.muted, maxLines = 1)
+            }
         }
         Spacer(Modifier.width(10.dp))
         Column(horizontalAlignment = Alignment.End) {

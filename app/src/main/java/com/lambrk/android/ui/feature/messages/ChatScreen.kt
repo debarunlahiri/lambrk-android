@@ -67,6 +67,7 @@ import com.lambrk.android.ui.components.*
 import com.lambrk.android.ui.feature.share.ForwardSheet
 import com.lambrk.android.ui.navigation.AppNavigator
 import com.lambrk.android.ui.theme.Lambrk
+import com.lambrk.android.ui.util.presence
 import com.lambrk.android.ui.util.fileSize
 import com.lambrk.android.ui.util.parseInstant
 import kotlinx.coroutines.delay
@@ -175,16 +176,19 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
                         Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(enabled = s.conversationId != null) { showDetails = true }.padding(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Avatar(if (s.isGroup) null else s.members.firstOrNull()?.avatarUrl, s.title.take(2).uppercase(), 40.dp)
+                        val other = s.members.firstOrNull().takeUnless { s.isGroup }
+                        Avatar(other?.avatarUrl, s.title.take(2).uppercase(), 40.dp, Modifier.onlineDot(other?.online == true))
                         Spacer(Modifier.width(10.dp))
                         Column {
-                            Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            // A person's name on top and their handle underneath.
+                            val displayName = if (s.isGroup) "" else s.members.firstOrNull()?.displayName.orEmpty()
+                            Text(displayName.ifBlank { name }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             val subtitle = when {
                                 s.typing.isNotEmpty() -> "typing…"
                                 s.isGroup -> "${s.members.size + 1} members"
-                                else -> s.members.firstOrNull()?.displayName.orEmpty()
+                                else -> listOfNotNull(name.takeIf { displayName.isNotBlank() }, presence(other?.online == true, other?.lastSeenAt)).joinToString(" · ")
                             }
-                            if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = c.muted, maxLines = 1)
+                            if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     IconButton(onClick = { showDetails = true }, enabled = s.conversationId != null) { Icon(Fa.More, "Chat details", Modifier.size(18.dp)) }
@@ -851,10 +855,16 @@ private fun ChatDetailsSheet(
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 20.dp)) {
             if (page == Details.MAIN) {
                 Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Avatar(if (s.isGroup) null else person?.avatarUrl, s.title.take(2).uppercase(), 80.dp)
+                    Avatar(
+                        if (s.isGroup) null else person?.avatarUrl, s.title.take(2).uppercase(), 80.dp,
+                        Modifier.onlineDot(!s.isGroup && person?.online == true, MaterialTheme.colorScheme.surfaceContainerLow),
+                    )
                     Spacer(Modifier.height(10.dp))
                     Text(if (s.isGroup) s.title else person?.displayName ?: s.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(if (s.isGroup) "${s.members.size + 1} members" else "@${s.title}", color = c.muted)
+                    presence(!s.isGroup && person?.online == true, person?.lastSeenAt.takeUnless { s.isGroup })?.let {
+                        Text(it, color = if (person?.online == true) c.success else c.muted, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
                 HorizontalDivider(color = c.border)
                 if (s.isGroup) SheetRow(Fa.Users, "Members", trailing = "${s.members.size + 1}") { page = Details.MEMBERS }

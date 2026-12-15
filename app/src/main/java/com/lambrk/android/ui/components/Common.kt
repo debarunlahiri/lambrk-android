@@ -1,5 +1,7 @@
 package com.lambrk.android.ui.components
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,6 +46,20 @@ fun Avatar(url: String?, initials: String, size: Dp = 40.dp, modifier: Modifier 
         if (!url.isNullOrBlank()) {
             AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
         }
+    }
+}
+
+/** A green dot on an avatar's lower right while that person is online; [ring] matches what is behind it. */
+@Composable
+fun Modifier.onlineDot(online: Boolean, ring: Color = MaterialTheme.colorScheme.background): Modifier {
+    if (!online) return this
+    val dot = Lambrk.colors.success
+    return drawWithContent {
+        drawContent()
+        val radius = size.minDimension * 0.13f
+        val center = Offset(size.width - radius * 1.2f, size.height - radius * 1.2f)
+        drawCircle(ring, radius * 1.4f, center)
+        drawCircle(dot, radius, center)
     }
 }
 

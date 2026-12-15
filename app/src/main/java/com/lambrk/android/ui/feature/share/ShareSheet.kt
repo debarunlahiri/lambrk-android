@@ -36,7 +36,9 @@ import com.lambrk.android.ui.components.Avatar
 import com.lambrk.android.ui.components.Fa
 import com.lambrk.android.ui.components.LoadingState
 import com.lambrk.android.ui.components.XLogo
+import com.lambrk.android.ui.components.onlineDot
 import com.lambrk.android.ui.theme.Lambrk
+import com.lambrk.android.ui.util.presence
 import compose.icons.FontAwesomeIcons
 import compose.icons.fontawesomeicons.Brands
 import compose.icons.fontawesomeicons.brands.FacebookF
@@ -55,6 +57,8 @@ data class ShareTarget(
     val avatarUrl: String?,
     val username: String? = null,
     val conversationId: String? = null,
+    val online: Boolean = false,
+    val lastSeenAt: String? = null,
 )
 
 data class ShareState(
@@ -86,7 +90,7 @@ class ShareViewModel @Inject constructor(
                     loading = false,
                     error = people.exceptionOrNull()?.message,
                     targets = groups.map { ShareTarget("g${it.conversationId}", it.title, null, conversationId = it.conversationId) } +
-                        people.getOrDefault(emptyList()).map { ShareTarget("u${it.user.id}", it.user.displayName, it.user.avatarUrl, username = it.user.username) },
+                        people.getOrDefault(emptyList()).map { ShareTarget("u${it.user.id}", it.user.displayName, it.user.avatarUrl, username = it.user.username, online = it.user.online, lastSeenAt = it.user.lastSeenAt) },
                 )
             }
         }
@@ -235,7 +239,11 @@ internal fun TargetCell(target: ShareTarget, selected: Boolean, onToggle: () -> 
                     Icon(Fa.Users, null, Modifier.size(24.dp))
                 }
             } else {
-                Avatar(target.avatarUrl, target.title.take(2).uppercase(), 58.dp)
+                Avatar(
+                    target.avatarUrl, target.title.take(2).uppercase(), 58.dp,
+                    // The tick takes this corner once picked.
+                    Modifier.onlineDot(target.online && !selected, MaterialTheme.colorScheme.surfaceContainerLow),
+                )
             }
             if (selected) {
                 Box(
@@ -246,6 +254,13 @@ internal fun TargetCell(target: ShareTarget, selected: Boolean, onToggle: () -> 
         }
         Spacer(Modifier.height(6.dp))
         Text(target.title, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        presence(target.online, target.lastSeenAt)?.let {
+            Text(
+                // The cell is narrow: "1 day ago" rather than "Last seen 1 day ago".
+                it.removePrefix("Last seen "), style = MaterialTheme.typography.labelSmall,
+                color = if (target.online) c.success else c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 

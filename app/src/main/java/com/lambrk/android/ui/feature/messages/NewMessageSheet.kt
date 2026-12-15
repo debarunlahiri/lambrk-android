@@ -29,6 +29,7 @@ import com.lambrk.android.domain.model.User
 import com.lambrk.android.domain.repository.MessageRepository
 import com.lambrk.android.ui.components.*
 import com.lambrk.android.ui.theme.Lambrk
+import com.lambrk.android.ui.util.presence
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -163,7 +164,7 @@ fun NewMessageSheet(
                                 .padding(horizontal = 20.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            UserAvatar(user, 44.dp)
+                            UserAvatar(user, 44.dp, Modifier.onlineDot(user.online, MaterialTheme.colorScheme.surfaceContainerLow))
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(user.displayName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -171,6 +172,9 @@ fun NewMessageSheet(
                                     listOfNotNull("@${user.username}", contact.relation).joinToString(" · "),
                                     color = c.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1,
                                 )
+                                presence(user.online, user.lastSeenAt)?.let {
+                                    Text(it, color = if (user.online) c.success else c.muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                                }
                             }
                             Surface(
                                 shape = CircleShape,

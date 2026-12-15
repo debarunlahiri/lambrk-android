@@ -48,6 +48,7 @@ import compose.icons.fontawesomeicons.solid.ChevronRight as SChevronRight
 import compose.icons.fontawesomeicons.solid.CloudUploadAlt as SCloudUploadAlt
 import compose.icons.fontawesomeicons.solid.Cog as SCog
 import compose.icons.fontawesomeicons.solid.Compass as SCompass
+import compose.icons.fontawesomeicons.solid.CommentDots as SCommentDots
 import compose.icons.fontawesomeicons.solid.EllipsisH as SEllipsisH
 import compose.icons.fontawesomeicons.solid.EllipsisV as SEllipsisV
 import compose.icons.fontawesomeicons.solid.ExchangeAlt as SExchangeAlt
@@ -148,6 +149,7 @@ object Fa {
     val Sparkle: ImageVector by lazy { FontAwesomeIcons.Solid.SMagic.sized() }
     val Plus: ImageVector by lazy { FontAwesomeIcons.Solid.SPlus.sized() }
     val Message: ImageVector by lazy { FontAwesomeIcons.Regular.RCommentDots.sized() }
+    val MessageSolid: ImageVector by lazy { FontAwesomeIcons.Solid.SCommentDots.sized() }
     val Upload: ImageVector by lazy { FontAwesomeIcons.Solid.SCloudUploadAlt.sized() }
     val Swap: ImageVector by lazy { FontAwesomeIcons.Solid.SExchangeAlt.sized() }
     val Shield: ImageVector by lazy { FontAwesomeIcons.Solid.SShieldAlt.sized() }

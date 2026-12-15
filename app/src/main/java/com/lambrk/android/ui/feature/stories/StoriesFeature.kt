@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -52,9 +53,17 @@ import javax.inject.Inject
 class StoryTrayViewModel @Inject constructor(
     private val stories: StoryRepository,
     private val auth: AuthRepository,
+    uploads: com.lambrk.android.core.upload.UploadManager,
 ) : ViewModel() {
     private val _items = MutableStateFlow<List<StoryTrayItem>>(emptyList())
     val items: StateFlow<List<StoryTrayItem>> = _items.asStateFlow()
+
+    init {
+        // A story just posted gets its ring straight away, without leaving Home.
+        viewModelScope.launch {
+            uploads.events.collect { if (it is com.lambrk.android.core.upload.UploadEvent.Published && it.storyUserId != null) refresh() }
+        }
+    }
 
     fun refresh() {
         if (auth.currentUser.value == null) { _items.value = emptyList(); return }
@@ -80,7 +89,11 @@ fun StoryTray(me: User?, nav: AppNavigator, onAdd: () -> Unit, vm: StoryTrayView
                 label = "Your story",
                 initials = me.initials,
                 avatarUrl = me.avatarUrl,
-                ring = if (mine != null) RingStyle.SEEN else RingStyle.NONE,
+                ring = when {
+                    mine == null -> RingStyle.NONE
+                    mine.hasUnseen -> RingStyle.UNSEEN
+                    else -> RingStyle.SEEN
+                },
                 showPlus = true,
                 onClick = { if (mine != null) nav.open(StoryViewerRoute(me.id)) else onAdd() },
                 onPlusClick = onAdd,
@@ -101,6 +114,11 @@ fun StoryTray(me: User?, nav: AppNavigator, onAdd: () -> Unit, vm: StoryTrayView
 
 private enum class RingStyle { NONE, SEEN, UNSEEN }
 
+/** The ring round a story you haven't watched; it ends on its first colour so there is no seam. */
+private val NewStoryRing = Brush.sweepGradient(
+    listOf(Color(0xFFFEDA75), Color(0xFFFA7E1E), Color(0xFFD62976), Color(0xFF962FBF), Color(0xFF4F5BD5), Color(0xFFD62976), Color(0xFFFEDA75)),
+)
+
 @Composable
 private fun StoryBubble(
     label: String,
@@ -119,7 +137,7 @@ private fun StoryBubble(
     ) {
         Box(Modifier.size(68.dp), contentAlignment = Alignment.Center) {
             val ringModifier = when (ring) {
-                RingStyle.UNSEEN -> Modifier.border(3.dp, c.accent, CircleShape)
+                RingStyle.UNSEEN -> Modifier.border(3.dp, NewStoryRing, CircleShape)
                 RingStyle.SEEN -> Modifier.border(2.dp, c.border, CircleShape)
                 RingStyle.NONE -> Modifier
             }
@@ -183,7 +201,7 @@ class StoryViewerViewModel @Inject constructor(
     }
 
     fun seen(story: Story) {
-        if (_state.value.isMe || story.seen) return
+        if (story.seen) return
         viewModelScope.launch { stories.markViewed(story.id) }
     }
 

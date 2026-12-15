@@ -70,7 +70,10 @@ class MessageRepositoryImpl @Inject constructor(
 
     override suspend fun people() = safeCall {
         api.people().require().people.map {
-            Contact(NodeUserDto(it.id, it.username, it.displayName, it.avatarUrl).toLegacy().toDomain(), it.relation)
+            Contact(
+                NodeUserDto(it.id, it.username, it.displayName, it.avatarUrl, online = it.online, lastSeenAt = it.lastSeenAt).person(),
+                it.relation,
+            )
         }
     }
 
@@ -99,7 +102,8 @@ class MessageRepositoryImpl @Inject constructor(
 
     override suspend fun latest(conversationId: String) = safeCall {
         val page = api.messages(conversationId).require()
-        ChatUpdate(page.messages.map { it.domain() }, page.typing)
+        val me = session.currentUser?.id
+        ChatUpdate(page.messages.map { it.domain() }, page.typing, page.members.filter { it.id != me }.map { it.person() })
     }
 
     override suspend fun setTyping(conversationId: String, typing: Boolean) {
@@ -196,9 +200,11 @@ class MessageRepositoryImpl @Inject constructor(
         Unit
     }
 
+    private fun NodeUserDto.person() = toLegacy().toDomain().copy(online = online, lastSeenAt = lastSeenAt)
+
     private fun NodeConversationDto.domain(): Conversation {
         val me = session.currentUser?.id
-        val others = members.filter { it.id != me }.map { it.toLegacy().toDomain() }
+        val others = members.filter { it.id != me }.map { it.person() }
         val name = if (isGroup) {
             title?.takeIf { it.isNotBlank() } ?: others.joinToString { it.displayName }.ifBlank { "Group" }
         } else {

@@ -17,6 +17,21 @@ fun parseInstant(raw: String?): Instant? {
         }.getOrNull()
 }
 
+/** "Online", or how long ago they were; null when that isn't known. */
+fun presence(online: Boolean, lastSeenAt: String?): String? {
+    if (online) return "Online"
+    val then = parseInstant(lastSeenAt) ?: return null
+    val s = Duration.between(then, Instant.now()).seconds
+    fun ago(n: Long, unit: String) = "Last seen $n $unit${if (n == 1L) "" else "s"} ago"
+    return when {
+        s < 60 -> "Last seen just now"
+        s < 3600 -> ago(s / 60, "minute")
+        s < 86400 -> ago(s / 3600, "hour")
+        s < 86400 * 30 -> ago(s / 86400, "day")
+        else -> ago(s / (86400 * 30), "month")
+    }
+}
+
 /** Same buckets as lambrk-web's formatTimeAgo: now, 5m, 3h, 2d, 4mo. */
 fun timeAgo(raw: String?): String {
     val then = parseInstant(raw) ?: return ""

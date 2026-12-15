@@ -3,11 +3,21 @@ package com.lambrk.android.ui.feature.home
 import com.lambrk.android.ui.components.Fa
 import com.lambrk.android.ui.components.EmptyArt
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -30,6 +40,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.automirrored.outlined.Message
@@ -61,7 +72,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -76,27 +86,26 @@ import com.lambrk.android.ui.components.PageHeader
 import com.lambrk.android.ui.components.PostActions
 import com.lambrk.android.ui.components.PostCard
 import com.lambrk.android.ui.navigation.AppNavigator
-import com.lambrk.android.ui.navigation.MessagesRoute
+import com.lambrk.android.ui.navigation.NotificationsRoute
 import com.lambrk.android.ui.navigation.ComposeKind
 import com.lambrk.android.ui.navigation.ComposeRoute
 import com.lambrk.android.ui.theme.Lambrk
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
-private data class FeedTab(val type: FeedType, val label: String)
+private data class FeedTab(val type: FeedType, val label: String, val hint: String, val icon: ImageVector)
 
 private val tabs = listOf(
-    FeedTab(FeedType.BEST, "Best"),
-    FeedTab(FeedType.HOT, "Hot"),
-    FeedTab(FeedType.NEW, "New"),
-    FeedTab(FeedType.TOP, "Top"),
+    FeedTab(FeedType.BEST, "Best", "What's worth your time", Fa.Sparkle),
+    FeedTab(FeedType.HOT, "Hot", "Getting attention right now", Fa.Fire),
+    FeedTab(FeedType.NEW, "New", "Latest posts first", Fa.Clock),
+    FeedTab(FeedType.TOP, "Top", "Highest rated", Fa.TrendingUp),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     nav: AppNavigator,
-    unreadMessages: Int,
+    unreadNotifications: Int,
     isLoggedIn: Boolean,
     user: com.lambrk.android.domain.model.User?,
     onOpenDrawer: () -> Unit,
@@ -111,7 +120,7 @@ fun HomeScreen(
     var showCreate by rememberSaveable { mutableStateOf(false) }
     val pager = rememberPagerState(initialPage = tabs.indexOfFirst { it.type == s.tab }.coerceAtLeast(0)) { tabs.size }
 
-    // Swiping (or tapping a pill) settles on a page → that becomes the selected feed.
+    // The page picked from the dropdown becomes the selected feed.
     LaunchedEffect(pager) {
         snapshotFlow { pager.settledPage }.collect { vm.selectTab(tabs[it].type) }
     }
@@ -130,13 +139,13 @@ fun HomeScreen(
                         // The badge sits outside the button: IconButton clips its content to a circle.
                         BadgedBox(
                             badge = {
-                                if (unreadMessages > 0) {
-                                    Badge(Modifier.offset(x = (-12).dp, y = 10.dp)) { Text(if (unreadMessages > 99) "99+" else "$unreadMessages") }
+                                if (unreadNotifications > 0) {
+                                    Badge(Modifier.offset(x = (-12).dp, y = 10.dp)) { Text(if (unreadNotifications > 99) "99+" else "$unreadNotifications") }
                                 }
                             },
                         ) {
-                            IconButton(onClick = { nav.open(MessagesRoute) }) {
-                                Icon(Fa.Message, "Messages", Modifier.size(22.dp))
+                            IconButton(onClick = { nav.open(NotificationsRoute) }) {
+                                Icon(Fa.Bell, "Alerts", Modifier.size(22.dp))
                             }
                         }
                     }
@@ -147,9 +156,11 @@ fun HomeScreen(
         contentWindowInsets = WindowInsets(0),
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            FeedTabRow(pager) { index -> scope.launch { pager.animateScrollToPage(index) } }
+            FeedPicker(pager) { index -> scope.launch { pager.scrollToPage(index) } }
             HorizontalPager(
                 state = pager,
+                // Feeds change from the picker only, so a sideways swipe belongs to a post's media.
+                userScrollEnabled = false,
                 beyondViewportPageCount = 1,
                 key = { tabs[it].type },
                 modifier = Modifier.fillMaxSize(),
@@ -191,45 +202,60 @@ fun HomeScreen(
     }
 }
 
-/** Plain text tabs; the underline follows the pager while swiping. */
+/** The feed in view, as a pill that opens the other orders. */
 @Composable
-private fun FeedTabRow(pager: PagerState, onSelect: (Int) -> Unit) {
+private fun FeedPicker(pager: PagerState, onSelect: (Int) -> Unit) {
     val c = Lambrk.colors
+    var open by remember { mutableStateOf(false) }
+    val current = tabs[pager.currentPage]
+    val turn by animateFloatAsState(if (open) 180f else 0f, label = "chevron")
+
     Column {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val tabWidth = maxWidth / tabs.size
-            Row {
+        Box(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+            Row(
+                Modifier
+                    .clip(CircleShape)
+                    .background(c.surface)
+                    .border(1.dp, c.border, CircleShape)
+                    .clickable(role = Role.DropdownList, onClickLabel = "Change feed") { open = true }
+                    .padding(horizontal = 16.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(current.icon, null, Modifier.size(15.dp), tint = c.accent)
+                Spacer(Modifier.width(8.dp))
+                Text(current.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(8.dp))
+                Icon(Fa.ChevronDown, null, Modifier.size(11.dp).rotate(turn), tint = c.muted)
+            }
+            DropdownMenu(
+                expanded = open,
+                onDismissRequest = { open = false },
+                offset = DpOffset(0.dp, 6.dp),
+                shape = RoundedCornerShape(20.dp),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = BorderStroke(1.dp, c.border),
+                modifier = Modifier.width(250.dp),
+            ) {
                 tabs.forEachIndexed { index, tab ->
                     val selected = pager.currentPage == index
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .selectable(selected = selected, role = Role.Tab) { onSelect(index) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            tab.label,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selected) c.foreground else c.muted,
-                        )
-                    }
+                    DropdownMenuItem(
+                        modifier = Modifier
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (selected) c.accent.copy(alpha = 0.12f) else Color.Transparent)
+                            .semantics { this.selected = selected },
+                        leadingIcon = { Icon(tab.icon, null, Modifier.size(18.dp), tint = if (selected) c.accent else c.muted) },
+                        text = {
+                            Column(Modifier.padding(vertical = 8.dp)) {
+                                Text(tab.label, style = MaterialTheme.typography.titleSmall, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                                Text(tab.hint, style = MaterialTheme.typography.bodySmall, color = c.muted)
+                            }
+                        },
+                        trailingIcon = { if (selected) Icon(Fa.Check, null, Modifier.size(14.dp), tint = c.accent) },
+                        onClick = { open = false; onSelect(index) },
+                    )
                 }
             }
-            val indicator = 28.dp
-            Box(
-                Modifier
-                    .align(Alignment.BottomStart)
-                    .offset {
-                        val position = pager.currentPage + pager.currentPageOffsetFraction
-                        IntOffset((tabWidth.toPx() * position + (tabWidth - indicator).toPx() / 2).roundToInt(), 0)
-                    }
-                    .width(indicator)
-                    .height(3.dp)
-                    .clip(CircleShape)
-                    .background(c.foreground),
-            )
         }
         HorizontalDivider(color = c.border)
     }

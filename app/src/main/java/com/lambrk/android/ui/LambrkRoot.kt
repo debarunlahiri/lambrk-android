@@ -280,7 +280,7 @@ fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewMode
                 bottomBar = {
                     // Shown on top-level tabs only. No slide: up/down motion is reserved for bottom sheets.
                     if (destination.isTopLevel()) {
-                        BottomBar(destination, loggedIn, unreadNotifications) { route ->
+                        BottomBar(destination, loggedIn, unreadMessages) { route ->
                             when (route) {
                                 is ComposeRoute -> guarded(route)
                                 is LoginRoute, is RegisterRoute -> nav.open(route)
@@ -315,7 +315,7 @@ fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewMode
                     composable<HomeRoute> {
                         HomeScreen(
                             nav = nav,
-                            unreadMessages = unreadMessages,
+                            unreadNotifications = unreadNotifications,
                             isLoggedIn = loggedIn,
                             user = user,
                             onOpenDrawer = { scope.launch { drawer.open() } },
@@ -382,7 +382,8 @@ fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewMode
 }
 
 // ─── Bottom navigation (Material 3 NavigationBar with pill indicators) ───
-// Home · LoopMix · Explore · Notifications/Hot · Profile/Sign in. Create lives in the Home top bar.
+// Signed in: Home · LoopMix · Chat · Explore · Profile. Signed out: Home · LoopMix · Explore · Hot · Sign in.
+// Create and Alerts live in the Home top bar.
 
 private data class BarItem(
     val label: String,
@@ -397,7 +398,7 @@ private data class BarItem(
 private fun BottomBar(
     destination: NavDestination?,
     loggedIn: Boolean,
-    unread: Int,
+    unreadMessages: Int,
     onNavigate: (Any) -> Unit,
 ) {
     val c = Lambrk.colors
@@ -405,13 +406,16 @@ private fun BottomBar(
         BarItem("Home", Fa.Home, Fa.Home, HomeRoute, destination?.hasRoute<HomeRoute>() == true),
         BarItem("LoopMix", Fa.PlayCircle, Fa.PlayCircleSolid, LoopMixRoute, destination?.hasRoute<LoopMixRoute>() == true),
     )
+    val explore = BarItem("Explore", Fa.Compass, Fa.CompassSolid, ExploreRoute, destination?.hasRoute<ExploreRoute>() == true)
     val right = if (loggedIn) {
         listOf(
-            BarItem("Alerts", Fa.Bell, Fa.BellSolid, NotificationsRoute, destination?.hasRoute<NotificationsRoute>() == true, unread),
+            BarItem("Chat", Fa.Message, Fa.MessageSolid, MessagesRoute, destination?.hasRoute<MessagesRoute>() == true, unreadMessages),
+            explore,
             BarItem("Profile", Fa.User, Fa.UserSolid, ProfileRoute, destination?.hasRoute<ProfileRoute>() == true),
         )
     } else {
         listOf(
+            explore,
             BarItem("Hot", Fa.Fire, Fa.Fire, HotRoute, destination?.hasRoute<HotRoute>() == true),
             BarItem("Sign in", Fa.SignIn, Fa.SignIn, LoginRoute, selected = false),
         )
@@ -426,11 +430,6 @@ private fun BottomBar(
 
     NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp) {
         left.forEach { BarNavItem(it, itemColors, onNavigate) }
-        BarNavItem(
-            BarItem("Explore", Fa.Compass, Fa.CompassSolid, ExploreRoute, destination?.hasRoute<ExploreRoute>() == true),
-            itemColors,
-            onNavigate,
-        )
         right.forEach { BarNavItem(it, itemColors, onNavigate) }
     }
 }

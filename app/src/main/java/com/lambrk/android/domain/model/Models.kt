@@ -35,6 +35,9 @@ data class User(
     val canViewFollowingList: Boolean,
     val messageButtonEnabled: Boolean,
     val postCount: Int? = null,
+    /** Only on people from chats: whether they are around now, and when they last were. */
+    val online: Boolean = false,
+    val lastSeenAt: String? = null,
 ) {
     val initials: String
         get() = displayName.split(" ").filter { it.isNotBlank() }.take(2)
@@ -134,7 +137,7 @@ data class Conversation(
 )
 
 /** What a poll of an open chat returns. */
-data class ChatUpdate(val messages: List<ChatMessage>, val typing: List<String>)
+data class ChatUpdate(val messages: List<ChatMessage>, val typing: List<String>, val members: List<User> = emptyList())
 
 /** Someone to message; [relation] says how you are connected. */
 data class Contact(val user: User, val relation: String?)

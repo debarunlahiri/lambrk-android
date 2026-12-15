@@ -38,6 +38,9 @@ data class NodeUserDto(
     val followerCount: Int? = null,
     val followingCount: Int? = null,
     val isFollowedByMe: Boolean? = null,
+    /** Only on people from chats. */
+    val online: Boolean = false,
+    val lastSeenAt: String? = null,
 )
 
 @Serializable data class NodeFollowResultDto(val following: Boolean = false, val followerCount: Int = 0)
@@ -295,6 +298,8 @@ data class NodeMessageListDto(
     val hasMore: Boolean = false,
     /** Usernames of the others typing right now. */
     val typing: List<String> = emptyList(),
+    /** Everyone in the chat, for who is online. */
+    val members: List<NodeUserDto> = emptyList(),
 )
 @Serializable data class NodeTypingRequest(val typing: Boolean)
 @Serializable data class NodeMessageWrapperDto(val message: NodeMessageDto)
@@ -309,6 +314,8 @@ data class NodePersonDto(
     val displayName: String? = null,
     val avatarUrl: String? = null,
     val relation: String? = null,
+    val online: Boolean = false,
+    val lastSeenAt: String? = null,
 )
 
 @Serializable data class NodePeopleDto(val people: List<NodePersonDto> = emptyList())
