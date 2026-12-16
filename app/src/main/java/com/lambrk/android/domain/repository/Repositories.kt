@@ -117,6 +117,11 @@ interface MessageRepository {
     suspend fun conversation(conversationId: String): Result<Conversation>
     suspend fun createGroup(usernames: List<String>): Result<Conversation>
     suspend fun leaveGroup(conversationId: String): Result<Unit>
+    /** A blank [title] goes back to listing the members. */
+    suspend fun renameGroup(conversationId: String, title: String): Result<Conversation>
+    suspend fun setGroupIcon(conversationId: String, uri: Uri): Result<Conversation>
+    /** Only admins may call this. */
+    suspend fun setGroupAdmin(conversationId: String, userId: String, admin: Boolean): Result<Conversation>
     /** Older history, page by page, newest first. */
     suspend fun messages(conversationId: String, page: Int): Result<PagedList<ChatMessage>>
     /** The newest messages, for polling; doesn't disturb paging. */

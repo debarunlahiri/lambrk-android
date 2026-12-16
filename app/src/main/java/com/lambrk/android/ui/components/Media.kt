@@ -189,7 +189,17 @@ fun MediaViewer(media: List<Media>, startIndex: Int, onDismiss: () -> Unit) {
             HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), userScrollEnabled = !zoomed) { page ->
                 val m = media[page]
                 if (m.isVideo) {
-                    VideoPlayer(m.url, playWhenReady = page == pager.currentPage, showControls = true, modifier = Modifier.fillMaxSize())
+                    // Its own taps drive the controls; pinch and swipe-to-close work as on a photo.
+                    val zoom = remember(m.url) { ZoomState() }
+                    ZoomableBox(
+                        zoom,
+                        active = page == pager.currentPage,
+                        onZoomChange = { zoomed = it },
+                        onDismiss = onDismiss,
+                        onDragAway = { dragAway = it },
+                    ) {
+                        VideoPlayer(m.url, playWhenReady = page == pager.currentPage, showControls = true, modifier = Modifier.fillMaxSize(), zoom = zoom)
+                    }
                 } else {
                     ZoomableImage(
                         model = m.url,
@@ -226,6 +236,8 @@ fun VideoPlayer(
     showControls: Boolean = false,
     loop: Boolean = true,
     muted: Boolean = false,
+    /** Set where the video can be pinched and dragged. */
+    zoom: ZoomState? = null,
 ) {
     val context = LocalContext.current
     val player = remember(url) {
@@ -258,7 +270,16 @@ fun VideoPlayer(
                 this.player = player
             }
         },
-        update = { it.player = player },
+        update = {
+            it.player = player
+            // The view itself is moved: a graphics layer doesn't carry a video surface with it.
+            if (zoom != null) {
+                it.scaleX = zoom.scale
+                it.scaleY = zoom.scale
+                it.translationX = zoom.offset.x
+                it.translationY = zoom.offset.y + zoom.dragY
+            }
+        },
     )
     if (showControls) VideoControls(player, paused, onPausedChange = { paused = it })
     }

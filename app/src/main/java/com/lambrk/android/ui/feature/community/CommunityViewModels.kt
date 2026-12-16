@@ -39,13 +39,20 @@ class CommunityViewModel @Inject constructor(
     postRepository: PostRepository,
     private val communityRepository: CommunityRepository,
     authRepository: AuthRepository,
+    private val uploads: com.lambrk.android.core.upload.UploadManager,
 ) : PostsViewModel(postRepository, authRepository) {
 
     private val name = savedStateHandle.toRoute<CommunityRoute>().name
     private val _state = MutableStateFlow(CommunityState())
     val state: StateFlow<CommunityState> = _state.asStateFlow()
 
-    init { load() }
+    init {
+        load()
+        // Show a new post as soon as its background upload finishes.
+        viewModelScope.launch {
+            uploads.events.collect { if (it is com.lambrk.android.core.upload.UploadEvent.Published && it.postId != null) loadPosts(reset = true) }
+        }
+    }
 
     fun load() {
         viewModelScope.launch {

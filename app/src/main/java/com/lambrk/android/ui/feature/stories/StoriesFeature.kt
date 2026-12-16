@@ -279,8 +279,12 @@ private fun Player(s: StoryViewerState, vm: StoryViewerViewModel, onFinish: () -
     var confirmDelete by remember { mutableStateOf(false) }
     val sheetOpen = s.viewers != null
     var menuOpen by remember { mutableStateOf(false) }
-    val paused = holding || confirmDelete || sheetOpen || menuOpen
     val story = stories[index]
+    val zoom = remember(story.id) { ZoomState() }
+    var dragAway by remember(story.id) { mutableFloatStateOf(0f) }
+    // Looking closely or swiping it away stops the clock.
+    val inspecting = zoom.zoomed || dragAway > 0f
+    val paused = holding || confirmDelete || sheetOpen || menuOpen || inspecting
     val progress = remember(story.id) { Animatable(0f) }
     val total = if (story.isVideo) (story.durationMs ?: DEFAULT_VIDEO_MS).coerceIn(1_000, 60_000) else IMAGE_MS
 
@@ -291,22 +295,33 @@ private fun Player(s: StoryViewerState, vm: StoryViewerViewModel, onFinish: () -
         if (index < stories.lastIndex) index += 1 else onFinish()
     }
 
-    Box(
-        Modifier
-            .fillMaxSize()
+    fun back() { if (index > 0) index -= 1 else onClose() }
+    fun forward() { if (index < stories.lastIndex) index += 1 else onFinish() }
+
+    ZoomableBox(
+        zoom,
+        active = true,
+        onZoomChange = {},
+        onDismiss = onClose,
+        onDragAway = { dragAway = it },
+        onSwipeSideways = { direction -> if (direction < 0) forward() else back() },
+        modifier = Modifier
             .pointerInput(story.id, stories.size) {
                 detectTapGestures(
                     onPress = { holding = true; tryAwaitRelease(); holding = false },
                     onTap = { offset ->
-                        if (offset.x < size.width / 3f) { if (index > 0) index -= 1 else onClose() }
-                        else if (index < stories.lastIndex) index += 1 else onFinish()
+                        // A tap on a zoomed story only puts it back.
+                        if (zoom.zoomed) zoom.reset()
+                        else if (offset.x < size.width / 3f) back() else forward()
                     },
                 )
             },
     ) {
-        if (story.isVideo) VideoPlayer(story.mediaUrl, playWhenReady = !paused, modifier = Modifier.fillMaxSize(), loop = false)
-        else AsyncImage(story.mediaUrl, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+        if (story.isVideo) VideoPlayer(story.mediaUrl, playWhenReady = !paused, modifier = Modifier.fillMaxSize(), loop = false, zoom = zoom)
+        else AsyncImage(story.mediaUrl, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().zoomed(zoom))
 
+        // Out of the way while the picture is being looked at.
+        if (!inspecting) {
         // Progress bars + header
         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -366,6 +381,7 @@ private fun Player(s: StoryViewerState, vm: StoryViewerViewModel, onFinish: () -
                     Text("${story.viewCount ?: 0} views", color = Color.White, fontWeight = FontWeight.SemiBold)
                 }
             }
+        }
         }
     }
 

@@ -114,7 +114,8 @@ private fun iconFor(type: String): ImageVector = when (type) {
     "POST_LIKE", "COMMENT_LIKE" -> Fa.ThumbsUp
     "USER_FOLLOW" -> Fa.UserPlus
     "POST_COMMENT" -> Fa.Comment
-    "GROUP_ADDED" -> Fa.Users
+    "GROUP_ADDED", "GROUP_RENAMED", "GROUP_ICON" -> Fa.Users
+    "GROUP_ADMIN", "GROUP_ADMIN_REMOVED" -> Fa.Shield
     "FRIEND_REQUEST", "FRIEND_REQUEST_ACCEPTED" -> Fa.UserFriends
     "COMMUNITY_INVITE" -> Fa.Hashtag
     "MODERATOR_ACTION", "CONTENT_MODERATION" -> Fa.Shield

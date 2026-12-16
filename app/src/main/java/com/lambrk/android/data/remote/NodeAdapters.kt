@@ -157,6 +157,8 @@ fun NodeNotificationDto.toLegacy() = NotificationDto(
         "post_mention", "comment_mention" -> "You were mentioned"
         "user_follow" -> "New follower"
         "group_added" -> "New group"
+        "group_renamed", "group_icon" -> "Group updated"
+        "group_admin", "group_admin_removed" -> "Group admin"
         else -> type.replace('_', ' ').replaceFirstChar { it.uppercase() }
     },
     message = content,

@@ -89,7 +89,7 @@ class ShareViewModel @Inject constructor(
                 s.copy(
                     loading = false,
                     error = people.exceptionOrNull()?.message,
-                    targets = groups.map { ShareTarget("g${it.conversationId}", it.title, null, conversationId = it.conversationId) } +
+                    targets = groups.map { ShareTarget("g${it.conversationId}", it.title, it.iconUrl, conversationId = it.conversationId) } +
                         people.getOrDefault(emptyList()).map { ShareTarget("u${it.user.id}", it.user.displayName, it.user.avatarUrl, username = it.user.username, online = it.user.online, lastSeenAt = it.user.lastSeenAt) },
                 )
             }

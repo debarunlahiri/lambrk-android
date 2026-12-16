@@ -16,6 +16,10 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -350,4 +354,47 @@ fun LambrkExtendedFab(text: String, onClick: () -> Unit, modifier: Modifier = Mo
         icon = icon,
         text = { Text(text, fontWeight = FontWeight.Bold) },
     )
+}
+
+/**
+ * Membership button for a community: filled "Join", soft "Joined" with a tick, or the admin's own action.
+ * Leaving asks for confirmation first.
+ */
+@Composable
+fun CommunityButton(
+    name: String,
+    joined: Boolean,
+    isAdmin: Boolean,
+    onToggle: () -> Unit,
+    onAdmin: () -> Unit,
+    adminLabel: String = "Admin",
+    enabled: Boolean = true,
+) {
+    val c = Lambrk.colors
+    var confirmLeave by remember { mutableStateOf(false) }
+    val size = Modifier.widthIn(min = 104.dp)
+    val padding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+
+    @Composable
+    fun Soft(label: String, icon: ImageVector, onClick: () -> Unit) {
+        FilledTonalButton(
+            onClick = onClick, modifier = size, enabled = enabled, contentPadding = padding,
+            colors = ButtonDefaults.filledTonalButtonColors(containerColor = c.surface, contentColor = c.foreground),
+        ) {
+            Icon(icon, null, Modifier.size(14.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(label, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+    }
+
+    when {
+        isAdmin -> Soft(adminLabel, Fa.Pen, onAdmin)
+        joined -> Soft("Joined", Fa.Check) { confirmLeave = true }
+        else -> Button(onClick = onToggle, modifier = size, enabled = enabled, contentPadding = padding) {
+            Text("Join", fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+    }
+    if (confirmLeave) {
+        ConfirmDialog("Leave r/$name?", "You can join again any time.", "Leave", onToggle, { confirmLeave = false })
+    }
 }

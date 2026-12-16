@@ -17,3 +17,6 @@ local.properties
 
 # Release build outputs
 /app/release/
+
+# Kotlin compiler session files
+/.kotlin/

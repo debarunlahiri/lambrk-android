@@ -33,6 +33,7 @@ import com.lambrk.android.ui.base.CollectEvents
 import com.lambrk.android.ui.components.*
 import com.lambrk.android.ui.navigation.AppNavigator
 import com.lambrk.android.ui.navigation.CommunityRoute
+import com.lambrk.android.ui.navigation.ComposeRoute
 import com.lambrk.android.ui.navigation.CreateCommunityRoute
 import com.lambrk.android.ui.navigation.EditCommunityRoute
 import com.lambrk.android.ui.theme.Lambrk
@@ -51,7 +52,18 @@ fun CommunityScreen(nav: AppNavigator, vm: CommunityViewModel = hiltViewModel())
     val isAdmin = me != null && s.community?.creatorId == me
     LaunchedEffect(Unit) { vm.refreshDetails() }
 
-    Scaffold(topBar = { LambrkTopBar(s.community?.let { "r/${it.name}" } ?: "Community", onBack = nav::back) }) { padding ->
+    Scaffold(
+        topBar = { LambrkTopBar(s.community?.let { "r/${it.name}" } ?: "Community", onBack = nav::back) },
+        floatingActionButton = {
+            // Only for people who may post here: the admin, or members when posting isn't restricted.
+            val target = s.community?.takeIf { isAdmin || (it.isSubscribed && !it.isRestricted) }
+            if (target != null) {
+                LambrkExtendedFab("Add post", onClick = { nav.open(ComposeRoute(communityId = target.id)) }) {
+                    Icon(Fa.Plus, null, Modifier.size(18.dp))
+                }
+            }
+        },
+    ) { padding ->
         val community = s.community
         when {
             s.loading -> LoadingState(Modifier.padding(padding))
@@ -68,9 +80,11 @@ fun CommunityScreen(nav: AppNavigator, vm: CommunityViewModel = hiltViewModel())
                             // Pushed down past the 28dp the row overlaps the banner, leaving a gap under it.
                             Box(Modifier.padding(top = 36.dp)) {
                                 // The creator is the admin: always joined, so they get Edit instead of Join/Leave.
-                                if (isAdmin) OutlinedButton(onClick = { nav.open(EditCommunityRoute(community.name)) }) { Text("Edit community") }
-                                else if (community.isSubscribed) OutlinedButton(onClick = vm::toggleJoin, enabled = !s.joining) { Text("Joined") }
-                                else Button(onClick = vm::toggleJoin, enabled = !s.joining) { Text("Join") }
+                                CommunityButton(
+                                    community.name, community.isSubscribed, isAdmin,
+                                    onToggle = vm::toggleJoin, onAdmin = { nav.open(EditCommunityRoute(community.name)) },
+                                    adminLabel = "Edit community", enabled = !s.joining,
+                                )
                             }
                         }
                         Column(Modifier.padding(horizontal = 16.dp).offset(y = (-16).dp)) {

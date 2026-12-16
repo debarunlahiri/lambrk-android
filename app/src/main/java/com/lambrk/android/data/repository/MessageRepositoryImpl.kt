@@ -6,6 +6,8 @@ import com.lambrk.android.core.common.AppException
 import com.lambrk.android.core.common.safeCall
 import com.lambrk.android.core.network.dto.NodeLocationRequest
 import com.lambrk.android.core.network.dto.NodeMuteRequest
+import com.lambrk.android.core.network.dto.NodeRenameRequest
+import com.lambrk.android.core.network.dto.NodeAdminRequest
 import com.lambrk.android.core.network.dto.NodeEditRequest
 import com.lambrk.android.core.network.dto.NodeForwardRequest
 import com.lambrk.android.core.network.dto.NodeReactRequest
@@ -94,6 +96,18 @@ class MessageRepositoryImpl @Inject constructor(
         Unit
     }
 
+    override suspend fun renameGroup(conversationId: String, title: String) = safeCall {
+        api.rename(conversationId, NodeRenameRequest(title)).require().conversation.domain()
+    }
+
+    override suspend fun setGroupIcon(conversationId: String, uri: Uri) = safeCall {
+        api.setIcon(conversationId, uploader.part("image", uri)).require().conversation.domain()
+    }
+
+    override suspend fun setGroupAdmin(conversationId: String, userId: String, admin: Boolean) = safeCall {
+        api.setAdmin(conversationId, NodeAdminRequest(userId, admin)).require().conversation.domain()
+    }
+
     override suspend fun messages(conversationId: String, page: Int) = safeCall {
         pager.load("messages:$conversationId", page, { cursor ->
             api.messages(conversationId, cursor).require().let { Triple(it.messages, it.nextCursor, it.hasMore) }
@@ -103,7 +117,7 @@ class MessageRepositoryImpl @Inject constructor(
     override suspend fun latest(conversationId: String) = safeCall {
         val page = api.messages(conversationId).require()
         val me = session.currentUser?.id
-        ChatUpdate(page.messages.map { it.domain() }, page.typing, page.members.filter { it.id != me }.map { it.person() })
+        ChatUpdate(page.messages.map { it.domain() }, page.typing, page.members.filter { it.id != me }.map { it.person() }, page.members.filter { it.isAdmin }.map { it.id }.toSet(), page.members.readAt())
     }
 
     override suspend fun setTyping(conversationId: String, typing: Boolean) {
@@ -200,6 +214,8 @@ class MessageRepositoryImpl @Inject constructor(
         Unit
     }
 
+    private fun List<NodeUserDto>.readAt() = mapNotNull { m -> m.lastReadAt?.let { m.id to it } }.toMap()
+
     private fun NodeUserDto.person() = toLegacy().toDomain().copy(online = online, lastSeenAt = lastSeenAt)
 
     private fun NodeConversationDto.domain(): Conversation {
@@ -210,7 +226,10 @@ class MessageRepositoryImpl @Inject constructor(
         } else {
             others.firstOrNull()?.username.orEmpty()
         }
-        return Conversation(id, name, isGroup, others, lastMessage, lastMessageAt, unreadCount, lastMessageMine, muted)
+        return Conversation(id, name, isGroup, others, lastMessage, lastMessageAt, unreadCount, lastMessageMine, muted,
+            iconUrl = absoluteUrl(iconUrl), adminIds = members.filter { it.isAdmin }.map { it.id }.toSet(), createdById = createdById,
+            readAt = members.readAt(),
+        )
     }
 
     private fun NodeMessageDto.domain(): ChatMessage {

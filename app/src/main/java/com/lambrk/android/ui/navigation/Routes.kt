@@ -21,7 +21,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class SearchRoute(val query: String = "")
 @Serializable data class PostRoute(val postId: String)
 /** Composer; [kind] is one of [ComposeKind] (post, LoopMix video or regular video). */
-@Serializable data class ComposeRoute(val kind: String = ComposeKind.POST)
+@Serializable data class ComposeRoute(val kind: String = ComposeKind.POST, val communityId: String? = null)
 
 /** Full-screen story viewer for one person; moves on to the next person when it ends. */
 @Serializable data class StoryViewerRoute(val userId: String)

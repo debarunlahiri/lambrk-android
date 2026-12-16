@@ -41,6 +41,9 @@ data class NodeUserDto(
     /** Only on people from chats. */
     val online: Boolean = false,
     val lastSeenAt: String? = null,
+    /** Only on members of a group chat. */
+    val isAdmin: Boolean = false,
+    val lastReadAt: String? = null,
 )
 
 @Serializable data class NodeFollowResultDto(val following: Boolean = false, val followerCount: Int = 0)
@@ -260,6 +263,8 @@ data class NodeConversationDto(
     val unreadCount: Int = 0,
     val lastMessageMine: Boolean = false,
     val muted: Boolean = false,
+    val iconUrl: String? = null,
+    val createdById: String? = null,
 )
 
 @Serializable
@@ -328,6 +333,8 @@ data class NodePersonDto(
 @Serializable data class NodeForwardRequest(val conversationIds: List<String>)
 @Serializable data class NodeLocationRequest(val latitude: Double, val longitude: Double, val liveMinutes: Int? = null)
 @Serializable data class NodeMuteRequest(val muted: Boolean)
+@Serializable data class NodeRenameRequest(val title: String)
+@Serializable data class NodeAdminRequest(val userId: String, val admin: Boolean)
 @Serializable data class NodeDeviceRequest(val token: String)
 
 // ─── Search ───

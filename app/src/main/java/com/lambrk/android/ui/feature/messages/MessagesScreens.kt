@@ -72,13 +72,16 @@ fun MessagesScreen(nav: AppNavigator, vm: ConversationsViewModel = hiltViewModel
 
     Scaffold(
         topBar = {
-            LambrkTopBar("Messages") {
-                IconButton(onClick = { newChat = true }) { Icon(Fa.Pen, "New message", Modifier.size(20.dp)) }
-            }
+            LambrkTopBar("Messages")
         },
+        floatingActionButton = {
+            LambrkFab(onClick = { newChat = true }) { Icon(Fa.Plus, "New message", Modifier.size(20.dp)) }
+        },
+        // The root bottom bar already covers the navigation bar inset.
+        contentWindowInsets = WindowInsets(0),
     ) { padding ->
         PullToRefreshBox(isRefreshing = s.loading && list.isNotEmpty(), onRefresh = vm::refresh, modifier = Modifier.padding(padding).fillMaxSize()) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
                 if (list.isNotEmpty()) {
                     item(key = "search") {
                         TextField(
@@ -136,7 +139,9 @@ private fun ConversationRow(conv: Conversation, onClick: () -> Unit) {
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (conv.isGroup) {
+        if (conv.isGroup && conv.iconUrl != null) {
+            Avatar(conv.iconUrl, conv.title.take(2).uppercase(), 56.dp)
+        } else if (conv.isGroup) {
             // Two faces overlapping say "group" at a glance.
             Box(Modifier.size(56.dp)) {
                 conv.members.getOrNull(1)?.let { UserAvatar(it, 38.dp, Modifier.align(Alignment.TopEnd)) }

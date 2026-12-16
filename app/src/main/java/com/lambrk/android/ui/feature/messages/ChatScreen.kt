@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -61,6 +62,7 @@ import com.lambrk.android.core.location.DeviceLocation
 import com.lambrk.android.domain.model.ChatMessage
 import com.lambrk.android.domain.model.Media
 import com.lambrk.android.domain.model.MessageType
+import com.lambrk.android.domain.model.User
 import com.lambrk.android.ui.base.CollectEvents
 import com.lambrk.android.ui.base.LocalSnackbar
 import com.lambrk.android.ui.components.*
@@ -177,14 +179,14 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         val other = s.members.firstOrNull().takeUnless { s.isGroup }
-                        Avatar(other?.avatarUrl, s.title.take(2).uppercase(), 40.dp, Modifier.onlineDot(other?.online == true))
+                        Avatar(if (s.isGroup) s.iconUrl else other?.avatarUrl, s.title.take(2).uppercase(), 40.dp, Modifier.onlineDot(other?.online == true))
                         Spacer(Modifier.width(10.dp))
                         Column {
                             // A person's name on top and their handle underneath.
                             val displayName = if (s.isGroup) "" else s.members.firstOrNull()?.displayName.orEmpty()
                             Text(displayName.ifBlank { name }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             val subtitle = when {
-                                s.typing.isNotEmpty() -> "typing…"
+                                s.typing.isNotEmpty() -> if (s.isGroup) typingLine(s) else "typing…"
                                 s.isGroup -> "${s.members.size + 1} members"
                                 else -> listOfNotNull(name.takeIf { displayName.isNotBlank() }, presence(other?.online == true, other?.lastSeenAt)).joinToString(" · ")
                             }
@@ -232,40 +234,83 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
                 state = list, reverseLayout = true, modifier = Modifier.padding(padding).fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
             ) {
+                // "Seen" is said once, under the latest thing you wrote.
+                val myLatest = s.messages.firstOrNull { it.senderUsername == me && !it.isDeleted }?.id
                 // Item 0 of a reversed list is the bottom of the chat.
-                if (s.typing.isNotEmpty()) item(key = "typing") { TypingBubble(s.typing, showNames = s.isGroup) }
+                if (s.typing.isNotEmpty()) item(key = "typing") {
+                    // Faces say who is typing, however many there are.
+                    val typists = s.typing.map { username -> username to s.members.firstOrNull { it.username == username }?.avatarUrl }
+                    TypingBubble(typists, onProfile = nav::user)
+                }
                 // Newest first, so the older neighbour of index i is i + 1.
                 itemsIndexed(s.messages, key = { _, m -> m.id }) { i, m ->
                     val older = s.messages.getOrNull(i + 1)
-                    val newDay = older == null || day(older.createdAt) != day(m.createdAt)
-                    val startsRun = newDay || older?.senderUsername != m.senderUsername
+                    val newer = s.messages.getOrNull(i - 1)
+                    // Messages from one person sit together until someone else writes or there's a pause.
+                    val newTime = older == null || pauseBetween(older, m)
+                    val startsRun = newTime || older?.senderUsername != m.senderUsername
+                    val endsRun = newer == null || pauseBetween(m, newer) || newer.senderUsername != m.senderUsername
                     val flash by animateColorAsState(if (highlighted == m.id) c.foreground.copy(alpha = 0.12f) else Color.Transparent, label = "found")
                     Column(Modifier.fillMaxWidth().background(flash, RoundedCornerShape(16.dp))) {
-                        if (newDay) DayLabel(m.createdAt)
-                        Spacer(Modifier.height(if (startsRun) 10.dp else 3.dp))
+                        if (newTime) TimeLabel(m.createdAt)
+                        Spacer(Modifier.height(if (startsRun) 10.dp else 2.dp))
                         SwipeToReply(enabled = !m.isDeleted, onReply = { vm.reply(m) }) {
-                        Bubble(
-                            m = m,
-                            mine = m.senderUsername == me,
-                            showSender = s.isGroup && m.senderUsername != me && startsRun,
-                            opening = s.openingId == m.id,
-                            onImage = { viewing = Media(m.attachmentUrl.orEmpty(), null, false, m.type == MessageType.GIF) },
-                            onOpen = { vm.open(m) },
-                            previews = s.previews,
-                            onPreview = vm::preview,
-                            onLink = { link ->
-                                when (val preview = s.previews[link.url]) {
-                                    is LinkPreview.OfPost -> nav.openPost(preview.post)
-                                    else -> if (link.isProfile) nav.user(link.value) else nav.post(link.value)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                            // Their face appears once, beside the last message of a run.
+                            if (m.senderUsername != me) {
+                                Box(Modifier.width(28.dp)) {
+                                    if (endsRun) Avatar(
+                                        m.senderAvatarUrl, m.senderUsername.take(1).uppercase(), 28.dp,
+                                        Modifier.clip(CircleShape).clickable(onClickLabel = "View profile") { nav.user(m.senderUsername) },
+                                    )
                                 }
-                            },
-                            onStopLive = { vm.stopLive(m) },
-                            onLongPress = { actionsFor = m },
-                            onReact = { vm.react(m, it) },
-                            // If the answered message is on this phone and was a shared link, its card gives the picture.
-                            quotedImage = m.replyTo?.let { quoted -> quoted.imageUrl ?: linkPicture(s.messages, s.previews, quoted.id) },
-                            onQuote = { m.replyTo?.let { vm.jumpTo(it.id) } },
-                        )
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Box(Modifier.weight(1f)) {
+                            Bubble(
+                                m = m,
+                                mine = m.senderUsername == me,
+                                senderName = if (s.isGroup && m.senderUsername != me && startsRun) {
+                                    s.members.firstOrNull { it.username == m.senderUsername }?.firstName() ?: m.senderUsername
+                                } else null,
+                                startsRun = startsRun,
+                                endsRun = endsRun,
+                                opening = s.openingId == m.id,
+                                onImage = { viewing = Media(m.attachmentUrl.orEmpty(), null, false, m.type == MessageType.GIF) },
+                                onOpen = { vm.open(m) },
+                                previews = s.previews,
+                                onPreview = vm::preview,
+                                onLink = { link ->
+                                    when (val preview = s.previews[link.url]) {
+                                        is LinkPreview.OfPost -> nav.openPost(preview.post)
+                                        else -> if (link.isProfile) nav.user(link.value) else nav.post(link.value)
+                                    }
+                                },
+                                onStopLive = { vm.stopLive(m) },
+                                onLongPress = { actionsFor = m },
+                                onReact = { vm.react(m, it) },
+                                // If the answered message is on this phone and was a shared link, its card gives the picture.
+                                quotedImage = m.replyTo?.let { quoted -> quoted.imageUrl ?: linkPicture(s.messages, s.previews, quoted.id) },
+                                onQuote = { m.replyTo?.let { vm.jumpTo(it.id) } },
+                            )
+                            }
+                        }
+                        }
+                        if (m.id == myLatest) {
+                            val seen = if (s.isGroup) seenBy(s, m) else emptyList()
+                            val label = when {
+                                !s.isGroup -> "Seen".takeIf { m.isRead }
+                                seen.isEmpty() -> null
+                                seen.size == s.members.size -> "Seen by everyone"
+                                else -> "Seen by " + seen.joinToString { it.firstName() }
+                            }
+                            if (label != null) {
+                                Text(
+                                    label,
+                                    style = MaterialTheme.typography.labelSmall, color = c.muted, textAlign = TextAlign.End,
+                                    modifier = Modifier.fillMaxWidth().padding(top = 3.dp, end = 4.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -296,6 +341,7 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
             onForward = { forwarding = m },
             onDeleteForMe = { vm.deleteForMe(m) },
             onDeleteForEveryone = { toDelete = m },
+            seenBy = if (s.isGroup && m.senderUsername == me && !m.isDeleted) seenBy(s, m) else null,
         )
     }
     forwarding?.let { m -> ForwardSheet(m.id, onDismiss = { forwarding = null }) }
@@ -336,19 +382,39 @@ private fun Composer(
 }
 
 /** Three dots rising in turn, in a bubble like a received message. */
+/** The other members who have read as far as [m]. */
+private fun seenBy(s: ChatState, m: ChatMessage): List<User> {
+    val sent = parseInstant(m.createdAt) ?: return emptyList()
+    return s.members.filter { user -> parseInstant(s.readAt[user.id])?.let { !it.isBefore(sent) } == true }
+}
+
+private fun User.firstName() = displayName.trim().substringBefore(' ').ifBlank { username }
+
+/** "Alex is typing…", for a group's header. */
+private fun typingLine(s: ChatState): String {
+    val names = s.typing.map { username -> s.members.firstOrNull { it.username == username }?.firstName() ?: username }
+    return when (names.size) {
+        1 -> "${names[0]} is typing…"
+        2 -> "${names[0]} and ${names[1]} are typing…"
+        else -> "${names.size} people are typing…"
+    }
+}
+
 @Composable
-private fun TypingBubble(names: List<String>, showNames: Boolean) {
+private fun TypingBubble(typists: List<Pair<String, String?>>, onProfile: (String) -> Unit) {
     val c = Lambrk.colors
     val transition = rememberInfiniteTransition(label = "typing")
-    Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-        if (showNames) {
-            val who = when (names.size) {
-                1 -> "@${names[0]}"
-                2 -> "@${names[0]} and @${names[1]}"
-                else -> "${names.size} people"
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.Bottom) {
+        // Overlapping, and no more than three: the dots stay where the messages are.
+        Row(horizontalArrangement = Arrangement.spacedBy((-12).dp)) {
+            typists.take(3).forEach { (username, avatar) ->
+                Avatar(
+                    avatar, username.take(1).uppercase(), 28.dp,
+                    Modifier.clip(CircleShape).clickable(onClickLabel = "View profile") { onProfile(username) },
+                )
             }
-            Text(who, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = c.muted, modifier = Modifier.padding(start = 6.dp, bottom = 2.dp))
         }
+        Spacer(Modifier.width(8.dp))
         Row(
             Modifier
                 .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 6.dp, bottomEnd = 20.dp))
@@ -383,7 +449,7 @@ private fun TypingBubble(names: List<String>, showNames: Boolean) {
 }
 
 @Composable
-private fun DayLabel(createdAt: String) {
+private fun TimeLabel(createdAt: String) {
     val date = day(createdAt) ?: return
     val today = LocalDate.now()
     val label = when (date) {
@@ -393,10 +459,17 @@ private fun DayLabel(createdAt: String) {
     }
     Box(Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) {
         Text(
-            label, style = MaterialTheme.typography.labelSmall, color = Lambrk.colors.muted,
+            "$label ${clockTime(createdAt)}", style = MaterialTheme.typography.labelSmall, color = Lambrk.colors.muted,
             modifier = Modifier.clip(CircleShape).background(Lambrk.colors.surface).padding(horizontal = 12.dp, vertical = 5.dp),
         )
     }
+}
+
+/** A new day, or a quarter of an hour of silence, gets its own time heading. */
+private fun pauseBetween(older: ChatMessage, newer: ChatMessage): Boolean {
+    val from = parseInstant(older.createdAt) ?: return false
+    val to = parseInstant(newer.createdAt) ?: return false
+    return day(older.createdAt) != day(newer.createdAt) || to.epochSecond - from.epochSecond >= 15 * 60
 }
 
 private fun day(raw: String?): LocalDate? = parseInstant(raw)?.atZone(ZoneId.systemDefault())?.toLocalDate()
@@ -410,7 +483,10 @@ private fun clockTime(raw: String?): String = parseInstant(raw)
 private fun Bubble(
     m: ChatMessage,
     mine: Boolean,
-    showSender: Boolean,
+    /** Set on the first message of someone's run in a group. */
+    senderName: String?,
+    startsRun: Boolean,
+    endsRun: Boolean,
     opening: Boolean,
     onImage: () -> Unit,
     onOpen: () -> Unit,
@@ -427,16 +503,19 @@ private fun Bubble(
     val context = LocalContext.current
     val background = if (mine) c.foreground else c.surface
     val content = if (mine) c.background else c.foreground
+    // The sender's side is squared where bubbles of one run meet, so they read as one block.
+    val top = if (startsRun) 20.dp else 5.dp
+    val bottom = if (endsRun) 20.dp else 5.dp
     val shape = RoundedCornerShape(
-        topStart = 20.dp, topEnd = 20.dp,
-        bottomStart = if (mine) 20.dp else 6.dp, bottomEnd = if (mine) 6.dp else 20.dp,
+        topStart = if (mine) 20.dp else top, topEnd = if (mine) top else 20.dp,
+        bottomStart = if (mine) 20.dp else bottom, bottomEnd = if (mine) bottom else 20.dp,
     )
-    val time = (if (m.edited) "Edited · " else "") + clockTime(m.createdAt) + if (mine && m.isRead) " · Seen" else ""
+    var showTime by rememberSaveable { mutableStateOf(false) }
     val picture = m.type == MessageType.IMAGE || m.type == MessageType.GIF
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
-        if (showSender) {
-            Text("@${m.senderUsername}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = c.muted, modifier = Modifier.padding(start = 6.dp, bottom = 2.dp))
+        if (senderName != null) {
+            Text(senderName, style = MaterialTheme.typography.labelSmall, color = c.muted, modifier = Modifier.padding(start = 12.dp, bottom = 3.dp))
         }
         Column(
             Modifier
@@ -449,7 +528,8 @@ private fun Bubble(
                             MessageType.IMAGE, MessageType.GIF -> onImage()
                             MessageType.VIDEO, MessageType.FILE -> onOpen()
                             MessageType.LOCATION, MessageType.LIVE_LOCATION -> openMap(context, m)
-                            MessageType.TEXT -> LambrkLink.find(m.content)?.let(onLink)
+                            // A tap on plain words shows when they were sent.
+                            MessageType.TEXT -> LambrkLink.find(m.content)?.let(onLink) ?: run { showTime = !showTime }
                         }
                     },
                     onLongClick = onLongPress,
@@ -531,15 +611,17 @@ private fun Bubble(
                             words,
                             color = if (m.isDeleted) content.copy(alpha = 0.6f) else content,
                             style = if (m.isDeleted) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 9.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                         )
                     }
                 }
             }
+        }
+        if (showTime || m.edited) {
             Text(
-                time, style = MaterialTheme.typography.labelSmall,
-                color = if (picture) c.muted else content.copy(alpha = 0.6f),
-                modifier = Modifier.align(Alignment.End).padding(horizontal = 12.dp, vertical = 5.dp),
+                listOfNotNull("Edited".takeIf { m.edited }, clockTime(m.createdAt).takeIf { showTime }).joinToString(" · "),
+                style = MaterialTheme.typography.labelSmall, color = c.muted,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
             )
         }
         if (m.reactions.isNotEmpty()) {
@@ -674,6 +756,8 @@ private fun MessageActions(
     onForward: () -> Unit,
     onDeleteForMe: () -> Unit,
     onDeleteForEveryone: () -> Unit,
+    /** Null when there's nothing to say about who has read it (not your message in a group). */
+    seenBy: List<User>? = null,
 ) {
     val c = Lambrk.colors
     fun act(action: () -> Unit) {
@@ -702,6 +786,17 @@ private fun MessageActions(
                     }
                 }
             }
+            Text(
+                "Sent ${clockTime(m.createdAt)}", style = MaterialTheme.typography.bodySmall, color = c.muted,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+            if (seenBy != null) {
+                Text(
+                    if (seenBy.isEmpty()) "Not seen by anyone yet" else "Seen by " + seenBy.joinToString { it.displayName },
+                    style = MaterialTheme.typography.bodySmall, color = c.muted,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            }
             if (!m.isDeleted) SheetRow(Fa.Reply, "Reply") { act(onReply) }
             if (mine && !m.isDeleted && m.type == MessageType.TEXT) SheetRow(Fa.Pen, "Edit") { act(onEdit) }
             if (copyable(m)) SheetRow(Fa.Copy, "Copy") { act(onCopy) }
@@ -724,7 +819,7 @@ private fun LocationCard(m: ChatMessage, mine: Boolean, content: Color, onStopLi
                 Icon(Fa.MapPin, null, tint = content, modifier = Modifier.size(22.dp))
             }
         }
-        Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
             Text(
                 when {
                     active -> "Live location"
@@ -831,6 +926,33 @@ private fun SheetRow(icon: ImageVector, title: String, tint: Color = Lambrk.colo
 
 private enum class Details { MAIN, MEDIA, MEMBERS }
 
+@Composable
+private fun AdminLabel() {
+    Text(
+        "Admin", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Lambrk.colors.foreground,
+        modifier = Modifier.clip(RoundedCornerShape(50)).background(Lambrk.colors.surface).padding(horizontal = 10.dp, vertical = 4.dp),
+    )
+}
+
+@Composable
+private fun RenameGroupDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf(current) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Group name") },
+        text = {
+            OutlinedTextField(
+                value = name, onValueChange = { name = it.take(80) }, singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { if (name.trim() != current) onSave(name); onDismiss() }, enabled = name.isNotBlank()) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ChatDetailsSheet(
@@ -845,6 +967,12 @@ private fun ChatDetailsSheet(
     var confirmClear by remember { mutableStateOf(false) }
     var confirmLeave by remember { mutableStateOf(false) }
     val person = s.members.firstOrNull()
+    var renaming by remember { mutableStateOf(false) }
+    var adminChange by remember { mutableStateOf<User?>(null) }
+    val pickIcon = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(vm::setIcon) }
+    fun chooseIcon() = pickIcon.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    val me = vm.myUser
+    val iAmAdmin = me != null && me.id in s.adminIds
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -855,10 +983,15 @@ private fun ChatDetailsSheet(
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 20.dp)) {
             if (page == Details.MAIN) {
                 Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Avatar(
-                        if (s.isGroup) null else person?.avatarUrl, s.title.take(2).uppercase(), 80.dp,
-                        Modifier.onlineDot(!s.isGroup && person?.online == true, MaterialTheme.colorScheme.surfaceContainerLow),
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Avatar(
+                            if (s.isGroup) s.iconUrl else person?.avatarUrl, s.title.take(2).uppercase(), 80.dp,
+                            Modifier
+                                .onlineDot(!s.isGroup && person?.online == true, MaterialTheme.colorScheme.surfaceContainerLow)
+                                .then(if (s.isGroup) Modifier.clip(CircleShape).clickable(enabled = !s.savingGroup) { chooseIcon() } else Modifier),
+                        )
+                        if (s.savingGroup) CircularProgressIndicator(Modifier.size(32.dp), strokeWidth = 3.dp)
+                    }
                     Spacer(Modifier.height(10.dp))
                     Text(if (s.isGroup) s.title else person?.displayName ?: s.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(if (s.isGroup) "${s.members.size + 1} members" else "@${s.title}", color = c.muted)
@@ -867,6 +1000,10 @@ private fun ChatDetailsSheet(
                     }
                 }
                 HorizontalDivider(color = c.border)
+                if (s.isGroup) {
+                    SheetRow(Fa.Pen, "Change group name") { renaming = true }
+                    SheetRow(Fa.Images, "Change group icon") { chooseIcon() }
+                }
                 if (s.isGroup) SheetRow(Fa.Users, "Members", trailing = "${s.members.size + 1}") { page = Details.MEMBERS }
                 else SheetRow(Fa.User, "View profile") { onDismiss(); nav.user(s.title) }
                 SheetRow(Fa.Images, "Media and documents") { page = Details.MEDIA; vm.loadShared() }
@@ -880,9 +1017,23 @@ private fun ChatDetailsSheet(
                 }
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 460.dp)) {
                     if (page == Details.MEMBERS) {
+                        if (me != null) item {
+                            UserRow(me.copy(displayName = "You", bio = null), onClick = { onDismiss(); nav.user(me.username) }) {
+                                if (iAmAdmin) AdminLabel()
+                            }
+                        }
                         items(s.members.size) { i ->
                             val user = s.members[i]
-                            UserRow(user, onClick = { onDismiss(); nav.user(user.username) })
+                            val admin = user.id in s.adminIds
+                            UserRow(user.copy(bio = null), onClick = { onDismiss(); nav.user(user.username) }) {
+                                if (admin) AdminLabel()
+                                // The creator's role can't be taken away.
+                                if (iAmAdmin && user.id != s.createdById) {
+                                    IconButton(onClick = { adminChange = user }, enabled = !s.savingGroup) {
+                                        Icon(Fa.More, if (admin) "Remove as admin" else "Make admin", Modifier.size(16.dp))
+                                    }
+                                }
+                            }
                         }
                     } else {
                         val shared = s.shared
@@ -920,5 +1071,15 @@ private fun ChatDetailsSheet(
         }
     }
     if (confirmClear) ConfirmDialog("Clear this chat?", "The messages disappear for you. Other people still have them.", "Clear", { vm.clearHistory() }, { confirmClear = false })
+    adminChange?.let { user ->
+        val admin = user.id in s.adminIds
+        ConfirmDialog(
+            if (admin) "Remove as admin?" else "Make admin?",
+            if (admin) "${user.displayName} will no longer be able to manage admins." else "${user.displayName} will be able to make others admin.",
+            if (admin) "Remove" else "Make admin",
+            { vm.setAdmin(user.id, !admin) }, { adminChange = null }, destructive = admin,
+        )
+    }
+    if (renaming) RenameGroupDialog(s.title, onSave = vm::rename, onDismiss = { renaming = false })
     if (confirmLeave) ConfirmDialog("Leave group?", "You won't get its messages any more.", "Leave", { onDismiss(); vm.leave() }, { confirmLeave = false })
 }

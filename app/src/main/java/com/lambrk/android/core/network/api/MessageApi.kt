@@ -79,6 +79,17 @@ interface MessageApi {
     @DELETE("api/conversations/messages/{messageId}")
     suspend fun delete(@Path("messageId") messageId: String): Envelope<Unit>
 
+    @PATCH("api/conversations/{id}")
+    suspend fun rename(@Path("id") id: String, @Body body: NodeRenameRequest): Envelope<NodeConversationWrapperDto>
+
+    /** A group's picture, in the "image" field. */
+    @Multipart
+    @PUT("api/conversations/{id}/icon")
+    suspend fun setIcon(@Path("id") id: String, @Part image: okhttp3.MultipartBody.Part): Envelope<NodeConversationWrapperDto>
+
+    @POST("api/conversations/{id}/admins")
+    suspend fun setAdmin(@Path("id") id: String, @Body body: NodeAdminRequest): Envelope<NodeConversationWrapperDto>
+
     @DELETE("api/conversations/{id}/members/me")
     suspend fun leave(@Path("id") id: String): Envelope<Unit>
 }

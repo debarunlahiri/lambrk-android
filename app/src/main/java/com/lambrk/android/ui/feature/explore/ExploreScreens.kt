@@ -72,9 +72,10 @@ fun ExploreScreen(nav: AppNavigator, vm: ExploreViewModel = hiltViewModel()) {
                         s.searching -> item { LoadingState() }
                         s.searchError != null -> item { ErrorState(s.searchError!!) }
                         results != null -> searchResults(results, s.query, nav, me, nav.postActions(vm)) { c ->
-                            if (me != null && c.creatorId == me) OutlinedButton(onClick = { nav.community(c.name) }) { Text("Admin") }
-                            else if (c.isSubscribed) OutlinedButton(onClick = { vm.toggleJoin(c) }) { Text("Joined") }
-                            else Button(onClick = { vm.toggleJoin(c) }) { Text("Join") }
+                            CommunityButton(
+                                c.name, c.isSubscribed, isAdmin = me != null && c.creatorId == me,
+                                onToggle = { vm.toggleJoin(c) }, onAdmin = { nav.community(c.name) },
+                            )
                         }
                     }
                 } else {
@@ -108,9 +109,10 @@ fun ExploreScreen(nav: AppNavigator, vm: ExploreViewModel = hiltViewModel()) {
 @Composable
 private fun CommunityItem(c: Community, me: String?, nav: AppNavigator, vm: ExploreViewModel) {
     CommunityRow(c, onClick = { nav.community(c.name) }) {
-        if (me != null && c.creatorId == me) OutlinedButton(onClick = { nav.community(c.name) }) { Text("Admin") }
-        else if (c.isSubscribed) OutlinedButton(onClick = { vm.toggleJoin(c) }) { Text("Joined") }
-        else Button(onClick = { vm.toggleJoin(c) }) { Text("Join") }
+        CommunityButton(
+            c.name, c.isSubscribed, isAdmin = me != null && c.creatorId == me,
+            onToggle = { vm.toggleJoin(c) }, onAdmin = { nav.community(c.name) },
+        )
     }
 }
 

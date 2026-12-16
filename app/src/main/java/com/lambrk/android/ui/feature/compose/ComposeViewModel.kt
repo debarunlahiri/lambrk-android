@@ -59,7 +59,8 @@ class ComposeViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
 ) : BaseViewModel(authRepository) {
 
-    private val _state = MutableStateFlow(ComposeState(kind = savedStateHandle.toRoute<ComposeRoute>().kind))
+    private val route = savedStateHandle.toRoute<ComposeRoute>()
+    private val _state = MutableStateFlow(ComposeState(kind = route.kind, communityId = route.communityId))
     val state: StateFlow<ComposeState> = _state.asStateFlow()
 
     init {

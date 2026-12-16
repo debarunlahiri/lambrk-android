@@ -80,16 +80,18 @@ class PostRepositoryImpl @Inject constructor(
     }
 
     /**
-     * A Node post is one photo/GIF, or one video (sent with its first frame as the cover image).
+     * A Node post is words alone, or one photo/GIF, or one video (sent with its first frame as the cover image).
      * The community is optional.
      */
     override suspend fun createPost(content: String, communityId: String?, media: List<Uri>, loopMix: Boolean, onProgress: ((Float) -> Unit)?) = safeCall {
         // The first file is the post's main one; up to nine more follow it in order.
         val files = media.filter { uri -> uploader.mimeType(uri).orEmpty().let { it.startsWith("image/") || it.startsWith("video/") } }.take(MAX_MEDIA)
-        val first = files.firstOrNull() ?: throw AppException("Add a photo, GIF or video to post.")
+        val first = files.firstOrNull()
+        // Words alone make a post; a file that was picked but can't be posted is never silently dropped.
+        if (first == null && (media.isNotEmpty() || content.isBlank())) throw AppException("Add some text, a photo, GIF or video to post.")
         fun isVideo(uri: Uri) = uploader.mimeType(uri)?.startsWith("video/") == true
-        val video = first.takeIf { isVideo(it) }
-        val image = first.takeIf { !isVideo(it) }
+        val video = first?.takeIf { isVideo(it) }
+        val image = first?.takeIf { !isVideo(it) }
         if (loopMix && video == null) throw AppException("A LoopMix needs a video.")
         val rest = if (loopMix) emptyList() else files.drop(1)
         if (files.any { isVideo(it) && uploader.size(it) > MAX_VIDEO_BYTES }) {
@@ -100,7 +102,7 @@ class PostRepositoryImpl @Inject constructor(
         val caption = content.trim()
         val info = video?.let { withContext(Dispatchers.IO) { uploader.videoInfo(it) } }
         // Progress counts the files themselves (the cover frames are tiny).
-        val total = (listOf(first) + rest).sumOf { uploader.size(it).coerceAtLeast(0L) }.coerceAtLeast(1L)
+        val total = files.sumOf { uploader.size(it).coerceAtLeast(0L) }.coerceAtLeast(1L)
         var sent = 0L
         val counter: ((Long) -> Unit)? = onProgress?.let { cb ->
             { n -> sent += n; cb((sent.toFloat() / total).coerceIn(0f, 1f)) }
@@ -108,8 +110,8 @@ class PostRepositoryImpl @Inject constructor(
         fun cover(name: String, fileName: String, jpeg: ByteArray) =
             MultipartBody.Part.createFormData(name, fileName, jpeg.toRequestBody("image/jpeg".toMediaType()))
         val imagePart = when {
-            video == null -> uploader.part("image", image!!, counter)
-            else -> info?.coverJpeg?.let { cover("image", "cover.jpg", it) }
+            video != null -> info?.coverJpeg?.let { cover("image", "cover.jpg", it) }
+            else -> image?.let { uploader.part("image", it, counter) }
         }
         val extras = withContext(Dispatchers.IO) {
             rest.flatMapIndexed { index, uri ->

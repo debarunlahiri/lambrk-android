@@ -72,6 +72,12 @@ data class ChatState(
     val typing: List<String> = emptyList(),
     val left: Boolean = false,
     val muted: Boolean = false,
+    val iconUrl: String? = null,
+    val adminIds: Set<String> = emptySet(),
+    val createdById: String? = null,
+    val readAt: Map<String, String> = emptyMap(),
+    /** A new group name or icon is being saved. */
+    val savingGroup: Boolean = false,
     /** 0..1 while an attachment is uploading. */
     val uploading: Float? = null,
     val locating: Boolean = false,
@@ -104,6 +110,7 @@ class ChatViewModel @Inject constructor(
     private val _state = MutableStateFlow(ChatState(route.username))
     val state: StateFlow<ChatState> = _state.asStateFlow()
     val me: String? get() = authRepository.currentUser.value?.username
+    val myUser get() = authRepository.currentUser.value
     private var lastTypingSent = 0L
 
     init {
@@ -112,7 +119,7 @@ class ChatViewModel @Inject constructor(
             opened
                 .onSuccess { conv ->
                     _state.update {
-                        it.copy(title = conv.title, isGroup = conv.isGroup, members = conv.members, conversationId = conv.conversationId, muted = conv.muted)
+                        it.withGroup(conv).copy(isGroup = conv.isGroup, conversationId = conv.conversationId, muted = conv.muted)
                     }
                     realtime.activeConversationId = conv.conversationId
                     if (conv.unreadCount > 0) realtime.decrementMessages(conv.unreadCount)
@@ -162,9 +169,29 @@ class ChatViewModel @Inject constructor(
             val latest = update.messages
             val known = _state.value.messages.mapTo(HashSet()) { it.id }
             _state.update { s ->
-                s.copy(messages = (latest + s.messages).distinctBy { it.id }.sortedByDescending { it.createdAt }, typing = update.typing, members = update.members.ifEmpty { s.members })
+                s.copy(messages = (latest + s.messages).distinctBy { it.id }.sortedByDescending { it.createdAt }, typing = update.typing, members = update.members.ifEmpty { s.members }, adminIds = if (update.members.isEmpty()) s.adminIds else update.adminIds, readAt = update.readAt.ifEmpty { s.readAt })
             }
             if (latest.any { it.id !in known && it.senderUsername != me }) repo.markRead(id)
+        }
+    }
+
+    private fun ChatState.withGroup(conv: com.lambrk.android.domain.model.Conversation) =
+        copy(title = conv.title, members = conv.members, iconUrl = conv.iconUrl, adminIds = conv.adminIds, createdById = conv.createdById, readAt = conv.readAt)
+
+    fun rename(title: String) = changeGroup("Couldn't rename the group") { repo.renameGroup(it, title.trim()) }
+
+    fun setIcon(uri: Uri) = changeGroup("Couldn't change the group icon") { repo.setGroupIcon(it, uri) }
+
+    fun setAdmin(userId: String, admin: Boolean) = changeGroup("Couldn't change admins") { repo.setGroupAdmin(it, userId, admin) }
+
+    private fun changeGroup(failed: String, call: suspend (String) -> Result<com.lambrk.android.domain.model.Conversation>) {
+        val id = _state.value.conversationId ?: return
+        if (_state.value.savingGroup) return
+        viewModelScope.launch {
+            _state.update { it.copy(savingGroup = true) }
+            call(id)
+                .onSuccess { conv -> _state.update { it.withGroup(conv).copy(savingGroup = false) } }
+                .onFailure { e -> _state.update { it.copy(savingGroup = false) }; message(e.message ?: failed) }
         }
     }
 

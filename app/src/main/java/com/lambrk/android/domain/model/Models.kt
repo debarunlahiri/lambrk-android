@@ -134,10 +134,17 @@ data class Conversation(
     val unreadCount: Int,
     val lastMessageMine: Boolean = false,
     val muted: Boolean = false,
+    /** A group's own picture, if it has one. */
+    val iconUrl: String? = null,
+    /** User ids of a group's admins, the signed-in user's included. */
+    val adminIds: Set<String> = emptySet(),
+    val createdById: String? = null,
+    /** How far each member has read, by user id. */
+    val readAt: Map<String, String> = emptyMap(),
 )
 
 /** What a poll of an open chat returns. */
-data class ChatUpdate(val messages: List<ChatMessage>, val typing: List<String>, val members: List<User> = emptyList())
+data class ChatUpdate(val messages: List<ChatMessage>, val typing: List<String>, val members: List<User> = emptyList(), val adminIds: Set<String> = emptySet(), val readAt: Map<String, String> = emptyMap())
 
 /** Someone to message; [relation] says how you are connected. */
 data class Contact(val user: User, val relation: String?)
