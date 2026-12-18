@@ -94,18 +94,6 @@ class ExploreViewModel @Inject constructor(
     fun selectSearchType(type: String) { _state.update { it.copy(searchType = type) }; types.value = type }
     fun selectCategory(id: String?) = _state.update { it.copy(selectedCategory = if (it.selectedCategory == id) null else id) }
 
-    fun toggleJoin(c: Community) = requireLogin("join communities") {
-        viewModelScope.launch {
-            communityRepository.setSubscribed(c.id, !c.isSubscribed)
-                .onSuccess {
-                    val upd = c.copy(isSubscribed = !c.isSubscribed)
-                    fun List<Community>.swap() = map { if (it.id == c.id) upd else it }
-                    _state.update { it.copy(trending = it.trending.swap(), recommended = it.recommended.swap(), searchResults = it.searchResults?.let { r -> r.copy(communities = r.communities.swap()) }) }
-                }
-                .onFailure { message(it.message ?: "Couldn't update membership") }
-        }
-    }
-
     override fun replacePost(post: Post) = _state.update { s ->
         s.copy(searchResults = s.searchResults?.let { r -> r.copy(posts = r.posts.map { if (it.id == post.id) post else it }) })
     }

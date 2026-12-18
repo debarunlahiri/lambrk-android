@@ -1,6 +1,8 @@
 package com.lambrk.android.ui.feature.messages
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +23,7 @@ import coil3.compose.AsyncImage
 import com.lambrk.android.core.config.AppConfig
 import com.lambrk.android.domain.model.Post
 import com.lambrk.android.domain.model.User
+import com.lambrk.android.domain.model.WebPreview
 import com.lambrk.android.ui.components.Fa
 import com.lambrk.android.ui.components.UserAvatar
 import com.lambrk.android.ui.util.compact
@@ -32,6 +35,33 @@ data class LambrkLink(val url: String, val value: String, val isProfile: Boolean
 
         fun find(text: String): LambrkLink? =
             PATTERN.find(text)?.let { LambrkLink(it.value, it.groupValues[2], it.groupValues[1] == "user") }
+    }
+}
+
+/** The first web address in a message, without the punctuation that ends the sentence around it. */
+private val WEB_LINK = Regex("""https?://[^\s<>"]+""", RegexOption.IGNORE_CASE)
+
+fun findWebLink(text: String): String? =
+    WEB_LINK.find(text)?.value?.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '\'')
+
+/** A web page's picture, title and site, under the words of the message that links to it. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun WebLinkCard(preview: WebPreview, content: Color, onClick: () -> Unit, onLongClick: () -> Unit) {
+    Column(
+        Modifier.width(250.dp).padding(6.dp).clip(RoundedCornerShape(14.dp)).background(content.copy(alpha = 0.1f))
+            .combinedClickable(onClickLabel = "Open link", onClick = onClick, onLongClick = onLongClick),
+    ) {
+        if (preview.imageUrl != null) {
+            AsyncImage(preview.imageUrl, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().aspectRatio(1.91f))
+        }
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(preview.title, color = content, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            preview.description?.let {
+                Text(it, color = content.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Text(preview.siteName, color = content.copy(alpha = 0.6f), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        }
     }
 }
 
@@ -106,7 +136,7 @@ private fun ProfilePreview(user: User, content: Color) {
 @Composable
 private fun ViewButton(label: String, content: Color) {
     Box(
-        Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 10.dp)
+        Modifier.fillMaxWidth().padding(10.dp)
             .clip(RoundedCornerShape(12.dp)).background(content.copy(alpha = 0.12f)).padding(vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) { Text(label, color = content, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge) }

@@ -23,12 +23,15 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewModelScope
 import com.lambrk.android.core.datastore.ThemeMode
 import com.lambrk.android.core.datastore.ThemeStore
+import com.lambrk.android.domain.model.AiUsage
 import com.lambrk.android.domain.model.PrivacySettings
 import com.lambrk.android.domain.model.User
 import com.lambrk.android.domain.repository.AuthRepository
+import com.lambrk.android.domain.repository.MessageRepository
 import com.lambrk.android.domain.repository.UserRepository
 import com.lambrk.android.ui.base.BaseViewModel
 import com.lambrk.android.ui.base.CollectEvents
@@ -42,16 +45,14 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class SettingsState(
-    val privacy: PrivacySettings? = null,
-    val privacyLoading: Boolean = true,
-    val privacyError: String? = null,
-    val savingField: String? = null,
+    val aiUsage: AiUsage? = null,
     val signedOut: Boolean = false,
 )
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val userRepository: UserRepository,
+    private val messageRepository: MessageRepository,
     authRepository: AuthRepository,
     private val themeStore: ThemeStore,
 ) : BaseViewModel(authRepository) {
@@ -60,29 +61,15 @@ class SettingsViewModel @Inject constructor(
     fun setTheme(mode: ThemeMode) = themeStore.set(mode)
 
     val user: StateFlow<User?> = authRepository.currentUser
+    /** The email this account signed in with, and whether it has been verified. */
+    val emailStatus = authRepository.emailStatus
     private val _state = MutableStateFlow(SettingsState())
     val state: StateFlow<SettingsState> = _state.asStateFlow()
 
-    init { loadPrivacy() }
+    init { loadAiUsage() }
 
-    fun loadPrivacy() {
-        viewModelScope.launch {
-            _state.update { it.copy(privacyLoading = true, privacyError = null) }
-            userRepository.privacy()
-                .onSuccess { p -> _state.update { it.copy(privacy = p, privacyLoading = false) } }
-                .onFailure { e -> _state.update { it.copy(privacyLoading = false, privacyError = e.message ?: "Failed to load privacy settings") } }
-        }
-    }
-
-    /** Field names match the web's UpdateUserPrivacySettings keys. */
-    fun setPrivacy(field: String, value: Boolean, optimistic: (PrivacySettings) -> PrivacySettings) {
-        val before = _state.value.privacy ?: return
-        _state.update { it.copy(privacy = optimistic(before), savingField = field) }
-        viewModelScope.launch {
-            userRepository.updatePrivacy(field, value)
-                .onSuccess { p -> _state.update { it.copy(privacy = p, savingField = null) } }
-                .onFailure { e -> _state.update { it.copy(privacy = before, savingField = null) }; message(e.message ?: "Failed to update privacy setting") }
-        }
+    fun loadAiUsage() {
+        viewModelScope.launch { messageRepository.aiUsage().onSuccess { u -> _state.update { it.copy(aiUsage = u) } } }
     }
 
     fun signOut() { viewModelScope.launch { authRepository.logout(); _state.update { it.copy(signedOut = true) } } }
@@ -100,8 +87,12 @@ class SettingsViewModel @Inject constructor(
 fun SettingsScreen(nav: AppNavigator, vm: SettingsViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val user by vm.user.collectAsStateWithLifecycle()
+    val email by vm.emailStatus.collectAsStateWithLifecycle()
     val c = Lambrk.colors
     CollectEvents(vm.events, nav)
+    // Back from the AI replies screen: its on/off and count may have changed.
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(owner) { owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { vm.loadAiUsage() } }
     LaunchedEffect(s.signedOut) { if (s.signedOut) nav.resetToHome() }
     var confirmSignOut by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -133,6 +124,16 @@ fun SettingsScreen(nav: AppNavigator, vm: SettingsViewModel = hiltViewModel()) {
                     Column(Modifier.weight(1f)) {
                         Text(u.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("@${u.username}", color = c.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // Which login this is: the email on the account, and whether it is confirmed yet.
+                        email?.let { e ->
+                            Text(
+                                (e.email ?: "No email added") + if (e.email != null && !e.verified) " · not verified" else "",
+                                color = if (!e.verified) MaterialTheme.colorScheme.error else c.muted,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                         Spacer(Modifier.height(2.dp))
                         Text("Switch or manage accounts", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                     }
@@ -141,31 +142,23 @@ fun SettingsScreen(nav: AppNavigator, vm: SettingsViewModel = hiltViewModel()) {
             }
 
             Group("Account") {
-                SettingsRow(Fa.User, "Edit profile", "Name, bio, photos", onClick = { nav.open(EditProfileRoute) })
-                SettingsRow(Fa.Folder, "My files", "Uploaded images and videos", onClick = { nav.open(FilesRoute) })
-                SettingsRow(Fa.Bookmark, "Bookmarks", "Saved posts", onClick = { nav.open(BookmarksRoute) })
+                SettingsRow(Fa.User, "Account", "Edit profile, files, bookmarks, hidden accounts", onClick = { nav.open(AccountSettingsRoute) })
             }
 
-            val p = s.privacy
-            when {
-                s.privacyLoading -> { SectionLabel("Privacy"); LoadingState(Modifier.height(120.dp)) }
-                p == null -> { SectionLabel("Privacy"); ErrorState(s.privacyError ?: "Failed to load privacy settings", vm::loadPrivacy) }
-                else -> {
-                    val on = s.savingField == null
-                    Group("Privacy") {
-                        SettingsSwitch(Fa.Lock, "Private account", "Only approved followers see your activity", p.privateAccount, on) { v -> vm.setPrivacy("privateAccount", v) { it.copy(privateAccount = v) } }
-                        SettingsSwitch(Fa.Message, "Message button", "Show it on your profile", p.messageButtonEnabled, on) { v -> vm.setPrivacy("messageButtonEnabled", v) { it.copy(messageButtonEnabled = v) } }
-                    }
-                    Group("Followers and following") {
-                        SettingsSwitch(Fa.EyeSlash, "Hide follower count", null, p.hideFollowerCount, on) { v -> vm.setPrivacy("hideFollowerCount", v) { it.copy(hideFollowerCount = v) } }
-                        SettingsSwitch(Fa.Users, "Hide followers list", null, p.hideFollowerList, on) { v -> vm.setPrivacy("hideFollowerList", v) { it.copy(hideFollowerList = v) } }
-                        SettingsSwitch(Fa.EyeSlash, "Hide following count", null, p.hideFollowingCount, on) { v -> vm.setPrivacy("hideFollowingCount", v) { it.copy(hideFollowingCount = v) } }
-                        SettingsSwitch(Fa.UserFriends, "Hide following list", null, p.hideFollowingList, on) { v -> vm.setPrivacy("hideFollowingList", v) { it.copy(hideFollowingList = v) } }
-                        SettingsSwitch(Fa.UserPlus, "Hide follow button", "Nobody can follow you", p.hideFollowButton, on) { v -> vm.setPrivacy("hideFollowButton", v) { it.copy(hideFollowButton = v) } }
-                        SettingsSwitch(Fa.UserPlus, "Hide add friend button", "No friend requests", p.hideAddFriendButton, on) { v -> vm.setPrivacy("hideAddFriendButton", v) { it.copy(hideAddFriendButton = v) } }
-                        SettingsSwitch(Fa.Swap, "Hide from mutual lists", "Leave mutual follower and friend lists", p.hideFromMutualList, on) { v -> vm.setPrivacy("hideFromMutualList", v) { it.copy(hideFromMutualList = v) } }
-                    }
-                }
+            Group("Privacy") {
+                SettingsRow(Fa.Lock, "Privacy", "Private account, message button, followers and following", onClick = { nav.open(PrivacySettingsRoute) })
+            }
+
+            Group("Suggested replies") {
+                SettingsRow(
+                    Fa.Sparkle, "AI suggested replies",
+                    when {
+                        s.aiUsage == null -> "Replies written by AI"
+                        !s.aiUsage!!.enabled -> "Off"
+                        else -> "${s.aiUsage!!.used} of ${s.aiUsage!!.limit} used this month"
+                    },
+                    onClick = { nav.open(com.lambrk.android.ui.navigation.AiRepliesRoute) },
+                )
             }
 
             Group("Appearance") {
@@ -240,7 +233,7 @@ private fun SectionLabel(text: String) {
 
 /** A titled, rounded group of rows with hairline dividers between them. */
 @Composable
-private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
     val c = Lambrk.colors
     val shape = RoundedCornerShape(20.dp)
     SectionLabel(title)
@@ -283,8 +276,41 @@ private fun RowText(title: String, subtitle: String?, danger: Boolean, modifier:
     }
 }
 
+/** How many of this month's AI suggested replies are used, with a bar; basic replies take over at the limit. */
 @Composable
-private fun ColumnScope.SettingsRow(
+internal fun ColumnScope.AiUsageRow(usage: AiUsage) {
+    val c = Lambrk.colors
+    val resets = runCatching {
+        java.time.OffsetDateTime.parse(usage.resetsAt).atZoneSameInstant(java.time.ZoneId.systemDefault())
+            .format(java.time.format.DateTimeFormatter.ofPattern("d MMM"))
+    }.getOrNull()
+    Column(Modifier.fillMaxWidth().topHairline(c.border).padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconTile(Fa.Sparkle, false)
+            Spacer(Modifier.width(14.dp))
+            RowText(
+                "This month",
+                if (!usage.enabled) "Not counting while AI replies are off"
+                else if (usage.exhausted) "Limit reached. Basic replies are used${resets?.let { " until $it" } ?: ""}"
+                else "AI replies used" + (resets?.let { " · resets $it" } ?: ""),
+                false,
+                Modifier.weight(1f),
+            )
+            Text("${usage.used} / ${usage.limit}", style = MaterialTheme.typography.bodyMedium, color = c.muted)
+        }
+        Spacer(Modifier.height(10.dp))
+        LinearProgressIndicator(
+            progress = { if (usage.limit == 0) 0f else (usage.used.toFloat() / usage.limit).coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+            color = if (usage.exhausted) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            trackColor = c.border,
+            drawStopIndicator = {},
+        )
+    }
+}
+
+@Composable
+internal fun ColumnScope.SettingsRow(
     icon: ImageVector,
     title: String,
     subtitle: String?,
@@ -310,7 +336,7 @@ private fun ColumnScope.SettingsRow(
 }
 
 @Composable
-private fun ColumnScope.SettingsSwitch(
+internal fun ColumnScope.SettingsSwitch(
     icon: ImageVector,
     title: String,
     subtitle: String?,

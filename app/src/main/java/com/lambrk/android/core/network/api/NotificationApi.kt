@@ -17,6 +17,10 @@ interface NotificationApi {
     @GET("api/notifications/unread-count")
     suspend fun unreadCount(): Envelope<NodeUnreadCountDto>
 
+    /** The notifications screen was opened: the badge restarts from zero, no notification is marked read. */
+    @POST("api/notifications/seen")
+    suspend fun markSeen(): Envelope<Unit>
+
     @POST("api/notifications/read-all")
     suspend fun markAllRead(): Envelope<Unit>
 

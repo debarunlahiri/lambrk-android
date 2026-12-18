@@ -39,14 +39,31 @@ object ComposeKind {
 @Serializable data object CreateCommunityRoute
 @Serializable data class CommunityRoute(val name: String)
 @Serializable data class EditCommunityRoute(val name: String)
+/** Setting up the group chat of a community that was just made. */
+@Serializable data class CommunityGroupRoute(val communityId: String, val title: String)
 @Serializable data object NotificationsRoute
 @Serializable data object MessagesRoute
 /** A chat, opened by the other person's [username] or, for groups and the inbox, by [conversationId]. */
 @Serializable data class ChatRoute(val username: String = "", val conversationId: String = "")
+// Details of the chat underneath, each on its own screen.
+@Serializable data object ChatDetailsRoute
+@Serializable data object ChatMembersRoute
+@Serializable data object ChatAddMembersRoute
+@Serializable data object ChatMediaRoute
+@Serializable data object ChatRenameRoute
+@Serializable data object ChatCommunityRoute
+@Serializable data object ChatReportRoute
+@Serializable data object ChatRequestsRoute
 @Serializable data object BookmarksRoute
 @Serializable data object ProfileRoute
 @Serializable data class UserRoute(val username: String)
 @Serializable data class SocialRoute(val userId: String, val username: String, val tab: Int = 0)
 @Serializable data object SettingsRoute
+@Serializable data object FollowRequestsRoute
+@Serializable data object AiRepliesRoute
+@Serializable data object AccountSettingsRoute
+@Serializable data object PrivacySettingsRoute
+@Serializable data object FollowSettingsRoute
+@Serializable data object RestrictionsRoute
 @Serializable data object EditProfileRoute
 @Serializable data object FilesRoute

@@ -101,6 +101,10 @@ class CommunityRepositoryImpl @Inject constructor(
         api.list(sort = "popular", limit = 100).require().communities.map { it.toLegacy().toDomain() }
     }
 
+    override suspend fun ownedCommunities() = safeCall {
+        api.list(sort = "new", owned = true, limit = 100).require().communities.map { it.toLegacy().toDomain() }
+    }
+
     override suspend fun categories(): Result<List<Category>> = Result.success(emptyList())
 
     private suspend fun list(sort: String, page: Int): Result<PagedList<Community>> = safeCall {

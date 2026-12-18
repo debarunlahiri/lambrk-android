@@ -95,6 +95,7 @@ data class UserDto(
     val canViewFollowerCount: Boolean? = null,
     val canViewFollowingCount: Boolean? = null,
     val canViewFollowerList: Boolean? = null,
+    val followRequested: Boolean = false,
     val canViewFollowingList: Boolean? = null,
     val canShowAddFriendButton: Boolean? = null,
     val canShowFollowButton: Boolean? = null,
@@ -332,6 +333,8 @@ data class NotificationDto(
     val conversationId: String? = null,
     val actorUsername: String? = null,
     val actorAvatarUrl: String? = null,
+    val imageUrl: String? = null,
+    val context: String? = null,
 )
 
 // ─── Messages ───

@@ -70,6 +70,52 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
+    /** The first showing is loaded by [init]; every return to the screen reads it all again. */
+    private var shown = false
+
+    fun onResume() {
+        if (!shown) {
+            shown = true
+            return
+        }
+        refresh()
+    }
+
+    /** The profile (photo, cover, counts) and every tab, without a spinner over what's already there. */
+    private fun refresh() {
+        val current = _state.value.user ?: return load()
+        viewModelScope.launch {
+            // Reading your own profile also updates the photo used across the app.
+            userRepository.byUsername(current.username).onSuccess { u ->
+                _state.update { it.copy(user = u, isMe = u.id == authRepository.currentUser.value?.id) }
+            }
+            val id = current.id
+            postRepository.userPosts(id, 0).onSuccess { p ->
+                _state.update {
+                    // Pages already scrolled through stay, so the grid doesn't jump back up.
+                    val posts = merged(p.items, it.posts, p.isLast)
+                    if (posts.size > p.items.size) it.copy(posts = posts) else it.copy(posts = posts, page = 0, last = p.isLast)
+                }
+            }
+            postRepository.userLoopMixes(id, 0).onSuccess { p ->
+                val own = p.items.filter { it.isLoopMix }
+                _state.update {
+                    val clips = merged(own, it.loopMixes, p.isLast)
+                    if (clips.size > own.size) it.copy(loopMixes = clips) else it.copy(loopMixes = clips, loopPage = 0, loopLast = p.isLast)
+                }
+            }
+            loadMentions()
+        }
+    }
+
+    /** The newest page, followed by what was already loaded beyond it. */
+    private fun merged(fresh: List<Post>, old: List<Post>, onlyPage: Boolean): List<Post> {
+        if (onlyPage || fresh.isEmpty()) return fresh
+        // Everything up to the oldest post of the new page is replaced by it, deleted ones included.
+        val end = old.indexOfFirst { it.id == fresh.last().id }
+        return if (end < 0) fresh else fresh + old.drop(end + 1)
+    }
+
     private fun loadContent() {
         loadPosts(reset = true)
         loadLoopMixes(reset = true)
@@ -116,9 +162,18 @@ class ProfileViewModel @Inject constructor(
 
     fun toggleFollow() = requireLogin("follow people") {
         val u = _state.value.user ?: return@requireLogin
-        val target = !u.isFollowedByMe
+        // Tapping "Requested" takes the request back.
+        val target = !(u.isFollowedByMe || u.followRequested)
         act({ userRepository.setFollowing(u.id, target) }) {
-            u.copy(isFollowedByMe = target, followerCount = u.followerCount?.plus(if (target) 1 else -1))
+            when {
+                // A private account has to say yes first.
+                target && u.isPrivate -> u.copy(followRequested = true)
+                target -> u.copy(isFollowedByMe = true, followerCount = u.followerCount?.plus(1))
+                else -> u.copy(
+                    isFollowedByMe = false, followRequested = false,
+                    followerCount = u.followerCount?.minus(if (u.isFollowedByMe) 1 else 0),
+                )
+            }
         }
     }
 
@@ -195,6 +250,14 @@ class SocialViewModel @Inject constructor(
 }
 
 data class EditProfileState(
+    val username: String = "",
+    /** The username the account has now, to tell a real change from the field being left alone. */
+    val currentUsername: String = "",
+    /** Null while fine or unchecked; otherwise why the typed username can't be used. */
+    val usernameError: String? = null,
+    val usernameChecking: Boolean = false,
+    /** The server confirmed the typed username is free. */
+    val usernameAvailable: Boolean = false,
     val displayName: String = "",
     val bio: String = "",
     val location: String = "",
@@ -212,6 +275,7 @@ data class EditProfileState(
 
 /** The server keeps this many characters of a location. */
 private const val MAX_LOCATION = 60
+private val USERNAME = Regex("^[A-Za-z0-9_]{3,30}$")
 
 @HiltViewModel
 class EditProfileViewModel @Inject constructor(
@@ -222,6 +286,7 @@ class EditProfileViewModel @Inject constructor(
     private val _state = MutableStateFlow(
         authRepository.currentUser.value.let { u ->
             EditProfileState(
+                username = u?.username.orEmpty(), currentUsername = u?.username.orEmpty(),
                 displayName = u?.displayName.orEmpty(), bio = u?.bio.orEmpty(), location = u?.location.orEmpty(),
                 website = u?.website.orEmpty(), avatarUrl = u?.avatarUrl, headerUrl = u?.headerImageUrl,
             )
@@ -233,6 +298,31 @@ class EditProfileViewModel @Inject constructor(
     fun update(t: (EditProfileState) -> EditProfileState) = _state.update { t(it).copy(error = null) }
 
     private var placesJob: Job? = null
+    private var usernameJob: Job? = null
+
+    /** Typing a new username: checked against the rules, then with the server once the typing pauses. */
+    fun onUsernameChange(value: String) {
+        val v = value.trim().take(30)
+        usernameJob?.cancel()
+        val unchanged = v.equals(_state.value.currentUsername, ignoreCase = true)
+        when {
+            unchanged || v.isEmpty() -> _state.update { it.copy(username = v, usernameError = null, usernameChecking = false, usernameAvailable = false, error = null) }
+            !USERNAME.matches(v) -> _state.update { it.copy(username = v, usernameError = "Use 3-30 letters, numbers or underscores", usernameChecking = false, usernameAvailable = false, error = null) }
+            else -> {
+                _state.update { it.copy(username = v, usernameError = null, usernameChecking = true, usernameAvailable = false, error = null) }
+                usernameJob = viewModelScope.launch {
+                    delay(400)
+                    authRepository.checkUsername(v)
+                        .onSuccess { r ->
+                            if (_state.value.username == v) {
+                                _state.update { it.copy(usernameChecking = false, usernameAvailable = r.available, usernameError = if (r.available) null else r.message ?: "That username is already taken") }
+                            }
+                        }
+                        .onFailure { if (_state.value.username == v) _state.update { it.copy(usernameChecking = false) } }
+                }
+            }
+        }
+    }
 
     /** Typing in the location field: suggestions follow once the typing pauses. */
     fun onLocationChange(value: String) {
@@ -257,13 +347,22 @@ class EditProfileViewModel @Inject constructor(
     fun save() {
         val s = _state.value
         if (s.displayName.isBlank()) { _state.update { it.copy(error = "Display name is required") }; return }
+        if (s.username.isBlank() || s.usernameError != null || s.usernameChecking) {
+            _state.update { it.copy(error = s.usernameError ?: "Pick a valid username") }
+            return
+        }
         viewModelScope.launch {
             _state.update { it.copy(saving = true) }
             userRepository.updateProfile(
                 s.displayName, s.bio.ifBlank { null }, s.location.ifBlank { null }, s.website.ifBlank { null }, s.newAvatar, s.newHeader,
+                username = s.username.takeUnless { it == s.currentUsername },
             )
                 .onSuccess { _state.update { it.copy(saving = false, saved = true) }; message("Profile updated") }
-                .onFailure { e -> _state.update { it.copy(saving = false, error = e.message) } }
+                .onFailure { e ->
+                    // A name taken in the meantime shows under the username field, not just as a banner.
+                    val taken = e.message?.contains("username", ignoreCase = true) == true && e.message?.contains("taken", ignoreCase = true) == true
+                    _state.update { it.copy(saving = false, error = e.message, usernameError = if (taken) e.message else it.usernameError, usernameAvailable = false) }
+                }
         }
     }
 }

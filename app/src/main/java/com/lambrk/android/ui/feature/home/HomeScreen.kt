@@ -1,5 +1,14 @@
 package com.lambrk.android.ui.feature.home
 
+import com.lambrk.android.ui.navigation.barMotion
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.lambrk.android.ui.components.Fa
 import com.lambrk.android.ui.components.EmptyArt
 import androidx.compose.foundation.background
@@ -101,6 +110,9 @@ private val tabs = listOf(
     FeedTab(FeedType.TOP, "Top", "Highest rated", Fa.TrendingUp),
 )
 
+/** How far the feed moves one way before the bars react, so a small wobble doesn't flicker them. */
+private const val HIDE_AFTER_PX = 48f
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
@@ -109,6 +121,8 @@ fun HomeScreen(
     isLoggedIn: Boolean,
     user: com.lambrk.android.domain.model.User?,
     onOpenDrawer: () -> Unit,
+    barsHidden: Boolean,
+    onBarsHidden: (Boolean) -> Unit,
     vm: FeedViewModel = hiltViewModel(),
     draftsVm: com.lambrk.android.ui.feature.drafts.DraftsViewModel = hiltViewModel(),
 ) {
@@ -125,9 +139,32 @@ fun HomeScreen(
         snapshotFlow { pager.settledPage }.collect { vm.selectTab(tabs[it].type) }
     }
 
+    // Scrolling into the feed hides the header and the bottom bar; scrolling back brings them.
+    val setHidden by rememberUpdatedState(onBarsHidden)
+    val hideOnScroll = remember {
+        object : NestedScrollConnection {
+            private var travelled = 0f
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                // Only movement the list made counts, so a short list keeps its bars.
+                if (consumed.y * travelled < 0f) travelled = 0f
+                travelled += consumed.y
+                if (travelled < -HIDE_AFTER_PX) setHidden(true)
+                // Pulling past the top brings them back as well.
+                if (travelled > HIDE_AFTER_PX || available.y > 0f) setHidden(false)
+                return Offset.Zero
+            }
+        }
+    }
+
     Scaffold(
+        modifier = Modifier.nestedScroll(hideOnScroll),
         topBar = {
+            // The status bar keeps its space when the header goes.
+            Column(Modifier.statusBarsPadding()) {
+            AnimatedVisibility(!barsHidden, enter = expandVertically(barMotion()), exit = shrinkVertically(barMotion())) {
             TopAppBar(
+                windowInsets = WindowInsets(0),
                 // The drawer is still a swipe from the left edge.
                 title = { BrandText("Lambrk", MaterialTheme.typography.headlineSmall) },
                 actions = {
@@ -152,11 +189,15 @@ fun HomeScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
+            }
+            }
         },
         contentWindowInsets = WindowInsets(0),
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            FeedPicker(pager) { index -> scope.launch { pager.scrollToPage(index) } }
+            AnimatedVisibility(!barsHidden, enter = expandVertically(barMotion()), exit = shrinkVertically(barMotion())) {
+                FeedPicker(pager) { index -> scope.launch { pager.scrollToPage(index) } }
+            }
             HorizontalPager(
                 state = pager,
                 // Feeds change from the picker only, so a sideways swipe belongs to a post's media.

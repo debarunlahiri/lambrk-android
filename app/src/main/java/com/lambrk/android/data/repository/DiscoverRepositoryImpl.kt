@@ -27,7 +27,9 @@ class DiscoverRepositoryImpl @Inject constructor(
     }
 
     override suspend fun recommendedCommunities(): Result<List<Community>> = safeCall {
-        communityApi.list(sort = "popular", limit = 12).require().communities.map { it.toLegacy().toDomain() }
+        // Picked for this person from what they read and post; the popular ones when that isn't available.
+        val picked = runCatching { communityApi.recommended(limit = 12).require().communities }.getOrDefault(emptyList())
+        (picked.ifEmpty { communityApi.list(sort = "popular", limit = 12).require().communities }).map { it.toLegacy().toDomain() }
     }
 
     override suspend fun discoverFeed(): Result<List<Post>> = safeCall {

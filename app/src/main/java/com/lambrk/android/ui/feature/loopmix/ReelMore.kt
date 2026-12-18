@@ -33,7 +33,7 @@ import com.lambrk.android.ui.components.LambrkSwitch
 import com.lambrk.android.ui.components.LocalSharePost
 import com.lambrk.android.ui.theme.Lambrk
 
-private val ReportReasons = listOf(
+internal val ReportReasons = listOf(
     "Spam or misleading",
     "Nudity or sexual content",
     "Hate speech or symbols",
@@ -50,6 +50,8 @@ private val ReportReasons = listOf(
 fun ReelMoreSheet(
     post: Post,
     isMine: Boolean,
+    /** Null when signed out. */
+    viewerId: String?,
     onDismiss: () -> Unit,
     onBookmark: () -> Unit,
     onOpenProfile: () -> Unit,
@@ -60,6 +62,8 @@ fun ReelMoreSheet(
     autoScroll: Boolean,
     onToggleAutoScroll: () -> Unit,
 ) {
+    val options: com.lambrk.android.ui.components.PostOptionsViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    var blocking by remember { mutableStateOf(false) }
     val c = Lambrk.colors
     val context = LocalContext.current
     val share = LocalSharePost.current
@@ -111,7 +115,13 @@ fun ReelMoreSheet(
                     MoreRow(Fa.User, "About @${post.author.username}") { onOpenProfile(); onDismiss() }
                     MoreRow(Fa.Comment, "Open post page") { onOpenPost(); onDismiss() }
                     if (!isMine) {
+                        val name = "@${post.author.username}"
                         MoreRow(Fa.EyeSlash, "Not interested") { onNotInterested(); onDismiss() }
+                        MoreRow(Fa.ThumbsDown, "Show fewer like this") { options.feedback(viewerId, post, "fewer"); onNotInterested(); onDismiss() }
+                        MoreRow(Fa.Close, "Hide this clip") { options.feedback(viewerId, post, "hidden"); onNotInterested(); onDismiss() }
+                        MoreRow(Fa.User, "Hide all posts from $name") { options.restrict(viewerId, post, "hide"); onNotInterested(); onDismiss() }
+                        MoreRow(Fa.Bell, "Mute $name") { options.restrict(viewerId, post, "mute"); onDismiss() }
+                        MoreRow(Fa.Lock, "Block $name", tint = c.error) { blocking = true }
                         MoreRow(Fa.Shield, "Report", tint = c.error) { reporting = true }
                     } else {
                         MoreRow(Fa.Trash, "Delete", tint = c.error) { confirmDelete = true }
@@ -133,6 +143,16 @@ fun ReelMoreSheet(
                 }
             }
         }
+    }
+
+    if (blocking) {
+        ConfirmDialog(
+            "Block @${post.author.username}?",
+            "Neither of you will see the other's posts or be able to message or follow. You can undo this in Settings.",
+            "Block",
+            { options.restrict(viewerId, post, "block"); onNotInterested(); onDismiss() },
+            { blocking = false },
+        )
     }
 
     if (confirmDelete) {

@@ -6,6 +6,10 @@ import okhttp3.RequestBody
 import retrofit2.http.*
 
 interface PostApi {
+    /** One line about a long post, written by the AI; null when it is short or the AI is off. */
+    @GET("api/ai/posts/{id}/summary")
+    suspend fun summary(@Path("id") id: String): Envelope<NodePostSummaryDto>
+
     /** sort: hot | new | top. Filter by community or author (profile pages). */
     @GET("api/posts/feed")
     suspend fun feed(

@@ -1,5 +1,6 @@
 package com.lambrk.android.ui.feature.profile
 
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -58,9 +59,15 @@ private enum class ProfileTab(val label: String) { POSTS("Posts"), LOOPMIX("Loop
 @Composable
 fun ProfileScreen(nav: AppNavigator, showBack: Boolean, vm: ProfileViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
+    val me by vm.currentUserId.collectAsStateWithLifecycle()
     CollectEvents(vm.events, nav)
     val grid = rememberLazyGridState()
     var tab by rememberSaveable { mutableStateOf(ProfileTab.POSTS) }
+
+    LifecycleResumeEffect(vm) {
+        vm.onResume()
+        onPauseOrDispose {}
+    }
 
     // Load the next page near the end of the grid.
     LaunchedEffect(grid, tab) {
@@ -137,11 +144,22 @@ fun ProfileScreen(nav: AppNavigator, showBack: Boolean, vm: ProfileViewModel = h
                         ProfileTab.LOOPMIX -> s.loadingLoops
                         ProfileTab.MENTIONS -> s.mentions == null
                     }
-                    items(shown, key = { it.id }) { post -> PostTile(post) { nav.openPost(post) } }
+                    if (tab == ProfileTab.POSTS) {
+                        // Full-width timeline rows, as in the feed; the other tabs stay as tiles.
+                        items(shown, key = { it.id }, span = { GridItemSpan(maxLineSpan) }) { post ->
+                            PostCard(post, me, nav.postActions(vm))
+                        }
+                    } else {
+                        items(shown, key = { it.id }) { post -> PostTile(post) { nav.openPost(post) } }
+                    }
                     if (loading) {
                         item(span = { GridItemSpan(maxLineSpan) }) { LoadingState() }
                     } else if (shown.isEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }) { EmptyTab(tab, s.isMe) }
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            if (!s.isMe && user.isPrivate && !user.isFollowedByMe) {
+                                EmptyState("This account is private", "Follow to see their posts once they accept.", EmptyArt.Posts)
+                            } else EmptyTab(tab, s.isMe)
+                        }
                     }
                 }
             }
@@ -203,11 +221,11 @@ private fun ProfileHeader(
                 val posts = user.postCount ?: postCount
                 StatCell(if (user.postCount == null && morePosts && postCount > 0) "$posts+" else compact(posts), "Posts", Modifier.weight(1f))
                 StatDivider()
-                StatCell(compact(user.followerCount ?: 0), "Followers", Modifier.weight(1f), enabled = user.canViewFollowerList) {
+                StatCell(user.followerCount?.let { compact(it) } ?: "—", "Followers", Modifier.weight(1f), enabled = user.canViewFollowerList) {
                     nav.open(SocialRoute(user.id, user.username, 0))
                 }
                 StatDivider()
-                StatCell(compact(user.followingCount ?: 0), "Following", Modifier.weight(1f), enabled = user.canViewFollowingList) {
+                StatCell(user.followingCount?.let { compact(it) } ?: "—", "Following", Modifier.weight(1f), enabled = user.canViewFollowingList) {
                     nav.open(SocialRoute(user.id, user.username, 1))
                 }
             }
@@ -271,8 +289,8 @@ private fun ProfileHeader(
                 ProfileButton("Share profile", Modifier.weight(1f)) { share(user) }
             } else {
                 if (user.canShowFollowButton) {
-                    if (user.isFollowedByMe) {
-                        ProfileButton("Following", Modifier.weight(1f), enabled = !busy, onClick = vm::toggleFollow)
+                    if (user.isFollowedByMe || user.followRequested) {
+                        ProfileButton(if (user.isFollowedByMe) "Following" else "Requested", Modifier.weight(1f), enabled = !busy, onClick = vm::toggleFollow)
                     } else {
                         ProfileButton("Follow", Modifier.weight(1f), primary = true, enabled = !busy, onClick = vm::toggleFollow)
                     }
@@ -509,6 +527,21 @@ fun EditProfileScreen(nav: AppNavigator, vm: EditProfileViewModel = hiltViewMode
             }
             Column(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val shape = RoundedCornerShape(16.dp)
+                OutlinedTextField(
+                    s.username, vm::onUsernameChange, label = { Text("Username") }, singleLine = true, shape = shape, modifier = Modifier.fillMaxWidth(),
+                    prefix = { Text("@") },
+                    isError = s.usernameError != null,
+                    keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Ascii),
+                    supportingText = {
+                        Text(
+                            s.usernameError ?: when {
+                                s.usernameChecking -> "Checking..."
+                                s.usernameAvailable -> "@${s.username} is available"
+                                else -> "Letters, numbers and underscores"
+                            },
+                        )
+                    },
+                )
                 OutlinedTextField(s.displayName, { v -> vm.update { it.copy(displayName = v.take(50)) } }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words), label = { Text("Display name") }, singleLine = true, shape = shape, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(s.bio, { v -> vm.update { it.copy(bio = v.take(160)) } }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), label = { Text("Bio") }, minLines = 3, shape = shape, modifier = Modifier.fillMaxWidth(),
                     supportingText = { Text("${s.bio.length}/160") })

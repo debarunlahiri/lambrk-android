@@ -29,6 +29,8 @@ data class User(
     val isFriend: Boolean,
     val friendshipStatus: String?,
     val isPrivate: Boolean,
+    /** Asked to follow a private account and not yet answered. */
+    val followRequested: Boolean = false,
     val canShowFollowButton: Boolean,
     val canShowAddFriendButton: Boolean,
     val canViewFollowerList: Boolean,
@@ -120,6 +122,10 @@ data class AppNotification(
     /** Who did it, when known. */
     val actorUsername: String? = null,
     val actorAvatarUrl: String? = null,
+    /** A picture of the post it is about. */
+    val imageUrl: String? = null,
+    /** Where it happened: "Post", "LoopMix" or a group's name. */
+    val context: String? = null,
 )
 
 data class Conversation(
@@ -139,12 +145,33 @@ data class Conversation(
     /** User ids of a group's admins, the signed-in user's included. */
     val adminIds: Set<String> = emptySet(),
     val createdById: String? = null,
+    /** Null when the group's creator is no longer in it. */
+    val creatorVote: CreatorVote? = null,
+    /** The community the group is listed in, if any. */
+    val community: CommunityRef? = null,
+    /** When a timed mute ends; null when not muted, or muted until turned back on. */
+    val mutedUntil: String? = null,
+    /** People waiting to be let in; always 0 unless the signed-in user is an admin. */
+    val joinRequests: Int = 0,
     /** How far each member has read, by user id. */
     val readAt: Map<String, String> = emptyMap(),
+    /** When each member's device last picked messages up, by user id. */
+    val deliveredAt: Map<String, String> = emptyMap(),
 )
 
+/** What a web page in a message says about itself. */
+data class WebPreview(val url: String, val title: String, val description: String?, val imageUrl: String?, val siteName: String)
+
+data class CommunityRef(val id: String, val name: String)
+
+/** A group listed in a community. */
+data class CommunityGroup(val id: String, val title: String, val iconUrl: String?, val memberCount: Int, val isMember: Boolean, val requested: Boolean = false)
+
+/** A vote to remove a group's creator: it passes at [needed]. */
+data class CreatorVote(val count: Int, val needed: Int, val mine: Boolean)
+
 /** What a poll of an open chat returns. */
-data class ChatUpdate(val messages: List<ChatMessage>, val typing: List<String>, val members: List<User> = emptyList(), val adminIds: Set<String> = emptySet(), val readAt: Map<String, String> = emptyMap())
+data class ChatUpdate(val messages: List<ChatMessage>, val typing: List<String>, val members: List<User> = emptyList(), val adminIds: Set<String> = emptySet(), val readAt: Map<String, String> = emptyMap(), val deliveredAt: Map<String, String> = emptyMap())
 
 /** Someone to message; [relation] says how you are connected. */
 data class Contact(val user: User, val relation: String?)
@@ -206,6 +233,9 @@ data class AppFile(
 
 data class FileStats(val totalFiles: Int, val totalSize: Long, val imageCount: Int, val videoCount: Int)
 
+/** An account the user has hidden, muted or blocked; [kind] says which. */
+data class Restriction(val kind: String, val user: User)
+
 data class PrivacySettings(
     val privateAccount: Boolean = false,
     val hideFollowerCount: Boolean = false,
@@ -232,6 +262,17 @@ enum class FeedType(val key: String) { BEST("best"), HOT("hot"), NEW("new"), TOP
 
 /** Shown once after creating an account (setup screen): the recovery token can't be retrieved later. */
 data class UsernameCheck(val available: Boolean, val message: String?, val suggestion: String?)
+
+/** Where the signed-in account stands on proving its email. [daysLeft] counts down for accounts still in their grace. */
+/** AI suggested replies used this month, of [limit]; the count starts over at [resetsAt] (ISO time). */
+data class AiUsage(val used: Int, val limit: Int, val resetsAt: String?, val enabled: Boolean = true) {
+    val exhausted: Boolean get() = limit > 0 && used >= limit
+}
+
+data class EmailVerification(val verified: Boolean, val email: String?, val daysLeft: Int?)
+
+/** A verification code was emailed to [email] (masked, e.g. d*****@gmail.com). A new one can be asked for after [resendInSeconds]. */
+data class CodeSent(val email: String?, val resendInSeconds: Int = 60)
 
 data class AccountSetup(
     val username: String,

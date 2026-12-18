@@ -1,5 +1,23 @@
 package com.lambrk.android.ui.feature.messages
 
+import androidx.core.app.NotificationManagerCompat
+import com.lambrk.android.core.push.Notifications
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextLinkStyles
+import com.lambrk.android.ui.navigation.ChatRoute
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.platform.LocalUriHandler
+import com.lambrk.android.domain.model.WebPreview
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
 import android.content.ActivityNotFoundException
@@ -21,6 +39,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -68,6 +87,7 @@ import com.lambrk.android.ui.base.LocalSnackbar
 import com.lambrk.android.ui.components.*
 import com.lambrk.android.ui.feature.share.ForwardSheet
 import com.lambrk.android.ui.navigation.AppNavigator
+import com.lambrk.android.ui.navigation.ChatDetailsRoute
 import com.lambrk.android.ui.theme.Lambrk
 import com.lambrk.android.ui.util.presence
 import com.lambrk.android.ui.util.fileSize
@@ -107,14 +127,25 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
     var toDelete by remember { mutableStateOf<ChatMessage?>(null) }
     var actionsFor by remember { mutableStateOf<ChatMessage?>(null) }
     var forwarding by remember { mutableStateOf<ChatMessage?>(null) }
+    /** The username tapped in a message. */
+    var mentioned by remember { mutableStateOf<String?>(null) }
     var highlighted by remember { mutableStateOf<String?>(null) }
     var showAttach by rememberSaveable { mutableStateOf(false) }
-    var showDetails by rememberSaveable { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<Media?>(null) }
+    val albums = remember(s.messages) { groupAlbums(s.messages) }
+    // A new newest message asks for fresh replies (one-to-one chats; the view model skips groups and your own messages).
+    val newestMessage = s.messages.firstOrNull()
+    LaunchedEffect(newestMessage?.id, s.conversationId, s.loading) { if (!s.loading) vm.suggestFor(newestMessage) }
+    // Photos sent together open as one swipeable set: the list and where to start.
+    var viewingAlbum by remember { mutableStateOf<Pair<List<Media>, Int>?>(null) }
     val name = if (s.isGroup || s.title.isBlank()) s.title else "@${s.title}"
 
     // Keep pinned to the newest message when one arrives.
     LaunchedEffect(s.messages.firstOrNull()?.id, s.typing.isNotEmpty()) { if (list.firstVisibleItemIndex <= 2) list.animateScrollToItem(0) }
+    // Its notification has been answered by opening it.
+    LaunchedEffect(s.conversationId) {
+        s.conversationId?.let { NotificationManagerCompat.from(context).cancel(Notifications.chatId(it)) }
+    }
     LaunchedEffect(s.left) { if (s.left) nav.back() }
     LaunchedEffect(s.jumpTo) {
         val target = s.jumpTo ?: return@LaunchedEffect
@@ -133,9 +164,11 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
         }
     }
     val owner = LocalLifecycleOwner.current
+    val connected by vm.connected.collectAsStateWithLifecycle()
     LaunchedEffect(owner) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) { delay(2_500); vm.poll() }
+            // Changes arrive as nudges from the socket; this only catches what one missed, or all of it while offline.
+            while (true) { delay(if (connected) 20_000 else 2_500); vm.poll() }
         }
     }
     // A downloaded video plays in the app; a document goes to whatever can open it.
@@ -149,7 +182,7 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
         }
     }
 
-    val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(vm::sendFile) }
+    val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_PICKED)) { uris -> if (uris.isNotEmpty()) vm.sendFiles(uris) }
     val gifs = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> uri?.let(vm::sendFile) }
     val documents = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::sendFile) }
     // The share duration waiting for the permission answer; -1 means "current location".
@@ -175,7 +208,7 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = nav::back) { Icon(Fa.Back, "Back", Modifier.size(20.dp)) }
                     Row(
-                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(enabled = s.conversationId != null) { showDetails = true }.padding(4.dp),
+                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(enabled = s.conversationId != null) { nav.open(ChatDetailsRoute) }.padding(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         val other = s.members.firstOrNull().takeUnless { s.isGroup }
@@ -193,7 +226,7 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
                             if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    IconButton(onClick = { showDetails = true }, enabled = s.conversationId != null) { Icon(Fa.More, "Chat details", Modifier.size(18.dp)) }
+                    IconButton(onClick = { nav.open(ChatDetailsRoute) }, enabled = s.conversationId != null) { Icon(Fa.More, "Chat details", Modifier.size(18.dp)) }
                 }
                 HorizontalDivider(color = c.border)
             }
@@ -208,14 +241,37 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
                     }
                 }
                 if (s.locating) Text("Finding your location…", style = MaterialTheme.typography.labelMedium, color = c.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                if (s.unreadAtOpen >= CATCH_UP_FROM && !s.catchUpDismissed) {
+                    CatchUpCard(s.unreadAtOpen, s.catchUp, s.catchUpLoading, onAsk = vm::loadCatchUp, onDismiss = vm::dismissCatchUp)
+                }
                 s.replyingTo?.let {
                     val picture = if (it.type == MessageType.IMAGE || it.type == MessageType.GIF) it.attachmentUrl else linkPicture(s.messages, s.previews, it.id)
-                    ContextBanner("Replying to @${it.senderUsername}", summary(it), vm::cancelReplyOrEdit, picture)
+                    // Answering an album: it says how many photos, the newest one stands in as the picture.
+                    val photos = albums.first[it.id]?.size
+                    ContextBanner("Replying to @${it.senderUsername}", if (photos != null) "$photos photos" else summary(it), vm::cancelReplyOrEdit, picture)
                 }
                 s.editing?.let { ContextBanner("Editing message", it.content, vm::cancelReplyOrEdit) }
+                // Replies to the newest message, one-to-one only: hidden while typing or when answering/editing.
+                if (!s.isGroup && !s.suggestionsHidden && s.suggestions.isNotEmpty() && s.draft.isBlank() && s.editing == null && s.replyingTo == null &&
+                    s.suggestionsFor == s.messages.firstOrNull()?.id
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        s.suggestions.forEach { reply ->
+                            Text(
+                                reply, style = MaterialTheme.typography.bodyMedium, maxLines = 1,
+                                modifier = Modifier.clip(CircleShape).background(c.surface).border(1.dp, c.border, CircleShape)
+                                    .clickable { vm.sendSuggestion(reply) }.padding(horizontal = 14.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
+                }
                 Composer(
                     draft = s.draft,
                     canSend = s.draft.isNotBlank() && !s.sending && s.conversationId != null,
+                    mentionable = if (s.isGroup) s.members else emptyList(),
                     enabled = s.conversationId != null,
                     onDraft = vm::onDraft,
                     onAttach = { showAttach = true },
@@ -244,7 +300,10 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
                 }
                 // Newest first, so the older neighbour of index i is i + 1.
                 itemsIndexed(s.messages, key = { _, m -> m.id }) { i, m ->
-                    val older = s.messages.getOrNull(i + 1)
+                    // Photos sent together are one album, drawn by its newest message; the rest take no room.
+                    if (m.id in albums.second) return@itemsIndexed
+                    val album = albums.first[m.id]
+                    val older = s.messages.getOrNull(i + (album?.size ?: 1))
                     val newer = s.messages.getOrNull(i - 1)
                     // Messages from one person sit together until someone else writes or there's a pause.
                     val newTime = older == null || pauseBetween(older, m)
@@ -277,9 +336,16 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
                                 endsRun = endsRun,
                                 opening = s.openingId == m.id,
                                 onImage = { viewing = Media(m.attachmentUrl.orEmpty(), null, false, m.type == MessageType.GIF) },
+                                album = album,
+                                onAlbum = { index ->
+                                    viewingAlbum = album.orEmpty().map { Media(it.attachmentUrl.orEmpty(), null, false, false) } to index
+                                },
                                 onOpen = { vm.open(m) },
                                 previews = s.previews,
                                 onPreview = vm::preview,
+                                webPreviews = s.webPreviews,
+                                onWebPreview = vm::previewWeb,
+                                onMention = { mentioned = it },
                                 onLink = { link ->
                                     when (val preview = s.previews[link.url]) {
                                         is LinkPreview.OfPost -> nav.openPost(preview.post)
@@ -327,8 +393,8 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
             onLocation = { minutes -> showAttach = false; shareLocation(minutes) },
         )
     }
-    if (showDetails) ChatDetailsSheet(s, nav, vm, onDismiss = { showDetails = false }, onImage = { viewing = it })
     viewing?.let { media -> MediaViewer(listOf(media), 0) { viewing = null } }
+    viewingAlbum?.let { (items, start) -> MediaViewer(items, start) { viewingAlbum = null } }
     actionsFor?.let { m ->
         MessageActions(
             m = m,
@@ -341,9 +407,10 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
             onForward = { forwarding = m },
             onDeleteForMe = { vm.deleteForMe(m) },
             onDeleteForEveryone = { toDelete = m },
-            seenBy = if (s.isGroup && m.senderUsername == me && !m.isDeleted) seenBy(s, m) else null,
+            receipts = if (m.senderUsername == me && !m.isDeleted) receipts(s, m) else emptyList(),
         )
     }
+    mentioned?.let { username -> MentionActions(username, s, nav, vm, onDismiss = { mentioned = null }) }
     forwarding?.let { m -> ForwardSheet(m.id, onDismiss = { forwarding = null }) }
     toDelete?.let { m -> ConfirmDialog("Delete for everyone?", "It will be removed for everyone in this chat.", "Delete", { vm.delete(m) }, { toDelete = null }) }
 }
@@ -352,12 +419,39 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
 private fun Composer(
     draft: String,
     canSend: Boolean,
+    /** The group members an "@" can name; empty in a one-to-one chat. */
+    mentionable: List<User>,
     enabled: Boolean,
     onDraft: (String) -> Unit,
     onAttach: () -> Unit,
     onSend: () -> Unit,
 ) {
     val c = Lambrk.colors
+    // The cursor is held here too, so that it can be put after a name picked from the list.
+    var field by remember { mutableStateOf(TextFieldValue(draft, TextRange(draft.length))) }
+    if (field.text != draft) field = TextFieldValue(draft, TextRange(draft.length))
+
+    // The "@…" being typed just before the cursor, if any.
+    val mention = if (field.selection.collapsed) MENTION.find(field.text.take(field.selection.start)) else null
+    val wanted = mention?.groupValues?.get(1)
+    val matches = if (wanted == null) emptyList() else mentionable.filter {
+        it.username.contains(wanted, ignoreCase = true) || it.displayName.contains(wanted, ignoreCase = true)
+    }
+    if (matches.isNotEmpty()) {
+        HorizontalDivider(color = c.border)
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
+            items(matches, key = { it.id }) { user ->
+                UserRow(user.copy(bio = null), onClick = {
+                    val cursor = field.selection.start
+                    val start = cursor - wanted!!.length - 1
+                    val name = "@${user.username} "
+                    val text = field.text.replaceRange(start, cursor, name)
+                    field = TextFieldValue(text, TextRange(start + name.length))
+                    onDraft(text)
+                })
+            }
+        }
+    }
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.Bottom) {
         FilledIconButton(
             onClick = onAttach, enabled = enabled, modifier = Modifier.size(48.dp),
@@ -365,7 +459,14 @@ private fun Composer(
         ) { Icon(Fa.Plus, "Attach", Modifier.size(18.dp)) }
         Spacer(Modifier.width(8.dp))
         TextField(
-            value = draft, onValueChange = onDraft, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), placeholder = { Text("Message", maxLines = 1, overflow = TextOverflow.Ellipsis) }, maxLines = 5,
+            value = field,
+            visualTransformation = BoldMentions,
+            onValueChange = { next ->
+                val typed = next.text != field.text
+                field = next
+                // Moving the cursor alone isn't typing.
+                if (typed) onDraft(next.text)
+            }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), placeholder = { Text("Message", maxLines = 1, overflow = TextOverflow.Ellipsis) }, maxLines = 5,
             shape = RoundedCornerShape(24.dp),
             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
             colors = TextFieldDefaults.colors(
@@ -381,11 +482,131 @@ private fun Composer(
     }
 }
 
+/** A whole @username, as the server reads one. */
+private val MENTIONED = Regex("""(?<![A-Za-z0-9_])@[A-Za-z0-9_]{3,30}""")
+
+/** The text with each @username in bold. */
+private fun boldMentions(text: String, onClick: ((String) -> Unit)? = null): AnnotatedString = buildAnnotatedString {
+    append(text)
+    val bold = SpanStyle(fontWeight = FontWeight.Bold)
+    MENTIONED.findAll(text).forEach { found ->
+        val end = found.range.last + 1
+        if (onClick == null) addStyle(bold, found.range.first, end)
+        else {
+            val username = found.value.drop(1)
+            addLink(LinkAnnotation.Clickable(username, TextLinkStyles(bold)) { onClick(username) }, found.range.first, end)
+        }
+    }
+}
+
+/** The same in the box being typed in; no characters change, so the cursor positions don't either. */
+private val BoldMentions = VisualTransformation { TransformedText(boldMentions(it.text), OffsetMapping.Identity) }
+
+/** What can be done with someone named in a message. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MentionActions(username: String, s: ChatState, nav: AppNavigator, vm: ChatViewModel, onDismiss: () -> Unit) {
+    val c = Lambrk.colors
+    val me = vm.myUser
+    val isMe = me?.username.equals(username, ignoreCase = true)
+    val member = s.members.firstOrNull { it.username.equals(username, ignoreCase = true) }
+    val iAmAdmin = s.isGroup && me != null && me.id in s.adminIds
+    var removing by remember { mutableStateOf(false) }
+    fun act(action: () -> Unit) {
+        onDismiss()
+        action()
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 20.dp)) {
+            val person = if (isMe) me else member
+            if (person != null) UserRow(person.copy(bio = null), onClick = { act { nav.user(person.username) } })
+            else Text("@$username", fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
+            SheetRow(Fa.User, "View profile") { act { nav.user(username) } }
+            if (!isMe) {
+                // Already in their own chat in a one-to-one with them.
+                if (s.isGroup || member == null) {
+                    // Not single-top: that would keep this chat's view model for the new one.
+                    SheetRow(Fa.Comment, "Send message") { act { nav.controller.navigate(ChatRoute(username)) } }
+                }
+                SheetRow(Fa.Reply, "Mention in a reply") {
+                    act { vm.onDraft(listOf(s.draft.trimEnd(), "@$username ").filter { it.isNotEmpty() }.joinToString(" ")) }
+                }
+            }
+            if (iAmAdmin && !isMe) {
+                if (member == null) {
+                    SheetRow(Fa.UserPlus, "Add to group") { act { vm.addMembers(listOf(username)) } }
+                } else if (member.id != s.createdById) {
+                    // The creator can't be demoted or removed from here; that takes a vote.
+                    val admin = member.id in s.adminIds
+                    SheetRow(Fa.Shield, if (admin) "Remove as admin" else "Make admin") { act { vm.setAdmin(member.id, !admin) } }
+                    SheetRow(Fa.Trash, "Remove from group", tint = c.error) { removing = true }
+                }
+            }
+        }
+    }
+    if (removing && member != null) {
+        ConfirmDialog("Remove ${member.displayName}?", "They won't get this group's messages any more.", "Remove", { act { vm.removeMember(member.id) } }, { removing = false })
+    }
+}
+
+/** An "@" at the start or after a space, and what has been typed of the name so far. */
+private val MENTION = Regex("""(?<![A-Za-z0-9_])@([\p{L}0-9_]*)$""")
+
 /** Three dots rising in turn, in a bubble like a received message. */
 /** The other members who have read as far as [m]. */
 private fun seenBy(s: ChatState, m: ChatMessage): List<User> {
     val sent = parseInstant(m.createdAt) ?: return emptyList()
     return s.members.filter { user -> parseInstant(s.readAt[user.id])?.let { !it.isBefore(sent) } == true }
+}
+
+/** How far a message of yours has got with one person. */
+private enum class ReceiptStatus(val label: String) { SEEN("Seen"), RECEIVED("Received"), SENT("Sent") }
+
+private data class Receipt(val user: User, val status: ReceiptStatus)
+
+/** Every other member's receipt for [m], those who have seen it first. */
+private fun receipts(s: ChatState, m: ChatMessage): List<Receipt> {
+    val sent = parseInstant(m.createdAt) ?: return emptyList()
+    fun reached(at: String?) = parseInstant(at)?.let { !it.isBefore(sent) } == true
+    return s.members.map { user ->
+        val status = when {
+            reached(s.readAt[user.id]) -> ReceiptStatus.SEEN
+            reached(s.deliveredAt[user.id]) -> ReceiptStatus.RECEIVED
+            else -> ReceiptStatus.SENT
+        }
+        Receipt(user, status)
+    }.sortedBy { it.status }
+}
+
+@Composable
+private fun ReceiptCard(receipts: List<Receipt>) {
+    val c = Lambrk.colors
+    val shape = RoundedCornerShape(20.dp)
+    // Outlined, so that initials avatars stay visible inside it.
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp).clip(shape).border(1.dp, c.border, shape)) {
+        receipts.forEachIndexed { i, (user, status) ->
+            if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = c.border)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                UserAvatar(user, 40.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(user.displayName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("@${user.username}", color = c.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Spacer(Modifier.width(8.dp))
+                val tint = if (status == ReceiptStatus.SEEN) c.accent else c.muted
+                Icon(if (status == ReceiptStatus.SENT) Fa.Check else Fa.CheckDouble, null, tint = tint, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(status.label, color = tint, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
 }
 
 private fun User.firstName() = displayName.trim().substringBefore(' ').ifBlank { username }
@@ -489,9 +710,15 @@ private fun Bubble(
     endsRun: Boolean,
     opening: Boolean,
     onImage: () -> Unit,
+    /** Set on the newest photo of photos sent together (oldest first); the bubble draws them all as a grid. */
+    album: List<ChatMessage>?,
+    onAlbum: (Int) -> Unit,
     onOpen: () -> Unit,
     previews: Map<String, LinkPreview>,
     onPreview: (LambrkLink) -> Unit,
+    webPreviews: Map<String, WebPreview?>,
+    onWebPreview: (String) -> Unit,
+    onMention: (String) -> Unit,
     onLink: (LambrkLink) -> Unit,
     onStopLive: () -> Unit,
     onLongPress: () -> Unit,
@@ -501,6 +728,7 @@ private fun Bubble(
 ) {
     val c = Lambrk.colors
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     val background = if (mine) c.foreground else c.surface
     val content = if (mine) c.background else c.foreground
     // The sender's side is squared where bubbles of one run meet, so they read as one block.
@@ -529,7 +757,9 @@ private fun Bubble(
                             MessageType.VIDEO, MessageType.FILE -> onOpen()
                             MessageType.LOCATION, MessageType.LIVE_LOCATION -> openMap(context, m)
                             // A tap on plain words shows when they were sent.
-                            MessageType.TEXT -> LambrkLink.find(m.content)?.let(onLink) ?: run { showTime = !showTime }
+                            MessageType.TEXT -> LambrkLink.find(m.content)?.let(onLink)
+                                ?: findWebLink(m.content)?.takeUnless { m.isDeleted }?.let { runCatching { uriHandler.openUri(it) }; Unit }
+                                ?: run { showTime = !showTime }
                         }
                     },
                     onLongClick = onLongPress,
@@ -575,7 +805,9 @@ private fun Bubble(
             }
             when (m.type) {
                 // GIFs animate on their own: the app's image loader decodes them.
-                MessageType.IMAGE, MessageType.GIF -> {
+                MessageType.IMAGE, MessageType.GIF -> if (album != null) {
+                    PhotoGrid(album, onAlbum, onLongPress)
+                } else {
                     val ratio = if (m.width > 0 && m.height > 0) (m.width.toFloat() / m.height).coerceIn(0.6f, 1.8f) else 1f
                     AsyncImage(m.attachmentUrl, m.fileName, contentScale = ContentScale.Crop, modifier = Modifier.width(250.dp).aspectRatio(ratio))
                 }
@@ -606,13 +838,24 @@ private fun Bubble(
                         LaunchedEffect(link.url) { onPreview(link) }
                         LinkCard(link, previews[link.url] ?: LinkPreview.Loading, content)
                     }
+                    // Lambrk's own links have the card above; any other link gets one of its own under the words.
+                    val web = if (link != null || m.isDeleted) null else findWebLink(m.content)
+                    if (web != null) LaunchedEffect(web) { onWebPreview(web) }
                     if (words.isNotEmpty()) {
-                        Text(
-                            words,
+                        ExpandableText(
+                            boldMentions(words, onMention),
                             color = if (m.isDeleted) content.copy(alpha = 0.6f) else content,
                             style = if (m.isDeleted) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                            collapsedLines = 10,
+                            collapsible = !m.isDeleted,
+                            linkColor = if (m.isDeleted) null else content,
                         )
+                    }
+                    if (web != null) {
+                        webPreviews[web]?.let { found ->
+                            WebLinkCard(found, content, onClick = { runCatching { uriHandler.openUri(web) } }, onLongClick = onLongPress)
+                        }
                     }
                 }
             }
@@ -756,8 +999,8 @@ private fun MessageActions(
     onForward: () -> Unit,
     onDeleteForMe: () -> Unit,
     onDeleteForEveryone: () -> Unit,
-    /** Null when there's nothing to say about who has read it (not your message in a group). */
-    seenBy: List<User>? = null,
+    /** Empty for anyone else's message: there's nothing to report about it. */
+    receipts: List<Receipt> = emptyList(),
 ) {
     val c = Lambrk.colors
     fun act(action: () -> Unit) {
@@ -770,7 +1013,7 @@ private fun MessageActions(
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 20.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 20.dp)) {
             if (!mine && !m.isDeleted) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                     REACTIONS.forEach { emoji ->
@@ -790,13 +1033,7 @@ private fun MessageActions(
                 "Sent ${clockTime(m.createdAt)}", style = MaterialTheme.typography.bodySmall, color = c.muted,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
             )
-            if (seenBy != null) {
-                Text(
-                    if (seenBy.isEmpty()) "Not seen by anyone yet" else "Seen by " + seenBy.joinToString { it.displayName },
-                    style = MaterialTheme.typography.bodySmall, color = c.muted,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                )
-            }
+            if (receipts.isNotEmpty()) ReceiptCard(receipts)
             if (!m.isDeleted) SheetRow(Fa.Reply, "Reply") { act(onReply) }
             if (mine && !m.isDeleted && m.type == MessageType.TEXT) SheetRow(Fa.Pen, "Edit") { act(onEdit) }
             if (copyable(m)) SheetRow(Fa.Copy, "Copy") { act(onCopy) }
@@ -847,7 +1084,7 @@ private fun openMap(context: Context, m: ChatMessage) {
     }
 }
 
-private fun openFile(context: Context, file: File, mimeType: String?): Boolean = runCatching {
+internal fun openFile(context: Context, file: File, mimeType: String?): Boolean = runCatching {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
     context.startActivity(
         Intent(Intent.ACTION_VIEW)
@@ -910,7 +1147,7 @@ private fun AttachTile(icon: ImageVector, label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SheetRow(icon: ImageVector, title: String, tint: Color = Lambrk.colors.foreground, trailing: String? = null, onClick: () -> Unit) {
+internal fun SheetRow(icon: ImageVector, title: String, tint: Color = Lambrk.colors.foreground, trailing: String? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -922,164 +1159,111 @@ private fun SheetRow(icon: ImageVector, title: String, tint: Color = Lambrk.colo
     }
 }
 
-// ─── Details ───
 
-private enum class Details { MAIN, MEDIA, MEMBERS }
 
-@Composable
-private fun AdminLabel() {
-    Text(
-        "Admin", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Lambrk.colors.foreground,
-        modifier = Modifier.clip(RoundedCornerShape(50)).background(Lambrk.colors.surface).padding(horizontal = 10.dp, vertical = 4.dp),
-    )
+// ─── Photos sent together ───
+
+/** Most photos or videos that can be picked for one send. */
+private const val MAX_PICKED = 10
+private const val ALBUM_MAX = 10
+private const val ALBUM_GAP_SECONDS = 120L
+
+private fun isPhoto(m: ChatMessage) = m.type == MessageType.IMAGE && !m.isDeleted && m.attachmentUrl != null && m.replyTo == null
+
+private fun sentTogether(older: ChatMessage, newer: ChatMessage): Boolean {
+    if (!isPhoto(older) || older.senderUsername != newer.senderUsername) return false
+    val from = parseInstant(older.createdAt) ?: return false
+    val to = parseInstant(newer.createdAt) ?: return false
+    return to.epochSecond - from.epochSecond <= ALBUM_GAP_SECONDS
 }
 
-@Composable
-private fun RenameGroupDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    var name by rememberSaveable { mutableStateOf(current) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Group name") },
-        text = {
-            OutlinedTextField(
-                value = name, onValueChange = { name = it.take(80) }, singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = { if (name.trim() != current) onSave(name); onDismiss() }, enabled = name.isNotBlank()) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+/**
+ * Runs of photos from one person, sent close together, become albums (like WhatsApp). [messages] is newest first.
+ * Returns each album's newest message id -> its photos oldest first, and the ids of the other photos, which are hidden.
+ */
+private fun groupAlbums(messages: List<ChatMessage>): Pair<Map<String, List<ChatMessage>>, Set<String>> {
+    val heads = HashMap<String, List<ChatMessage>>()
+    val hidden = HashSet<String>()
+    var i = 0
+    while (i < messages.size) {
+        if (!isPhoto(messages[i])) { i++; continue }
+        var j = i
+        while (j + 1 < messages.size && j - i + 1 < ALBUM_MAX && sentTogether(messages[j + 1], messages[j])) j++
+        if (j > i) {
+            heads[messages[i].id] = messages.subList(i, j + 1).reversed()
+            for (k in i + 1..j) hidden += messages[k].id
+        }
+        i = j + 1
+    }
+    return heads to hidden
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** 2 photos side by side, 3 with one wide on top, 4 or more as a square of four ("+N" on the last). */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ChatDetailsSheet(
-    s: ChatState,
-    nav: AppNavigator,
-    vm: ChatViewModel,
-    onDismiss: () -> Unit,
-    onImage: (Media) -> Unit,
-) {
-    val c = Lambrk.colors
-    var page by remember { mutableStateOf(Details.MAIN) }
-    var confirmClear by remember { mutableStateOf(false) }
-    var confirmLeave by remember { mutableStateOf(false) }
-    val person = s.members.firstOrNull()
-    var renaming by remember { mutableStateOf(false) }
-    var adminChange by remember { mutableStateOf<User?>(null) }
-    val pickIcon = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(vm::setIcon) }
-    fun chooseIcon() = pickIcon.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-    val me = vm.myUser
-    val iAmAdmin = me != null && me.id in s.adminIds
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 20.dp)) {
-            if (page == Details.MAIN) {
-                Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Avatar(
-                            if (s.isGroup) s.iconUrl else person?.avatarUrl, s.title.take(2).uppercase(), 80.dp,
-                            Modifier
-                                .onlineDot(!s.isGroup && person?.online == true, MaterialTheme.colorScheme.surfaceContainerLow)
-                                .then(if (s.isGroup) Modifier.clip(CircleShape).clickable(enabled = !s.savingGroup) { chooseIcon() } else Modifier),
-                        )
-                        if (s.savingGroup) CircularProgressIndicator(Modifier.size(32.dp), strokeWidth = 3.dp)
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Text(if (s.isGroup) s.title else person?.displayName ?: s.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(if (s.isGroup) "${s.members.size + 1} members" else "@${s.title}", color = c.muted)
-                    presence(!s.isGroup && person?.online == true, person?.lastSeenAt.takeUnless { s.isGroup })?.let {
-                        Text(it, color = if (person?.online == true) c.success else c.muted, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                HorizontalDivider(color = c.border)
-                if (s.isGroup) {
-                    SheetRow(Fa.Pen, "Change group name") { renaming = true }
-                    SheetRow(Fa.Images, "Change group icon") { chooseIcon() }
-                }
-                if (s.isGroup) SheetRow(Fa.Users, "Members", trailing = "${s.members.size + 1}") { page = Details.MEMBERS }
-                else SheetRow(Fa.User, "View profile") { onDismiss(); nav.user(s.title) }
-                SheetRow(Fa.Images, "Media and documents") { page = Details.MEDIA; vm.loadShared() }
-                SheetRow(if (s.muted) Fa.BellSolid else Fa.Bell, if (s.muted) "Unmute" else "Mute", trailing = if (s.muted) "Not counted in the badge" else null) { vm.setMuted(!s.muted) }
-                SheetRow(Fa.Trash, "Clear chat", tint = c.error) { confirmClear = true }
-                if (s.isGroup) SheetRow(Fa.SignOut, "Leave group", tint = c.error) { confirmLeave = true }
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { page = Details.MAIN }) { Icon(Fa.Back, "Back", Modifier.size(18.dp)) }
-                    Text(if (page == Details.MEDIA) "Media and documents" else "Members", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                }
-                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 460.dp)) {
-                    if (page == Details.MEMBERS) {
-                        if (me != null) item {
-                            UserRow(me.copy(displayName = "You", bio = null), onClick = { onDismiss(); nav.user(me.username) }) {
-                                if (iAmAdmin) AdminLabel()
-                            }
-                        }
-                        items(s.members.size) { i ->
-                            val user = s.members[i]
-                            val admin = user.id in s.adminIds
-                            UserRow(user.copy(bio = null), onClick = { onDismiss(); nav.user(user.username) }) {
-                                if (admin) AdminLabel()
-                                // The creator's role can't be taken away.
-                                if (iAmAdmin && user.id != s.createdById) {
-                                    IconButton(onClick = { adminChange = user }, enabled = !s.savingGroup) {
-                                        Icon(Fa.More, if (admin) "Remove as admin" else "Make admin", Modifier.size(16.dp))
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        val shared = s.shared
-                        if (shared == null) item { LoadingState() }
-                        else if (shared.isEmpty()) item { Text("Nothing has been shared yet.", color = c.muted, modifier = Modifier.padding(16.dp)) }
-                        else {
-                            val (pictures, files) = shared.partition { it.type == MessageType.IMAGE || it.type == MessageType.GIF }
-                            items(pictures.chunked(3).size) { row ->
-                                Row(Modifier.fillMaxWidth().padding(vertical = 1.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    val line = pictures.chunked(3)[row]
-                                    line.forEach { m ->
-                                        AsyncImage(
-                                            m.attachmentUrl, m.fileName, contentScale = ContentScale.Crop,
-                                            modifier = Modifier.weight(1f).aspectRatio(1f).clickable {
-                                                onDismiss()
-                                                onImage(Media(m.attachmentUrl.orEmpty(), null, false, m.type == MessageType.GIF))
-                                            },
-                                        )
-                                    }
-                                    repeat(3 - line.size) { Spacer(Modifier.weight(1f)) }
-                                }
-                            }
-                            items(files.size) { i ->
-                                val m = files[i]
-                                SheetRow(
-                                    if (m.type == MessageType.VIDEO) Fa.Play else Fa.Folder,
-                                    m.fileName ?: "File",
-                                    trailing = fileSize(m.fileSize),
-                                ) { onDismiss(); vm.open(m) }
-                            }
-                        }
-                    }
+private fun PhotoGrid(photos: List<ChatMessage>, onOpen: (Int) -> Unit, onLongPress: () -> Unit) {
+    val gap = 2.dp
+    @Composable
+    fun Tile(index: Int, modifier: Modifier, extra: Int = 0) {
+        Box(modifier.combinedClickable(onClickLabel = "Open photo", onClick = { onOpen(index) }, onLongClick = onLongPress)) {
+            AsyncImage(photos[index].attachmentUrl, photos[index].fileName, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            if (extra > 0) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
+                    Text("+$extra", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 }
             }
         }
     }
-    if (confirmClear) ConfirmDialog("Clear this chat?", "The messages disappear for you. Other people still have them.", "Clear", { vm.clearHistory() }, { confirmClear = false })
-    adminChange?.let { user ->
-        val admin = user.id in s.adminIds
-        ConfirmDialog(
-            if (admin) "Remove as admin?" else "Make admin?",
-            if (admin) "${user.displayName} will no longer be able to manage admins." else "${user.displayName} will be able to make others admin.",
-            if (admin) "Remove" else "Make admin",
-            { vm.setAdmin(user.id, !admin) }, { adminChange = null }, destructive = admin,
-        )
+    when (photos.size) {
+        2 -> Row(Modifier.width(250.dp).height(165.dp), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            Tile(0, Modifier.weight(1f).fillMaxHeight())
+            Tile(1, Modifier.weight(1f).fillMaxHeight())
+        }
+        3 -> Column(Modifier.width(250.dp), verticalArrangement = Arrangement.spacedBy(gap)) {
+            Tile(0, Modifier.fillMaxWidth().height(150.dp))
+            Row(Modifier.fillMaxWidth().height(110.dp), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                Tile(1, Modifier.weight(1f).fillMaxHeight())
+                Tile(2, Modifier.weight(1f).fillMaxHeight())
+            }
+        }
+        else -> Column(Modifier.width(250.dp), verticalArrangement = Arrangement.spacedBy(gap)) {
+            Row(Modifier.fillMaxWidth().height(124.dp), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                Tile(0, Modifier.weight(1f).fillMaxHeight())
+                Tile(1, Modifier.weight(1f).fillMaxHeight())
+            }
+            Row(Modifier.fillMaxWidth().height(124.dp), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                Tile(2, Modifier.weight(1f).fillMaxHeight())
+                Tile(3, Modifier.weight(1f).fillMaxHeight(), extra = photos.size - 4)
+            }
+        }
     }
-    if (renaming) RenameGroupDialog(s.title, onSave = vm::rename, onDismiss = { renaming = false })
-    if (confirmLeave) ConfirmDialog("Leave group?", "You won't get its messages any more.", "Leave", { onDismiss(); vm.leave() }, { confirmLeave = false })
+}
+
+/** Fewer unread than this and there is nothing worth summarizing. */
+private const val CATCH_UP_FROM = 8
+
+/** "N unread messages: What did I miss?", which turns into a one-line summary once asked for. */
+@Composable
+private fun CatchUpCard(count: Int, summary: String?, loading: Boolean, onAsk: () -> Unit, onDismiss: () -> Unit) {
+    val c = Lambrk.colors
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).clip(shape).background(c.surface).border(1.dp, c.border, shape)
+            .padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Fa.Sparkle, null, tint = c.accent, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            if (summary != null) {
+                Text(summary, style = MaterialTheme.typography.bodyMedium)
+            } else {
+                Text("$count unread messages", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                if (loading) Text("Reading what you missed…", style = MaterialTheme.typography.labelMedium, color = c.muted)
+                else Text("What did I miss?", style = MaterialTheme.typography.labelLarge, color = c.accent, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onAsk))
+            }
+        }
+        if (loading) CircularProgressIndicator(Modifier.size(18.dp).padding(end = 0.dp), strokeWidth = 2.dp)
+        IconButton(onClick = onDismiss) { Icon(Fa.Close, "Dismiss", tint = c.muted, modifier = Modifier.size(14.dp)) }
+    }
 }

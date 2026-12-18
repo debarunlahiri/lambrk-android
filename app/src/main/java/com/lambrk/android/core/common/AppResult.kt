@@ -16,6 +16,10 @@ class AppException(
     override val message: String,
     val status: Int = 0,
     val fieldErrors: Map<String, String> = emptyMap(),
+    /** Machine-readable reason from the server, e.g. EMAIL_NOT_VERIFIED, OTP_WRONG, OTP_LOCKED. */
+    val code: String? = null,
+    /** Extra facts that came with the error (the masked email, the username, wrong-code tries left, ...). */
+    val extras: Map<String, String> = emptyMap(),
 ) : Exception(message)
 
 private val errorJson = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -53,6 +57,8 @@ fun Throwable.toAppException(): AppException = when (this) {
             },
             status = code(),
             fieldErrors = parsed?.fieldErrors.orEmpty(),
+            code = raw?.let(::nodeErrorCode),
+            extras = raw?.let(::nodeErrorExtras).orEmpty(),
         )
     }
     is IOException -> AppException("Cannot connect to server. Please check your connection or try again later.")
@@ -67,3 +73,16 @@ private fun nodeErrorMessage(raw: String): String? = runCatching {
         else -> null
     }
 }.getOrNull()?.takeIf { it.isNotBlank() }
+
+private fun nodeErrorCode(raw: String): String? = runCatching {
+    errorJson.parseToJsonElement(raw).jsonObject["code"]?.jsonPrimitive?.contentOrNull
+}.getOrNull()
+
+/** Flattens the primitives of the error's `data` object plus `attemptsLeft` / `retryAfterSeconds`. */
+private fun nodeErrorExtras(raw: String): Map<String, String> = runCatching {
+    val root = errorJson.parseToJsonElement(raw).jsonObject
+    buildMap {
+        (root["data"] as? JsonObject)?.forEach { (k, v) -> (v as? JsonPrimitive)?.contentOrNull?.let { put(k, it) } }
+        listOf("attemptsLeft", "retryAfterSeconds").forEach { k -> (root[k] as? JsonPrimitive)?.contentOrNull?.let { put(k, it) } }
+    }
+}.getOrDefault(emptyMap())

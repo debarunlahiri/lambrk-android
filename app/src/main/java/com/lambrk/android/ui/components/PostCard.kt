@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,9 +43,12 @@ data class PostActions(
 )
 
 /**
- * A post as a flat timeline row, like X: no card around it, the avatar in its own column and a
- * hairline under each post. [expanded] is the post's own page, where the body uses the full width.
+ * A post as a flat timeline row: no card around it and a hairline under each post.
+ * [expanded] is the post's own page, where the text isn't cut short.
  */
+/** Left/right margin of the like / dislike / comment / bookmark / share bar, shared by every post card. */
+val PostActionBarMargin = 16.dp
+
 @Composable
 fun PostCard(
     post: Post,
@@ -53,6 +57,8 @@ fun PostCard(
     modifier: Modifier = Modifier,
     expanded: Boolean = false,
 ) {
+    // Hidden, blocked or "not interested" just now: gone from whatever list this is.
+    if (Dismissed.hides(currentUserId, post)) return
     val c = Lambrk.colors
     val share = LocalSharePost.current
     var menu by remember { mutableStateOf(false) }
@@ -65,18 +71,13 @@ fun PostCard(
                 Fa.MoreHoriz, "More", tint = c.muted,
                 modifier = Modifier.clip(CircleShape).clickable { menu = true }.padding(6.dp).size(16.dp),
             )
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(
-                    text = { Text("Share") }, leadingIcon = { Icon(Fa.ShareAlt, null) },
-                    onClick = { menu = false; share(post) },
+            if (menu) {
+                PostOptionsSheet(
+                    post, currentUserId,
+                    onShare = { share(post) },
+                    onDelete = { confirmDelete = true },
+                    onDismiss = { menu = false },
                 )
-                if (post.author.id == currentUserId) {
-                    DropdownMenuItem(
-                        text = { Text("Delete", color = c.error) },
-                        leadingIcon = { Icon(Fa.Trash, null, tint = c.error) },
-                        onClick = { menu = false; confirmDelete = true },
-                    )
-                }
             }
         }
     }
@@ -104,17 +105,18 @@ fun PostCard(
             }
             if (post.content.isNotBlank()) {
                 Spacer(Modifier.height(4.dp))
-                Text(
-                    post.content, style = MaterialTheme.typography.bodyLarge,
-                    maxLines = if (expanded) Int.MAX_VALUE else 8, overflow = TextOverflow.Ellipsis,
+                ExpandableText(
+                    AnnotatedString(post.content), style = MaterialTheme.typography.bodyLarge,
+                    collapsedLines = 8, collapsible = !expanded, linkColor = c.accent,
                 )
+                if (post.content.length >= SUMMARY_MIN_CHARS) PostSummary(post.id)
             }
         }
     }
-    // Actions spread from edge to edge. With each button's own 8 dp, the icons sit 16 dp in from the sides.
+    // Actions spread edge to edge inside the shared margin; with each button's own 8 dp the icons sit 24 dp in from the sides.
     val footer = @Composable {
         Row(
-            Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().padding(start = PostActionBarMargin, end = PostActionBarMargin, top = 6.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -142,54 +144,29 @@ fun PostCard(
     }
 
     Column(modifier.fillMaxWidth().clickable(enabled = !expanded) { actions.onOpen(post) }) {
-        if (expanded) {
-            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    avatar()
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                post.author.displayName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false).clickable { actions.onAuthor(post.author.username) },
-                            )
-                            if (post.author.isVerified) { Spacer(Modifier.width(4.dp)); VerifiedBadge() }
-                        }
-                        Text("@${post.author.username} · ${timeAgo(post.createdAt)}", color = c.muted, style = MaterialTheme.typography.bodySmall)
-                        community()
-                    }
-                    more()
-                }
-                Spacer(Modifier.height(6.dp))
-                body()
-            }
-        } else {
-            Row(Modifier.padding(start = 14.dp, end = 14.dp, top = 18.dp)) {
+        // Same layout in the feed and on the post's page: the text runs the full width under the header.
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 avatar()
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    // Name on top, handle and time underneath.
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    post.author.displayName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false).clickable { actions.onAuthor(post.author.username) },
-                                )
-                                if (post.author.isVerified) { Spacer(Modifier.width(4.dp)); VerifiedBadge() }
-                            }
-                            Text(
-                                "@${post.author.username} · ${timeAgo(post.createdAt)}", color = c.muted,
-                                style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Spacer(Modifier.width(4.dp))
-                        more()
+                        Text(
+                            post.author.displayName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false).clickable { actions.onAuthor(post.author.username) },
+                        )
+                        if (post.author.isVerified) { Spacer(Modifier.width(4.dp)); VerifiedBadge() }
                     }
+                    Text(
+                        "@${post.author.username} · ${timeAgo(post.createdAt)}", color = c.muted,
+                        style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
                     community()
-                    body()
                 }
+                more()
             }
+            Spacer(Modifier.height(6.dp))
+            body()
         }
         if (post.media.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))

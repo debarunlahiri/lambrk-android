@@ -11,6 +11,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -153,6 +154,14 @@ fun AuthBottomSheet(
                 LogoMark(40.dp)
                 Spacer(Modifier.width(12.dp))
                 Column {
+                    if (s.verify != null) {
+                        Text("Check your email", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Enter the 6-digit code",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Lambrk.colors.muted,
+                        )
+                    } else {
                     Row {
                         Text(
                             if (mode == AuthSheetMode.SIGN_IN) "Welcome " else "Join ",
@@ -165,16 +174,17 @@ fun AuthBottomSheet(
                         )
                     }
                     Text(
-                        if (mode == AuthSheetMode.SIGN_IN) "Sign in to keep going" else if (s.step == 0) "Step 1 of 2: about you" else "Step 2 of 2: pick a username",
+                        if (mode == AuthSheetMode.SIGN_IN) "Sign in to keep going" else if (s.step == 0) "Step 1 of 2: about you" else "Step 2 of 2: your account",
                         style = MaterialTheme.typography.bodyMedium,
                         color = Lambrk.colors.muted,
                     )
+                    }
                 }
             }
 
             // Signed out: one tap goes back into a saved account.
             val oneTap = saved.filterNot { it.needsSignIn }
-            if (currentUser == null && mode == AuthSheetMode.SIGN_IN && oneTap.isNotEmpty()) {
+            if (s.verify == null && currentUser == null && mode == AuthSheetMode.SIGN_IN && oneTap.isNotEmpty()) {
                 oneTap.forEach { account ->
                     AccountRow(
                         user = account.user,
@@ -190,6 +200,10 @@ fun AuthBottomSheet(
                 OrDivider()
             }
 
+            val verify = s.verify
+            if (verify != null) {
+                VerifyPanel(verify, vm)
+            } else {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 AuthSheetMode.entries.forEachIndexed { index, option ->
                     SegmentedButton(
@@ -225,7 +239,7 @@ fun AuthBottomSheet(
             ) { current ->
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (current == AuthSheetMode.SIGN_IN) {
-                        AuthField("Username", s.username, vm::onUsername, error = s.fieldErrors["username"])
+                        AuthField("Email or username", s.username, vm::onUsername, error = s.fieldErrors["username"], keyboardType = KeyboardType.Email)
                         PasswordField("Password", s.password, vm::onPassword, onDone = vm::login, error = s.fieldErrors["password"])
                     } else if (s.step == 0) {
                         AuthField("Your name", s.name, vm::onName, capitalization = KeyboardCapitalization.Words)
@@ -250,12 +264,13 @@ fun AuthBottomSheet(
                                 UsernameStatus.Available -> "@${s.regUsername} is available"
                                 else -> "Letters, numbers and underscores"
                             },
-                            imeAction = ImeAction.Done,
-                            onDone = vm::register,
+                            imeAction = ImeAction.Next,
                         )
                         (status as? UsernameStatus.Unavailable)?.suggestion?.let { sug ->
                             TextButton(onClick = { vm.onRegUsername(sug) }) { Text("Try @$sug") }
                         }
+                        AuthField("Email", s.regEmail, vm::onRegEmail, keyboardType = KeyboardType.Email, supporting = "We'll send a code to confirm it")
+                        PasswordField("Password", s.regPassword, vm::onRegPassword, onDone = vm::register, error = null)
                     }
                 }
             }
@@ -266,12 +281,65 @@ fun AuthBottomSheet(
             PrimaryButton(
                 text = if (signIn) "Sign in" else if (s.step == 0) "Continue" else "Create account",
                 loading = s.loading,
-                enabled = !s.googleLoading && (signIn || s.step == 0 || s.usernameStatus == UsernameStatus.Available),
+                enabled = !s.googleLoading && (signIn || s.step == 0 || (s.usernameStatus == UsernameStatus.Available && s.regEmail.isNotBlank() && s.regPassword.isNotEmpty())),
                 onClick = if (signIn) vm::login else if (s.step == 0) vm::nextStep else vm::register,
             )
             if (!signIn && s.step == 1) {
                 TextButton(onClick = vm::previousStep, modifier = Modifier.fillMaxWidth()) { Text("Back") }
             }
+            }
+        }
+    }
+}
+
+// ─── Email code step ───
+
+/** Where the code went, the six digits, "resend", and (for an old account with no email) a field for the address. */
+@Composable
+private fun VerifyPanel(v: VerifyUi, vm: AuthViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (v.email != null) {
+            Text(
+                if (v.verified) "Your email ${v.email} is verified." else "We sent a code to ${v.email}. It expires in 10 minutes.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Lambrk.colors.muted,
+            )
+        } else {
+            Text(
+                "Add an email address to keep your account. We'll send a code to confirm it.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Lambrk.colors.muted,
+            )
+            AuthField("Email", v.newEmail, vm::onNewEmail, keyboardType = KeyboardType.Email, imeAction = ImeAction.Done, onDone = vm::sendCode)
+        }
+        if (!v.verified && v.email != null) {
+            OutlinedTextField(
+                value = v.code,
+                onValueChange = vm::onCode,
+                label = { Text("6-digit code") },
+                singleLine = true,
+                isError = v.error != null,
+                textStyle = MaterialTheme.typography.headlineSmall.copy(letterSpacing = 8.sp, textAlign = TextAlign.Center),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { vm.verifyCode() }),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        v.info?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Lambrk.colors.muted) }
+        v.error?.let { ErrorBanner(it) }
+
+        if (v.verified) {
+            PrimaryButton(text = "Back to sign in", loading = false, onClick = vm::leaveVerify)
+        } else {
+            if (v.email != null) PrimaryButton(text = "Verify", loading = v.busy, enabled = v.code.length == 6, onClick = vm::verifyCode)
+            else PrimaryButton(text = "Send code", loading = v.busy, enabled = v.newEmail.isNotBlank(), onClick = vm::sendCode)
+            if (v.email != null) {
+                TextButton(onClick = vm::sendCode, enabled = !v.busy && v.resendIn <= 0, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (v.resendIn > 0) "Send a new code in ${v.resendIn}s" else "Send a new code")
+                }
+            }
+            TextButton(onClick = vm::leaveVerify, modifier = Modifier.fillMaxWidth()) { Text("Back") }
         }
     }
 }
@@ -397,12 +465,12 @@ private fun QrImage(dataUrl: String) {
 
 @Composable
 private fun LogoMark(size: androidx.compose.ui.unit.Dp) {
-    Box(
-        Modifier.size(size).background(Lambrk.colors.fill, RoundedCornerShape(size * 0.32f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text("L", color = Lambrk.colors.onAccent, fontWeight = FontWeight.Black, fontSize = (size.value * 0.5f).sp)
-    }
+    Image(
+        painter = androidx.compose.ui.res.painterResource(com.lambrk.android.R.drawable.lambrk_logo),
+        contentDescription = "Lambrk",
+        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+        modifier = Modifier.size(size).clip(RoundedCornerShape(size * 0.32f)),
+    )
 }
 
 @Composable

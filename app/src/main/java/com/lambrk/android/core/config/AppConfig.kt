@@ -6,14 +6,16 @@ import com.lambrk.android.BuildConfig
 /**
  * Where the app talks to. Edit here, not in Gradle.
  *
- * With [OVERRIDE] set to null, debug builds pick automatically:
- *  - Android emulator  -> [Server.EMULATOR] (10.0.2.2 is the emulator's alias for your Mac)
- *  - Real phone        -> [Server.LOCAL_NETWORK] (your Mac's Wi-Fi IP; phone must be on the same Wi-Fi)
- * Release builds use [Server.PRODUCTION] (AWS Lightsail).
- *
- * [OVERRIDE] currently selects production for both debug and release builds.
+ * [IS_PRODUCTION] is the one switch. True uses [Server.PRODUCTION] (AWS Lightsail). False makes debug
+ * builds use your Mac, at [LOCAL_IP]:
+ *  - Android emulator  -> [Server.EMULATOR]
+ *  - Real phone        -> [Server.LOCAL_NETWORK] (the phone must be on the same Wi-Fi)
+ * Release builds always use production, whatever the switch says.
  */
 object AppConfig {
+
+    /** true = production server, false = development server on your Mac. */
+    const val IS_PRODUCTION = false
 
     /** Your Mac's IP on the local network (System Settings > Wi-Fi > Details > IP address). */
     const val LOCAL_IP = "192.168.0.135"
@@ -39,12 +41,9 @@ object AppConfig {
         val isLocal: Boolean get() = this != PRODUCTION
     }
 
-    /** Force production; set to null to restore automatic local selection in debug builds. */
-    val OVERRIDE: Server? = Server.PRODUCTION
-
     val server: Server by lazy {
-        OVERRIDE ?: when {
-            !BuildConfig.DEBUG -> Server.PRODUCTION
+        when {
+            IS_PRODUCTION || !BuildConfig.DEBUG -> Server.PRODUCTION
             isEmulator() -> Server.EMULATOR
             else -> Server.LOCAL_NETWORK
         }
@@ -57,8 +56,8 @@ object AppConfig {
     /** Always ends with "/" (Retrofit requirement). */
     val apiBaseUrl: String get() = server.baseUrl
 
-    /** Realtime (STOMP over WebSocket). The Node backend has none yet, so it's disabled. */
-    val wsUrl: String? = null
+    /** Realtime nudges from the backend's WebSocket, on the same host as the API. */
+    val wsUrl: String get() = apiBaseUrl.replaceFirst("http", "ws") + "ws"
 
     /** Public website, used for share links. */
     const val WEB_BASE_URL = "https://lambrk.com"

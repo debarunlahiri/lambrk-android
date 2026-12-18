@@ -1,5 +1,10 @@
 package com.lambrk.android.ui.feature.stories
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
 import android.content.ActivityNotFoundException
@@ -40,12 +45,6 @@ import com.lambrk.android.ui.components.*
 import com.lambrk.android.ui.navigation.AppNavigator
 import com.lambrk.android.ui.theme.Lambrk
 
-/** The camera app is asked to stop recording at the story limit. */
-private class RecordStoryVideo : ActivityResultContracts.CaptureVideo() {
-    override fun createIntent(context: Context, input: Uri): Intent =
-        super.createIntent(context, input).putExtra(MediaStore.EXTRA_DURATION_LIMIT, StoryLimits.MAX_VIDEO_SECONDS)
-}
-
 @Composable
 fun StoryCreateScreen(nav: AppNavigator, vm: StoryCreateViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
@@ -56,55 +55,42 @@ fun StoryCreateScreen(nav: AppNavigator, vm: StoryCreateViewModel = hiltViewMode
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) vm.pick(uri, context.contentResolver.getType(uri))
     }
-    // Saved, because the app can be recreated while the camera is open.
-    var captureTarget by rememberSaveable { mutableStateOf<String?>(null) }
-    val photoCamera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
-        if (taken) captureTarget?.let { vm.pick(Uri.parse(it), "image/jpeg") }
-    }
-    val videoCamera = rememberLauncherForActivityResult(remember { RecordStoryVideo() }) { recorded ->
-        if (recorded) captureTarget?.let { vm.pick(Uri.parse(it), "video/mp4") }
-    }
-
-    fun capture(video: Boolean) {
-        val target = vm.captureUri(video)
-        captureTarget = target.toString()
-        try {
-            if (video) videoCamera.launch(target) else photoCamera.launch(target)
-        } catch (_: ActivityNotFoundException) {
-            vm.cameraMissing()
-        }
-    }
-
     fun choose() = picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
 
-    var changing by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(s.media) { changing = false }
+    var tool by rememberSaveable { mutableStateOf<EditTool?>(null) }
+    val media = s.media
+    if (media == null) {
+        StoryCamera(
+            full = s.full, checking = s.checking, error = s.error,
+            newFile = vm::captureFile, onCaptured = vm::captured, onFailed = vm::cameraFailed,
+            onGallery = ::choose, onClose = nav::back,
+        )
+        return
+    }
+    when (tool) {
+        EditTool.CROP -> {
+            CropEditor(media, s.isVideo, s.filter, s.aspect, s.crop, s.trimStartMs, s.trimEndMs) { vm.crop(it); tool = null }
+            return
+        }
+        EditTool.TRIM -> {
+            TrimEditor(media, s.filter, s.aspect, s.durationMs, s.trimStartMs, s.trimEndMs) { start, end -> vm.trim(start, end); tool = null }
+            return
+        }
+        null -> Unit
+    }
     LightSystemBarIcons()
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        val media = s.media
-        val showSources = media == null || changing
-        if (!showSources && media != null) {
-            if (s.isVideo) StoryVideoPreview(media, s.filter, Modifier.fillMaxSize())
-            else AsyncImage(
-                media, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
-                colorFilter = ColorFilter.colorMatrix(ColorMatrix(s.filter.colorMatrix())),
-            )
-        } else {
-            Column(Modifier.align(Alignment.Center).fillMaxWidth().padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SourceButton(Fa.Camera, "Take a photo", !s.full) { capture(video = false) }
-                SourceButton(Fa.Video, "Record a video", !s.full) { capture(video = true) }
-                SourceButton(Fa.Image, "Choose from gallery", !s.full) { choose() }
-                Text(StoryLimits.SUMMARY, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            MediaFrame(media, s.isVideo, s.filter, s.aspect, s.crop, s.trimStartMs, s.trimEndMs)
         }
 
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { if (changing) changing = false else nav.back() }) { Icon(Fa.Close, "Close", tint = Color.White) }
+            IconButton(onClick = vm::discard, enabled = !s.sharing) { Icon(Fa.Close, "Discard", tint = Color.White) }
             Spacer(Modifier.weight(1f))
-            if (!showSources) {
-                TextButton(onClick = { changing = true }, enabled = !s.sharing) { Text("Change", color = Color.White, fontWeight = FontWeight.SemiBold) }
-            }
+            if (s.isVideo) EditButton("Trim", !s.sharing) { tool = EditTool.TRIM }
+            // An animated GIF would freeze, so it is shared as it is.
+            if (s.canFilter) EditButton("Crop", !s.sharing) { tool = EditTool.CROP }
         }
 
         if (s.checking) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
@@ -116,53 +102,40 @@ fun StoryCreateScreen(nav: AppNavigator, vm: StoryCreateViewModel = hiltViewMode
             s.error?.let {
                 Text(it, color = Color.White, modifier = Modifier.fillMaxWidth().background(c.error.copy(alpha = 0.85f), RoundedCornerShape(14.dp)).padding(12.dp))
             }
-            if (!showSources) {
-                if (s.canFilter) FilterRow(s.filter, enabled = !s.sharing, onSelect = vm::filter)
-                OutlinedTextField(
-                    value = s.caption,
-                    onValueChange = vm::caption,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), placeholder = { Text("Add a caption...", color = Color.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                        focusedBorderColor = Color.White, unfocusedBorderColor = Color.White.copy(alpha = 0.5f),
-                        cursorColor = Color.White,
-                        focusedContainerColor = Color.Black.copy(alpha = 0.35f), unfocusedContainerColor = Color.Black.copy(alpha = 0.35f),
-                    ),
-                    maxLines = 3,
-                )
-                Button(
-                    onClick = vm::share,
-                    enabled = !s.sharing && !s.checking && !s.full,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-                ) {
-                    if (s.sharing) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White)
-                    else Text("Share to your story", fontWeight = FontWeight.Bold)
-                }
+            if (s.canFilter) FilterRow(s.filter, enabled = !s.sharing, onSelect = vm::filter)
+            OutlinedTextField(
+                value = s.caption,
+                onValueChange = vm::caption,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), placeholder = { Text("Add a caption...", color = Color.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                    focusedBorderColor = Color.White, unfocusedBorderColor = Color.White.copy(alpha = 0.5f),
+                    cursorColor = Color.White,
+                    focusedContainerColor = Color.Black.copy(alpha = 0.35f), unfocusedContainerColor = Color.Black.copy(alpha = 0.35f),
+                ),
+                maxLines = 3,
+            )
+            Button(
+                onClick = vm::share,
+                enabled = !s.sharing && !s.checking && !s.full,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+            ) {
+                if (s.sharing) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White)
+                else Text("Share to your story", fontWeight = FontWeight.Bold)
             }
         }
     }
 }
 
+private enum class EditTool { TRIM, CROP }
+
 @Composable
-private fun SourceButton(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth().height(52.dp),
-        shape = CircleShape,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Color.White, contentColor = Color.Black,
-            disabledContainerColor = Color.White.copy(alpha = 0.3f), disabledContentColor = Color.Black,
-        ),
-    ) {
-        Icon(icon, null, Modifier.size(18.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(label, fontWeight = FontWeight.Bold)
-    }
+private fun EditButton(label: String, enabled: Boolean, onClick: () -> Unit) {
+    TextButton(onClick = onClick, enabled = enabled) { Text(label, color = Color.White, fontWeight = FontWeight.SemiBold) }
 }
 
 @Composable

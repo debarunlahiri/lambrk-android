@@ -38,6 +38,7 @@ import compose.icons.fontawesomeicons.solid.ArrowRight as SArrowRight
 import compose.icons.fontawesomeicons.solid.Bars as SBars
 import compose.icons.fontawesomeicons.solid.Bell as SBell
 import compose.icons.fontawesomeicons.solid.Bookmark as SBookmark
+import compose.icons.fontawesomeicons.solid.Bolt as SBolt
 import compose.icons.fontawesomeicons.solid.Camera as SCamera
 import compose.icons.fontawesomeicons.solid.ChartLine as SChartLine
 import compose.icons.fontawesomeicons.solid.Check as SCheck
@@ -119,6 +120,7 @@ object Fa {
     val Forward: ImageVector by lazy { FontAwesomeIcons.Solid.SRedo.sized() }
     val VolumeOff: ImageVector by lazy { FontAwesomeIcons.Solid.SVolumeMute.sized() }
     val VolumeOn: ImageVector by lazy { FontAwesomeIcons.Solid.SVolumeUp.sized() }
+    val Bolt: ImageVector by lazy { FontAwesomeIcons.Solid.SBolt.sized() }
     val Camera: ImageVector by lazy { FontAwesomeIcons.Solid.SCamera.sized() }
     val ChevronDown: ImageVector by lazy { FontAwesomeIcons.Solid.SChevronDown.sized() }
     val ChevronRight: ImageVector by lazy { FontAwesomeIcons.Solid.SChevronRight.sized() }

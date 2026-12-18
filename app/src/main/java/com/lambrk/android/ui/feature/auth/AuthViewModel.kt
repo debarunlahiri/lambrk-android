@@ -27,9 +27,29 @@ sealed interface UsernameStatus {
     data class Unavailable(val message: String, val suggestion: String? = null) : UsernameStatus
 }
 
+/** The "enter the code we emailed you" step, shown in place of the forms. */
+data class VerifyUi(
+    /** Username or email to send to the server along with the code. */
+    val identifier: String,
+    /** Masked address the code went to; null when the account has none and one must be added first. */
+    val email: String?,
+    val code: String = "",
+    val newEmail: String = "",
+    val busy: Boolean = false,
+    /** Seconds until another code may be asked for. */
+    val resendIn: Int = 0,
+    val info: String? = null,
+    val error: String? = null,
+    /** Set after a code for an old account was accepted: sign in again with the password. */
+    val verified: Boolean = false,
+)
+
 data class AuthUiState(
     val username: String = "",
     val password: String = "",
+    val regEmail: String = "",
+    val regPassword: String = "",
+    val verify: VerifyUi? = null,
     /** Sign-up step 1 (about you) and step 2 (username). */
     val step: Int = 0,
     val name: String = "",
@@ -60,7 +80,7 @@ class AuthViewModel @Inject constructor(
     fun login() {
         val s = _state.value
         if (s.username.isBlank() || s.password.isBlank()) {
-            _state.update { it.copy(error = "Enter your username and password") }
+            _state.update { it.copy(error = "Enter your email or username, and your password") }
             return
         }
         submit { authRepository.login(s.username.trim(), s.password) }
@@ -114,13 +134,122 @@ class AuthViewModel @Inject constructor(
         }
     }
 
-    /** The server generates the password; the user can change it on the setup screen. */
+    fun onRegEmail(value: String) = _state.update { it.copy(regEmail = value.trim().take(254), error = null) }
+
+    fun onRegPassword(value: String) = _state.update { it.copy(regPassword = value, error = null) }
+
+    /** Creates the account; the server emails a code and the verify step takes over. */
     fun register() {
         val s = _state.value
         if (s.usernameStatus != UsernameStatus.Available) return
-        submit {
-            authRepository.register(s.regUsername, email = "", password = "", displayName = s.name.trim(), bio = s.bio.trim())
-        }.also { /* the server checks uniqueness again; a lost race shows up as an error below */ }
+        val error = when {
+            !EMAIL.matches(s.regEmail) -> "Enter a valid email address"
+            s.regPassword.length < 8 -> "Password must be at least 8 characters"
+            else -> null
+        }
+        if (error != null) {
+            _state.update { it.copy(error = error) }
+            return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null, fieldErrors = emptyMap()) }
+            authRepository.register(s.regUsername, s.regEmail, s.regPassword, s.name.trim())
+                .onSuccess { sent ->
+                    _state.update {
+                        it.copy(loading = false, verify = VerifyUi(s.regUsername, sent.email, resendIn = sent.resendInSeconds))
+                    }
+                    countDown()
+                }
+                .onFailure { e ->
+                    _state.update {
+                        it.copy(
+                            loading = false,
+                            // A username taken between the check and the submit.
+                            usernameStatus = if (e.message?.contains("username", ignoreCase = true) == true && e.message?.contains("taken", ignoreCase = true) == true) {
+                                UsernameStatus.Unavailable(e.message ?: "That username is already taken")
+                            } else it.usernameStatus,
+                            error = e.message,
+                        )
+                    }
+                }
+        }
+    }
+
+    // ─── Verify step ───
+
+    fun onCode(value: String) {
+        val digits = value.filter(Char::isDigit).take(6)
+        _state.update { s -> s.verify?.let { s.copy(verify = it.copy(code = digits, error = null)) } ?: s }
+        if (digits.length == 6) verifyCode()
+    }
+
+    fun onNewEmail(value: String) = _state.update { s -> s.verify?.let { s.copy(verify = it.copy(newEmail = value.trim(), error = null)) } ?: s }
+
+    private fun patchVerify(change: (VerifyUi) -> VerifyUi) = _state.update { s -> s.verify?.let { s.copy(verify = change(it)) } ?: s }
+
+    fun verifyCode() {
+        val v = _state.value.verify ?: return
+        if (v.busy || v.code.length != 6) return
+        viewModelScope.launch {
+            patchVerify { it.copy(busy = true, error = null) }
+            authRepository.verifyEmail(v.identifier, v.code)
+                .onSuccess { signedIn ->
+                    if (signedIn) {
+                        _state.update { it.copy(done = AuthDone(needsSetup = false)) }
+                    } else {
+                        // An existing account: the code proved the email, the password signs it in.
+                        patchVerify { it.copy(busy = false, verified = true, info = "Email verified. Sign in to continue.") }
+                    }
+                }
+                .onFailure { e -> patchVerify { it.copy(busy = false, code = "", error = e.message) } }
+        }
+    }
+
+    /** Asks for another code, or, for an account with no email yet, sends the first one to the address typed. */
+    fun sendCode() {
+        val s = _state.value
+        val v = s.verify ?: return
+        if (v.busy || v.resendIn > 0) return
+        viewModelScope.launch {
+            patchVerify { it.copy(busy = true, error = null, info = null) }
+            val result = if (v.email == null) {
+                if (!EMAIL.matches(v.newEmail)) {
+                    patchVerify { it.copy(busy = false, error = "Enter a valid email address") }
+                    return@launch
+                }
+                authRepository.addEmail(v.identifier, s.password, v.newEmail)
+            } else authRepository.resendCode(v.identifier)
+            result
+                .onSuccess { sent ->
+                    patchVerify { it.copy(busy = false, email = sent.email ?: it.email, code = "", resendIn = sent.resendInSeconds, info = "We sent a new code.") }
+                    countDown()
+                }
+                .onFailure { e ->
+                    val wait = (e as? AppException)?.extras?.get("retryAfterSeconds")?.toIntOrNull() ?: 0
+                    patchVerify { it.copy(busy = false, error = e.message, resendIn = maxOf(it.resendIn, wait)) }
+                    if (wait > 0) countDown()
+                }
+        }
+    }
+
+    /** Back to the forms. */
+    fun leaveVerify() {
+        timerJob?.cancel()
+        _state.update { it.copy(verify = null, error = null) }
+    }
+
+    private var timerJob: Job? = null
+
+    private fun countDown() {
+        timerJob?.cancel()
+        timerJob = viewModelScope.launch {
+            while (true) {
+                delay(1000)
+                val left = _state.value.verify?.resendIn ?: break
+                if (left <= 0) break
+                patchVerify { it.copy(resendIn = it.resendIn - 1) }
+            }
+        }
     }
 
     private var checkJob: Job? = null
@@ -155,6 +284,26 @@ class AuthViewModel @Inject constructor(
                     _state.update { it.copy(loading = false, googleLoading = false, done = AuthDone(setup)) }
                 }
                 .onFailure { e ->
+                    val needsEmail = (e as? AppException)?.code == "EMAIL_NOT_VERIFIED"
+                    if (needsEmail) {
+                        val extras = (e as AppException).extras
+                        val hasEmail = extras["hasEmail"] == "true"
+                        _state.update {
+                            it.copy(
+                                loading = false,
+                                googleLoading = false,
+                                error = null,
+                                verify = VerifyUi(
+                                    identifier = extras["username"] ?: it.username.trim(),
+                                    email = if (hasEmail) extras["email"] else null,
+                                    resendIn = if (extras["codeSent"] == "true") 60 else 0,
+                                    info = e.message,
+                                ),
+                            )
+                        }
+                        countDown()
+                        return@onFailure
+                    }
                     _state.update {
                         it.copy(
                             loading = false,
@@ -173,6 +322,7 @@ class AuthViewModel @Inject constructor(
 
     private companion object {
         val USERNAME = Regex("^[A-Za-z0-9_]{3,30}$")
+        val EMAIL = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
     }
 }
 

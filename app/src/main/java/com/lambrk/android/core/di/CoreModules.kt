@@ -53,7 +53,6 @@ object NetworkModule {
                 )
             )
             .redactHeaders("Authorization", "Cookie")
-            .alwaysReadResponseBody(true)
             .build()
 
     @Provides
@@ -66,7 +65,11 @@ object NetworkModule {
     ): OkHttpClient = OkHttpClient.Builder()
         .addInterceptor(rateLimitInterceptor)
         .addInterceptor(authInterceptor)
-        .addInterceptor(chuckerInterceptor) // after auth so the final request is recorded
+        // After auth so the final request is recorded. Only API calls: the same client loads every image and video
+        // (Coil), and copying those bodies into the inspector's database made scrolling stutter in debug builds.
+        .addInterceptor { chain ->
+            if (chain.request().url.encodedPath.contains("/api/")) chuckerInterceptor.intercept(chain) else chain.proceed(chain.request())
+        }
         .authenticator(tokenAuthenticator)
         .addInterceptor(
             HttpLoggingInterceptor().apply {

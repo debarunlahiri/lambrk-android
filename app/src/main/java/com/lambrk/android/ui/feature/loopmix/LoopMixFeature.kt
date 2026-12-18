@@ -372,6 +372,7 @@ fun LoopMixScreen(nav: AppNavigator, vm: LoopMixViewModel = hiltViewModel()) {
         ReelMoreSheet(
             post = live,
             isMine = me != null && live.author.id == me,
+            viewerId = me,
             onDismiss = { moreFor = null },
             onBookmark = { vm.toggleBookmark(live) },
             onOpenProfile = { nav.user(live.author.username) },

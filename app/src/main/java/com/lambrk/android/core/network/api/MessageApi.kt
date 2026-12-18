@@ -3,7 +3,7 @@ package com.lambrk.android.core.network.api
 import com.lambrk.android.core.network.dto.*
 import retrofit2.http.*
 
-/** Direct messages and group chats. The server has no socket, so screens poll these. */
+/** Direct messages and group chats. Changes arrive as WebSocket nudges (RealtimeManager); screens poll only as a fallback. */
 interface MessageApi {
     @GET("api/conversations")
     suspend fun conversations(): Envelope<NodeConversationListDto>
@@ -57,6 +57,25 @@ interface MessageApi {
     @POST("api/conversations/{id}/clear")
     suspend fun clear(@Path("id") id: String): Envelope<Unit>
 
+    /** Replies for the newest message of a one-to-one chat, from that chat only. */
+    @GET("api/conversations/{id}/suggestions")
+    suspend fun suggestions(@Path("id") id: String): Envelope<NodeSuggestionsDto>
+
+    /** "What did I miss?": one line about the last [count] unread messages; null summary when there are too few. */
+    @GET("api/conversations/{id}/catchup")
+    suspend fun catchUp(@Path("id") id: String, @Query("count") count: Int): Envelope<NodeCatchUpDto>
+
+    /** This month's AI suggested replies used, and the limit. */
+    @GET("api/conversations/ai-usage")
+    suspend fun aiUsage(): Envelope<NodeAiUsageDto>
+
+    @PUT("api/conversations/ai-replies")
+    suspend fun setAiReplies(@Body body: NodeAiRepliesRequest): Envelope<NodeAiUsageDto>
+
+    /** Who is typing in each of my chats, for the inbox. */
+    @GET("api/conversations/typing")
+    suspend fun typingNow(): Envelope<NodeTypingNowDto>
+
     @POST("api/conversations/{id}/typing")
     suspend fun typing(@Path("id") id: String, @Body body: NodeTypingRequest): Envelope<Unit>
 
@@ -87,8 +106,47 @@ interface MessageApi {
     @PUT("api/conversations/{id}/icon")
     suspend fun setIcon(@Path("id") id: String, @Part image: okhttp3.MultipartBody.Part): Envelope<NodeConversationWrapperDto>
 
+    @GET("api/conversations/link-preview")
+    suspend fun linkPreview(@Query("url") url: String): Envelope<NodeLinkPreviewWrapperDto>
+
+    /** Lists a group in a community; a null id takes it off. */
+    @PUT("api/conversations/{id}/community")
+    suspend fun setCommunity(@Path("id") id: String, @Body body: NodeGroupCommunityRequest): Envelope<NodeConversationWrapperDto>
+
+    @GET("api/conversations/community/{communityId}")
+    suspend fun communityGroups(@Path("communityId") communityId: String): Envelope<NodeCommunityGroupListDto>
+
+    @DELETE("api/conversations/community/{communityId}/{id}")
+    suspend fun removeCommunityGroup(@Path("communityId") communityId: String, @Path("id") id: String): Envelope<Unit>
+
+    /** Asks to join a group listed in a community. */
+    @POST("api/conversations/{id}/join")
+    suspend fun joinGroup(@Path("id") id: String): Envelope<Unit>
+
+    @DELETE("api/conversations/{id}/join")
+    suspend fun cancelJoinRequest(@Path("id") id: String): Envelope<Unit>
+
+    @GET("api/conversations/{id}/requests")
+    suspend fun joinRequests(@Path("id") id: String): Envelope<NodeJoinRequestsDto>
+
+    @POST("api/conversations/{id}/requests/{userId}")
+    suspend fun answerJoinRequest(@Path("id") id: String, @Path("userId") userId: String, @Body body: NodeJoinAnswerRequest): Envelope<NodeConversationWrapperDto>
+
+    @POST("api/conversations/{id}/report")
+    suspend fun report(@Path("id") id: String, @Body body: NodeChatReportRequest): Envelope<Unit>
+
     @POST("api/conversations/{id}/admins")
     suspend fun setAdmin(@Path("id") id: String, @Body body: NodeAdminRequest): Envelope<NodeConversationWrapperDto>
+
+    @POST("api/conversations/{id}/members")
+    suspend fun addMembers(@Path("id") id: String, @Body body: NodeAddMembersRequest): Envelope<NodeConversationWrapperDto>
+
+    @DELETE("api/conversations/{id}/members/{userId}")
+    suspend fun removeMember(@Path("id") id: String, @Path("userId") userId: String): Envelope<NodeConversationWrapperDto>
+
+    /** Votes to remove the group's creator, or takes the vote back. */
+    @POST("api/conversations/{id}/creator-vote")
+    suspend fun creatorVote(@Path("id") id: String, @Body body: NodeCreatorVoteRequest): Envelope<NodeConversationWrapperDto>
 
     @DELETE("api/conversations/{id}/members/me")
     suspend fun leave(@Path("id") id: String): Envelope<Unit>

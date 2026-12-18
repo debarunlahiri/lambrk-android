@@ -17,6 +17,8 @@ import com.lambrk.android.core.network.dto.*
 import com.lambrk.android.data.mapper.toDomain
 import com.lambrk.android.data.remote.toLegacy
 import com.lambrk.android.domain.model.AccountSetup
+import com.lambrk.android.domain.model.CodeSent
+import com.lambrk.android.domain.model.EmailVerification
 import com.lambrk.android.domain.model.SavedAccount
 import com.lambrk.android.domain.model.UsernameCheck
 import com.lambrk.android.domain.model.User
@@ -54,6 +56,11 @@ class AuthRepositoryImpl @Inject constructor(
         session.session.map { it?.user?.toDomain() }.stateIn(scope, SharingStarted.Eagerly, null)
 
     override val isReady: StateFlow<Boolean> = session.loaded
+
+    private val _emailStatus = MutableStateFlow<EmailVerification?>(null)
+    override val emailStatus: StateFlow<EmailVerification?> = _emailStatus.asStateFlow()
+
+    private fun NodeEmailVerificationDto.toDomain() = EmailVerification(verified, email, daysLeft)
 
     private val _pendingSetup = MutableStateFlow<AccountSetup?>(null)
     override val pendingSetup: StateFlow<AccountSetup?> = _pendingSetup.asStateFlow()
@@ -112,6 +119,7 @@ class AuthRepositoryImpl @Inject constructor(
     private suspend fun signIn(auth: AuthResponseDto) {
         val previous = session.session.value
         if (previous?.user?.id != auth.user.id) {
+            _emailStatus.value = null
             finishSetup()
             // A login that wasn't saved can't be returned to, so don't leave it valid.
             if (previous != null && accounts.find(previous.user.id) == null) {
@@ -126,30 +134,50 @@ class AuthRepositoryImpl @Inject constructor(
 
     private fun List<StoredAccount>.toDomain() = map { SavedAccount(it.user.toDomain(), needsSignIn = it.refreshToken == null) }
 
-    override suspend fun login(username: String, password: String) = safeCall {
-        val res = authApi.login(NodeLoginRequest(username.trim(), password)).require()
+    override suspend fun login(identifier: String, password: String) = safeCall {
+        val res = authApi.login(NodeLoginRequest(identifier.trim(), password)).require()
         signIn(res.toLegacy())
+        _emailStatus.value = (res.emailVerification ?: res.user.emailVerification)?.toDomain()
         res.user.toLegacy().toDomain()
     }
 
     /**
-     * The Node backend creates accounts with a generated password and a one-time recovery
-     * token. If the user typed a password, it replaces the generated one straight away.
-     * The display name and bio are stored; email isn't.
+     * Accounts need an email now: the server emails a code and the account is usable once it is entered
+     * ([verifyEmail]). The server no longer generates a password or recovery key.
      */
-    override suspend fun register(username: String, email: String, password: String, displayName: String, bio: String) = safeCall {
-        val res = authApi.signup(
-            NodeSignupRequest(username.trim().ifBlank { null }, displayName.trim().ifBlank { null }, bio.trim().ifBlank { null }),
+    override suspend fun register(username: String, email: String, password: String, displayName: String) = safeCall {
+        val sent = authApi.register(
+            NodeRegisterRequest(username.trim(), email.trim(), password, displayName.trim().ifBlank { null }),
         ).require()
-        // Signing in first: it resets the setup state left by any previous account.
-        signIn(res.toLegacy())
-        generatedPassword = res.password
-        if (password.isNotBlank() && res.password != null) {
-            authApi.changePassword(NodeChangePasswordRequest(res.password, password))
-            generatedPassword = null
-        }
-        _pendingSetup.value = AccountSetup(res.user.username, res.recoveryToken, res.recoveryTokenQR, viaGoogle = false)
-        res.user.toLegacy().toDomain()
+        CodeSent(sent.email)
+    }
+
+    override suspend fun verifyEmail(identifier: String, code: String) = safeCall {
+        val res = authApi.verifyEmail(NodeVerifyRequest(identifier.trim(), code.trim())).require()
+        val user = res.user
+        if (res.accessToken != null && res.refreshToken != null && user != null) {
+            signIn(AuthResponseDto(accessToken = res.accessToken, refreshToken = res.refreshToken, expiresIn = 15 * 60, user = user.toLegacy()))
+            _emailStatus.value = EmailVerification(verified = true, email = user.email, daysLeft = null)
+            true
+        } else false
+    }
+
+    override suspend fun resendCode(identifier: String) = safeCall {
+        CodeSent(authApi.resendCode(NodeResendRequest(identifier.trim())).require().email)
+    }
+
+    override suspend fun addEmail(identifier: String, password: String, email: String) = safeCall {
+        CodeSent(authApi.addEmail(NodeAddEmailRequest(identifier.trim(), password, email.trim())).require().email)
+    }
+
+    override suspend fun requestEmailCode(email: String?) = safeCall {
+        CodeSent(authApi.requestEmailCode(NodeEmailCodeRequest(email?.trim()?.ifBlank { null })).require().email)
+    }
+
+    override suspend fun confirmEmailCode(code: String) = safeCall {
+        val user = authApi.confirmEmailCode(NodeEmailConfirmRequest(code.trim())).require().user
+        _emailStatus.value = (user.emailVerification ?: NodeEmailVerificationDto(verified = true, email = user.email)).toDomain()
+        session.updateUser(user.toLegacy())
     }
 
     override suspend fun checkUsername(username: String) = safeCall {
@@ -184,7 +212,9 @@ class AuthRepositoryImpl @Inject constructor(
     }
 
     override suspend fun refreshMe() = safeCall {
-        val me = authApi.profile().require().user.toLegacy()
+        val node = authApi.profile().require().user
+        node.emailVerification?.let { _emailStatus.value = it.toDomain() }
+        val me = node.toLegacy()
         session.updateUser(me)
         me.toDomain()
     }
@@ -200,6 +230,7 @@ class AuthRepositoryImpl @Inject constructor(
         }
         firebaseAuth.signOut()
         finishSetup()
+        _emailStatus.value = null
         session.clear()
         withContext(Dispatchers.IO) { db.clearAllTables() }
     }

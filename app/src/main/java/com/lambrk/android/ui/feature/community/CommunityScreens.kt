@@ -1,5 +1,9 @@
 package com.lambrk.android.ui.feature.community
 
+import com.lambrk.android.ui.feature.messages.SheetRow
+import androidx.compose.foundation.layout.navigationBarsPadding
+import com.lambrk.android.ui.navigation.CommunityGroupRoute
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -50,7 +54,20 @@ fun CommunityScreen(nav: AppNavigator, vm: CommunityViewModel = hiltViewModel())
     listState.OnNearEnd { vm.loadPosts() }
 
     val isAdmin = me != null && s.community?.creatorId == me
+    var unlisting by remember { mutableStateOf<com.lambrk.android.domain.model.CommunityGroup?>(null) }
     LaunchedEffect(Unit) { vm.refreshDetails() }
+    var optionsFor by remember { mutableStateOf<com.lambrk.android.domain.model.CommunityGroup?>(null) }
+    optionsFor?.let { group ->
+        GroupOptionsSheet(
+            group, isAdmin,
+            onDismiss = { optionsFor = null },
+            onOpen = { vm.openGroup(group) },
+            onRemove = { unlisting = group },
+        )
+    }
+    unlisting?.let { group ->
+        ConfirmDialog("Remove ${group.title}?", "It stops being listed in this community. Its members stay in it.", "Remove", { vm.removeGroup(group.id) }, { unlisting = null })
+    }
 
     Scaffold(
         topBar = { LambrkTopBar(s.community?.let { "r/${it.name}" } ?: "Community", onBack = nav::back) },
@@ -116,6 +133,30 @@ fun CommunityScreen(nav: AppNavigator, vm: CommunityViewModel = hiltViewModel())
                         }
                     }
                 }
+                if (s.groups.isNotEmpty()) item {
+                    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                        HorizontalDivider(color = c.border)
+                        Text("Groups", fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp))
+                        s.groups.forEach { group ->
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Avatar(group.iconUrl, group.title.take(2).uppercase(), 44.dp)
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(group.title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("${group.memberCount} members", color = c.muted, style = MaterialTheme.typography.bodySmall)
+                                }
+                                TextButton(onClick = { vm.openGroup(group) }) { Text(if (group.isMember) "Open" else if (group.requested) "Requested" else "Ask to join", fontWeight = FontWeight.Bold) }
+                                IconButton(onClick = { optionsFor = group }) {
+                                    Icon(Fa.More, "Options for ${group.title}", Modifier.size(16.dp), tint = c.muted)
+                                }
+                            }
+                        }
+                        HorizontalDivider(color = c.border)
+                    }
+                }
                 if (s.posts.isEmpty() && !s.loadingMore) item { EmptyState("Fresh community vibes", "No posts yet. Be the first to post in r/${community.name}", EmptyArt.Posts) }
                 items(s.posts, key = { it.id }) { p -> PostCard(p, me, nav.postActions(vm)) }
                 if (s.loadingMore) item { LoadingState() }
@@ -131,7 +172,12 @@ fun CreateCommunityScreen(nav: AppNavigator, vm: CreateCommunityViewModel = hilt
     val c = Lambrk.colors
     CollectEvents(vm.events, nav)
     LaunchedEffect(s.createdName) {
-        s.createdName?.let { nav.controller.navigate(CommunityRoute(it)) { popUpTo(CreateCommunityRoute) { inclusive = true } } }
+        s.createdName?.let {
+            nav.controller.navigate(CommunityRoute(it)) { popUpTo(CreateCommunityRoute) { inclusive = true } }
+            // On top of the community, so finishing or backing out of it lands there.
+            val id = s.createdId
+            if (s.addGroupChat && id != null) nav.open(CommunityGroupRoute(id, s.title.trim()))
+        }
     }
     Scaffold(
         topBar = { LambrkTopBar("Create community", onBack = nav::back) },
@@ -151,7 +197,14 @@ fun EditCommunityScreen(nav: AppNavigator, vm: EditCommunityViewModel = hiltView
     val s by vm.state.collectAsStateWithLifecycle()
     val c = Lambrk.colors
     CollectEvents(vm.events, nav)
-    LaunchedEffect(s.saved) { if (s.saved) nav.back() }
+    LaunchedEffect(s.saved) {
+        if (s.saved) {
+            nav.back()
+            // On top of the community, so finishing or backing out of it lands there.
+            val id = s.id
+            if (s.addGroupChat && id != null) nav.open(CommunityGroupRoute(id, s.title.trim()))
+        }
+    }
 
     Scaffold(
         topBar = { LambrkTopBar("Edit community", onBack = nav::back) },
@@ -247,6 +300,16 @@ private fun CommunityForm(
                     ToggleRow("18+ content", "Mark this community as NSFW", s.isOver18) { v -> update { it.copy(isOver18 = v) } }
                 }
             }
+
+            Text("Group chat", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainer, border = border) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                    // An existing community may have groups already, so there it adds another.
+                    val hint = if (showName) "Set one up next; members of the community can ask to join"
+                    else "Set up a new one after saving; members of the community can ask to join"
+                    ToggleRow("Add a group chat", hint, s.addGroupChat) { v -> update { it.copy(addGroupChat = v) } }
+                }
+            }
             Spacer(Modifier.height(8.dp))
         }
     }
@@ -272,5 +335,44 @@ fun ToggleRow(title: String, subtitle: String?, checked: Boolean, enabled: Boole
         }
         Spacer(Modifier.width(12.dp))
         LambrkSwitch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+    }
+}
+
+/** What can be done with a group listed in a community. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun GroupOptionsSheet(
+    group: com.lambrk.android.domain.model.CommunityGroup,
+    isAdmin: Boolean,
+    onDismiss: () -> Unit,
+    onOpen: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val c = Lambrk.colors
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 20.dp)) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Avatar(group.iconUrl, group.title.take(2).uppercase(), 44.dp)
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(group.title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${group.memberCount} members", color = c.muted, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            HorizontalDivider(color = c.border)
+            val (icon, label) = when {
+                group.isMember -> Fa.Comment to "Open chat"
+                group.requested -> Fa.Close to "Cancel join request"
+                else -> Fa.UserPlus to "Ask to join"
+            }
+            SheetRow(icon, label) { onDismiss(); onOpen() }
+            // The community's admin decides what is listed here.
+            if (isAdmin) SheetRow(Fa.Trash, "Remove from community", tint = c.error) { onDismiss(); onRemove() }
+        }
     }
 }

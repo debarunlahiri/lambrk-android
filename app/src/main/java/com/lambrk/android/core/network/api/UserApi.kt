@@ -23,6 +23,30 @@ interface UserApi {
     @PUT("api/users/me/cover")
     suspend fun uploadCover(@Part image: okhttp3.MultipartBody.Part): Envelope<NodeProfileDto>
 
+    /** Turns "hide", "mute" or "block" on or off for another account. */
+    @PUT("api/users/{id}/restriction")
+    suspend fun restrict(@Path("id") userId: String, @Body body: NodeRestrictRequest): Envelope<kotlinx.serialization.json.JsonElement>
+
+    @GET("api/users/me/restrictions")
+    suspend fun restrictions(): Envelope<NodeRestrictionsDto>
+
+    /** "hidden", "not_interested" or "fewer". */
+    @POST("api/posts/{id}/feedback")
+    suspend fun postFeedback(@Path("id") postId: String, @Body body: NodeFeedbackRequest): Envelope<kotlinx.serialization.json.JsonElement>
+
+    @GET("api/users/me/privacy")
+    suspend fun privacy(): Envelope<NodePrivacyDto>
+
+    /** Only the fields sent are changed. */
+    @PATCH("api/users/me/privacy")
+    suspend fun updatePrivacy(@Body body: Map<String, Boolean>): Envelope<NodePrivacyDto>
+
+    @GET("api/users/me/follow-requests")
+    suspend fun followRequests(): Envelope<NodeUserListDto>
+
+    @POST("api/users/me/follow-requests/{userId}")
+    suspend fun answerFollowRequest(@Path("userId") userId: String, @Body body: NodeJoinAnswerRequest): Envelope<kotlinx.serialization.json.JsonElement>
+
     @POST("api/users/{id}/follow")
     suspend fun follow(@Path("id") userId: String): Envelope<NodeFollowResultDto>
 

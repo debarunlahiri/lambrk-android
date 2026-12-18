@@ -221,12 +221,19 @@ fun LambrkCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
 }
 
 @Composable
-fun UserRow(user: User, onClick: () -> Unit, trailing: @Composable () -> Unit = {}) {
+fun UserRow(
+    user: User,
+    onClick: () -> Unit,
+    /** A line under the handle, such as when they were last around; [online] adds the green dot. */
+    status: String? = null,
+    online: Boolean = false,
+    trailing: @Composable () -> Unit = {},
+) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        UserAvatar(user, 44.dp)
+        UserAvatar(user, 44.dp, Modifier.onlineDot(online))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -235,6 +242,7 @@ fun UserRow(user: User, onClick: () -> Unit, trailing: @Composable () -> Unit = 
             }
             Text("@${user.username}", color = Lambrk.colors.muted, style = MaterialTheme.typography.bodySmall)
             if (!user.bio.isNullOrBlank()) Text(user.bio, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (status != null) Text(status, color = if (online) Lambrk.colors.success else Lambrk.colors.muted, style = MaterialTheme.typography.labelSmall)
         }
         trailing()
     }

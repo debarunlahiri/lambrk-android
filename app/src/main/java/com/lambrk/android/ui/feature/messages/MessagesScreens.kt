@@ -52,9 +52,18 @@ fun MessagesScreen(nav: AppNavigator, vm: ConversationsViewModel = hiltViewModel
     }
     // No socket yet: keep the inbox current while it is on screen.
     val owner = LocalLifecycleOwner.current
+    val connected by vm.connected.collectAsStateWithLifecycle()
     LaunchedEffect(owner) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) { vm.refresh(); delay(10_000) }
+            while (true) { vm.refresh(); delay(if (connected) 60_000 else 10_000) }
+        }
+    }
+    // Typing is short-lived (a few seconds), so it is asked for more often than the list itself.
+    val typing by vm.typing.collectAsStateWithLifecycle()
+    LaunchedEffect(owner) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            // While the socket is up, typing arrives as a nudge; otherwise ask every couple of seconds.
+            while (true) { vm.pollTyping(); delay(if (connected) 30_000 else 2_000) }
         }
     }
     CollectEvents(vm.events, nav)
@@ -113,7 +122,7 @@ fun MessagesScreen(nav: AppNavigator, vm: ConversationsViewModel = hiltViewModel
                     }
                     shown.isEmpty() -> item { Text("No chats match.", color = c.muted, modifier = Modifier.padding(24.dp)) }
                     else -> items(shown, key = { it.conversationId }) { conv ->
-                        ConversationRow(conv) { nav.conversation(conv.conversationId) }
+                        ConversationRow(conv, typing[conv.conversationId].orEmpty()) { nav.conversation(conv.conversationId) }
                     }
                 }
             }
@@ -132,7 +141,7 @@ fun MessagesScreen(nav: AppNavigator, vm: ConversationsViewModel = hiltViewModel
 private enum class InboxFilter(val label: String) { ALL("All"), UNREAD("Unread"), GROUPS("Groups") }
 
 @Composable
-private fun ConversationRow(conv: Conversation, onClick: () -> Unit) {
+private fun ConversationRow(conv: Conversation, typing: List<String>, onClick: () -> Unit) {
     val c = Lambrk.colors
     val unread = conv.unreadCount > 0
     Row(
@@ -164,7 +173,17 @@ private fun ConversationRow(conv: Conversation, onClick: () -> Unit) {
             )
             Spacer(Modifier.height(2.dp))
             val preview = conv.lastMessage?.let { if (conv.lastMessageMine) "You: $it" else it } ?: "Say hi"
-            Text(
+            if (typing.isNotEmpty()) {
+                // One to one: just "typing…". In a group: who, by first name.
+                val who = typing.map { username -> conv.members.firstOrNull { it.username == username }?.displayName?.substringBefore(' ') ?: username }
+                val line = when {
+                    !conv.isGroup -> "typing…"
+                    who.size == 1 -> "${who[0]} is typing…"
+                    who.size == 2 -> "${who[0]} and ${who[1]} are typing…"
+                    else -> "${who[0]} and ${who.size - 1} others are typing…"
+                }
+                Text(line, style = MaterialTheme.typography.bodyMedium, color = c.success, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            } else Text(
                 preview, style = MaterialTheme.typography.bodyMedium, color = if (unread) c.foreground else c.muted,
                 fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )

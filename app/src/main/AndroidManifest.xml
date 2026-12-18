@@ -3,6 +3,10 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- The story camera. A phone without one can still pick from the gallery. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Background uploads: progress notification while a post, video or story is being published. -->
@@ -49,6 +53,10 @@
             android:name=".core.location.LiveLocationService"
             android:exported="false"
             android:foregroundServiceType="location" />
+        <!-- Reply, mark as read and mute, straight from a notification. -->
+        <receiver
+            android:name=".core.push.NotificationActionReceiver"
+            android:exported="false" />
         <!-- Push notifications -->
         <service
             android:name=".core.push.LambrkMessagingService"

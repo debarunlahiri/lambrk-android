@@ -1,5 +1,9 @@
 package com.lambrk.android.data.repository
 
+import com.lambrk.android.core.network.dto.NodeRestrictRequest
+import com.lambrk.android.core.network.dto.NodeFeedbackRequest
+import com.lambrk.android.domain.model.Restriction
+import com.lambrk.android.core.network.dto.NodeJoinAnswerRequest
 import android.net.Uri
 import com.lambrk.android.core.common.AppException
 import com.lambrk.android.core.common.safeCall
@@ -19,7 +23,7 @@ import javax.inject.Singleton
 
 /**
  * Public profiles and follows come from the Node backend (/api/users).
- * Friend requests, profile editing and privacy settings don't exist there yet and fail with a clear message.
+ * Friend requests don't exist there yet and fail with a clear message.
  */
 @Singleton
 class UserRepositoryImpl @Inject constructor(
@@ -47,8 +51,9 @@ class UserRepositoryImpl @Inject constructor(
         website: String?,
         avatar: Uri?,
         header: Uri?,
+        username: String?,
     ): Result<User> = safeCall {
-        var dto = userApi.updateMe(NodeUpdateProfileRequest(displayName, bio, location, website)).require().user.toLegacy()
+        var dto = userApi.updateMe(NodeUpdateProfileRequest(displayName, bio, location, website, username)).require().user.toLegacy()
         // New photos are uploaded after the text; each answer carries the latest profile.
         if (avatar != null) dto = userApi.uploadAvatar(uploader.part("image", avatar)).require().user.toLegacy()
         if (header != null) dto = userApi.uploadCover(uploader.part("image", header)).require().user.toLegacy()
@@ -80,9 +85,36 @@ class UserRepositoryImpl @Inject constructor(
 
     override suspend fun friends(userId: String, page: Int) = empty(page)
 
-    override suspend fun privacy(): Result<PrivacySettings> = Result.success(PrivacySettings())
-    override suspend fun updatePrivacy(field: String, value: Boolean): Result<PrivacySettings> =
-        unsupported("Privacy settings aren't available yet")
+    override suspend fun privacy(): Result<PrivacySettings> = safeCall {
+        userApi.privacy().require().privacy.toDomain()
+    }
+
+    override suspend fun updatePrivacy(field: String, value: Boolean): Result<PrivacySettings> = safeCall {
+        userApi.updatePrivacy(mapOf(field to value)).require().privacy.toDomain()
+    }
+
+    override suspend fun restrict(userId: String, kind: String, on: Boolean): Result<Unit> = safeCall {
+        userApi.restrict(userId, NodeRestrictRequest(kind, on))
+        Unit
+    }
+
+    override suspend fun restrictions() = safeCall {
+        userApi.restrictions().require().restrictions.map { Restriction(it.kind, it.user.toLegacy().toDomain()) }
+    }
+
+    override suspend fun postFeedback(postId: String, kind: String): Result<Unit> = safeCall {
+        userApi.postFeedback(postId, NodeFeedbackRequest(kind))
+        Unit
+    }
+
+    override suspend fun followRequests(): Result<List<User>> = safeCall {
+        userApi.followRequests().require().users.map { it.toLegacy().toDomain() }
+    }
+
+    override suspend fun answerFollowRequest(userId: String, approve: Boolean): Result<Unit> = safeCall {
+        userApi.answerFollowRequest(userId, NodeJoinAnswerRequest(approve))
+        Unit
+    }
 
     override suspend fun deleteAccount(): Result<Unit> = unsupported("Deleting your account isn't available yet")
 

@@ -28,7 +28,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
-import com.lambrk.android.domain.model.Community
 import com.lambrk.android.domain.model.Post
 import com.lambrk.android.domain.model.SearchResults
 import com.lambrk.android.domain.repository.AuthRepository
@@ -184,7 +183,6 @@ fun LazyListScope.searchResults(
     nav: AppNavigator,
     me: String?,
     actions: PostActions,
-    communityTrailing: @Composable (Community) -> Unit = {},
 ) {
     if (r.posts.isEmpty() && r.users.isEmpty() && r.communities.isEmpty() && r.comments.isEmpty()) {
         item { EmptyState("No luck with \"$query\"", "Try different keywords, or something shorter", EmptyArt.Search) }
@@ -196,7 +194,7 @@ fun LazyListScope.searchResults(
     }
     if (r.communities.isNotEmpty()) {
         item { SectionTitle("Communities") }
-        items(r.communities, key = { "c" + it.id }) { cm -> CommunityRow(cm, { nav.community(cm.name) }) { communityTrailing(cm) } }
+        items(r.communities, key = { "c" + it.id }) { cm -> CommunityRow(cm, { nav.community(cm.name) }) }
     }
     val (loops, posts) = r.posts.partition { it.isLoopMix }
     listOf("LoopMix" to loops, "Posts" to posts).forEach { (title, list) ->

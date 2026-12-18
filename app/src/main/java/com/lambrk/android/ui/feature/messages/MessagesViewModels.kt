@@ -24,6 +24,7 @@ import com.lambrk.android.domain.repository.UserRepository
 import com.lambrk.android.ui.base.BaseViewModel
 import com.lambrk.android.ui.navigation.ChatRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -38,14 +39,39 @@ class ConversationsViewModel @Inject constructor(
     authRepository: AuthRepository,
 ) : BaseViewModel(authRepository) {
 
+    val connected: StateFlow<Boolean> = realtime.connected
+
     val conversations: StateFlow<List<Conversation>> =
         repo.observeConversations().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     private val _state = MutableStateFlow(ConversationsState())
     val state: StateFlow<ConversationsState> = _state.asStateFlow()
 
+    /** Chat id -> usernames typing there right now. */
+    private val _typing = MutableStateFlow<Map<String, List<String>>>(emptyMap())
+    val typing: StateFlow<Map<String, List<String>>> = _typing.asStateFlow()
+
+    /** Asked when the server says someone is typing, and again once that has had time to wear off. */
+    suspend fun pollTyping() {
+        repo.typingNow().onSuccess { if (it != _typing.value) _typing.value = it }
+    }
+
+    private var typingRecheck: Job? = null
+
     init {
         refresh()
-        viewModelScope.launch { realtime.chatEvents.collect { refresh() } }
+        viewModelScope.launch {
+            realtime.chatEvents.collect { ev ->
+                if (ev.type == "typing") {
+                    pollTyping()
+                    // Typing has no "stopped" nudge when the person just walks away: look once more after it expires.
+                    typingRecheck?.cancel()
+                    typingRecheck = viewModelScope.launch { delay(6_500); pollTyping() }
+                } else {
+                    refresh()
+                    pollTyping()
+                }
+            }
+        }
     }
 
     fun refresh() {
@@ -70,12 +96,29 @@ data class ChatState(
     val sending: Boolean = false,
     /** Usernames of the others typing right now. */
     val typing: List<String> = emptyList(),
+    /** Tap-to-send replies to the newest message (one-to-one chats only) and the message they answer. */
+    val suggestions: List<String> = emptyList(),
+    val suggestionsFor: String? = null,
+    /** Typing hides them; they come back with the next message. */
+    val suggestionsHidden: Boolean = false,
+    /** Unread messages when the chat was opened, and the "what did I miss" line once asked for. */
+    val unreadAtOpen: Int = 0,
+    val catchUp: String? = null,
+    val catchUpLoading: Boolean = false,
+    val catchUpDismissed: Boolean = false,
     val left: Boolean = false,
     val muted: Boolean = false,
     val iconUrl: String? = null,
     val adminIds: Set<String> = emptySet(),
     val createdById: String? = null,
+    val creatorVote: com.lambrk.android.domain.model.CreatorVote? = null,
+    val community: com.lambrk.android.domain.model.CommunityRef? = null,
+    val mutedUntil: String? = null,
+    val joinRequests: Int = 0,
+    /** Who is waiting; null until the requests page asks. */
+    val requesters: List<com.lambrk.android.domain.model.User>? = null,
     val readAt: Map<String, String> = emptyMap(),
+    val deliveredAt: Map<String, String> = emptyMap(),
     /** A new group name or icon is being saved. */
     val savingGroup: Boolean = false,
     /** 0..1 while an attachment is uploading. */
@@ -89,6 +132,8 @@ data class ChatState(
     /** At most one of these: the message being answered or rewritten. */
     /** Cards for the Lambrk links in the chat, by link. */
     val previews: Map<String, LinkPreview> = emptyMap(),
+    /** Cards for other web links, by link; null while loading or when the page offers none. */
+    val webPreviews: Map<String, com.lambrk.android.domain.model.WebPreview?> = emptyMap(),
     /** A message the screen should scroll to and highlight. */
     val jumpTo: String? = null,
     val replyingTo: ChatMessage? = null,
@@ -112,6 +157,7 @@ class ChatViewModel @Inject constructor(
     val me: String? get() = authRepository.currentUser.value?.username
     val myUser get() = authRepository.currentUser.value
     private var lastTypingSent = 0L
+    val connected: StateFlow<Boolean> = realtime.connected
 
     init {
         viewModelScope.launch {
@@ -119,7 +165,7 @@ class ChatViewModel @Inject constructor(
             opened
                 .onSuccess { conv ->
                     _state.update {
-                        it.withGroup(conv).copy(isGroup = conv.isGroup, conversationId = conv.conversationId, muted = conv.muted)
+                        it.withGroup(conv).copy(isGroup = conv.isGroup, conversationId = conv.conversationId, muted = conv.muted, unreadAtOpen = conv.unreadCount)
                     }
                     realtime.activeConversationId = conv.conversationId
                     if (conv.unreadCount > 0) realtime.decrementMessages(conv.unreadCount)
@@ -127,18 +173,11 @@ class ChatViewModel @Inject constructor(
                 }
                 .onFailure { e -> _state.update { it.copy(loading = false, error = e.message) } }
         }
+        // The server nudges when anything changes in a chat; the open one then asks again.
         viewModelScope.launch {
             realtime.chatEvents.collect { ev ->
-                val msg = ev.message?.toDomain() ?: return@collect
-                if (msg.conversationId != _state.value.conversationId) return@collect
-                _state.update { s ->
-                    val exists = s.messages.any { it.id == msg.id }
-                    s.copy(messages = if (exists) s.messages.map { if (it.id == msg.id) msg else it } else listOf(msg) + s.messages)
-                }
-                if (msg.senderUsername != me && !msg.isRead) {
-                    realtime.sendReadReceipt(msg.id)
-                    repo.markRead(msg.conversationId)
-                }
+                val open = _state.value.conversationId ?: return@collect
+                if (ev.conversationId == null || ev.conversationId == open) poll()
             }
         }
     }
@@ -169,20 +208,56 @@ class ChatViewModel @Inject constructor(
             val latest = update.messages
             val known = _state.value.messages.mapTo(HashSet()) { it.id }
             _state.update { s ->
-                s.copy(messages = (latest + s.messages).distinctBy { it.id }.sortedByDescending { it.createdAt }, typing = update.typing, members = update.members.ifEmpty { s.members }, adminIds = if (update.members.isEmpty()) s.adminIds else update.adminIds, readAt = update.readAt.ifEmpty { s.readAt })
+                s.copy(messages = (latest + s.messages).distinctBy { it.id }.sortedByDescending { it.createdAt }, typing = update.typing, members = update.members.ifEmpty { s.members }, adminIds = if (update.members.isEmpty()) s.adminIds else update.adminIds, readAt = update.readAt.ifEmpty { s.readAt }, deliveredAt = update.deliveredAt.ifEmpty { s.deliveredAt })
             }
             if (latest.any { it.id !in known && it.senderUsername != me }) repo.markRead(id)
         }
     }
 
     private fun ChatState.withGroup(conv: com.lambrk.android.domain.model.Conversation) =
-        copy(title = conv.title, members = conv.members, iconUrl = conv.iconUrl, adminIds = conv.adminIds, createdById = conv.createdById, readAt = conv.readAt)
+        copy(title = conv.title, members = conv.members, iconUrl = conv.iconUrl, adminIds = conv.adminIds, createdById = conv.createdById, creatorVote = conv.creatorVote, community = conv.community, muted = conv.muted, mutedUntil = conv.mutedUntil, joinRequests = conv.joinRequests, readAt = conv.readAt, deliveredAt = conv.deliveredAt)
 
     fun rename(title: String) = changeGroup("Couldn't rename the group") { repo.renameGroup(it, title.trim()) }
 
     fun setIcon(uri: Uri) = changeGroup("Couldn't change the group icon") { repo.setGroupIcon(it, uri) }
 
     fun setAdmin(userId: String, admin: Boolean) = changeGroup("Couldn't change admins") { repo.setGroupAdmin(it, userId, admin) }
+
+    fun addMembers(usernames: List<String>) = changeGroup("Couldn't add members") { repo.addMembers(it, usernames) }
+
+    fun removeMember(userId: String) = changeGroup("Couldn't remove them") { repo.removeMember(it, userId) }
+
+    fun voteToRemoveCreator(remove: Boolean) = changeGroup("Couldn't save your vote") { repo.voteToRemoveCreator(it, remove) }
+
+    fun setCommunity(communityId: String?) = changeGroup("Couldn't change the community") { repo.setGroupCommunity(it, communityId) }
+
+    fun loadRequests() {
+        val id = _state.value.conversationId ?: return
+        viewModelScope.launch {
+            repo.joinRequests(id)
+                .onSuccess { found -> _state.update { it.copy(requesters = found) } }
+                .onFailure { e -> _state.update { it.copy(requesters = it.requesters.orEmpty()) }; message(e.message ?: "Couldn't load requests") }
+        }
+    }
+
+    fun answerRequest(userId: String, approve: Boolean) {
+        val id = _state.value.conversationId ?: return
+        if (_state.value.savingGroup) return
+        viewModelScope.launch {
+            _state.update { it.copy(savingGroup = true) }
+            repo.answerJoinRequest(id, userId, approve)
+                .onSuccess { conv -> _state.update { s -> s.withGroup(conv).copy(savingGroup = false, requesters = s.requesters?.filterNot { it.id == userId }) } }
+                .onFailure { e -> _state.update { it.copy(savingGroup = false) }; message(e.message ?: "Couldn't answer the request") }
+        }
+    }
+
+    /** The member screens ask again on opening: polling doesn't carry roles or votes in full. */
+    fun refreshGroup() {
+        val id = _state.value.conversationId ?: return
+        viewModelScope.launch {
+            repo.conversation(id).onSuccess { conv -> _state.update { it.withGroup(conv) } }
+        }
+    }
 
     private fun changeGroup(failed: String, call: suspend (String) -> Result<com.lambrk.android.domain.model.Conversation>) {
         val id = _state.value.conversationId ?: return
@@ -204,9 +279,57 @@ class ChatViewModel @Inject constructor(
         }
     }
 
+    fun loadCatchUp() {
+        val s = _state.value
+        val id = s.conversationId ?: return
+        if (s.catchUpLoading) return
+        _state.update { it.copy(catchUpLoading = true) }
+        viewModelScope.launch {
+            repo.catchUp(id, s.unreadAtOpen)
+                .onSuccess { line ->
+                    _state.update { it.copy(catchUp = line, catchUpLoading = false, catchUpDismissed = line == null) }
+                    if (line == null) message("Nothing to summarize right now")
+                }
+                .onFailure { e -> _state.update { it.copy(catchUpLoading = false) }; message(e.message ?: "Couldn't summarize") }
+        }
+    }
+
+    fun dismissCatchUp() = _state.update { it.copy(catchUpDismissed = true) }
+
+    private var suggestJob: Job? = null
+
+    /**
+     * Called with the newest message whenever it changes. Replies are asked for only when it is words from the other
+     * person in a one-to-one chat, once per message, and shown again for each new one.
+     */
+    fun suggestFor(newest: ChatMessage?) {
+        val s = _state.value
+        val id = s.conversationId
+        if (newest == null || id == null || s.isGroup || newest.id == s.suggestionsFor) return
+        suggestJob?.cancel()
+        val answerable = newest.senderUsername != me && newest.type == MessageType.TEXT && !newest.isDeleted
+        _state.update { it.copy(suggestions = emptyList(), suggestionsFor = newest.id, suggestionsHidden = false) }
+        if (!answerable) return
+        suggestJob = viewModelScope.launch {
+            repo.suggestions(id).onSuccess { found ->
+                val messageId = found.messageId
+                // Out of AI replies this month: the same simple ones the notification shows.
+                val replies = if (found.basic) com.lambrk.android.core.push.Notifications.keywordSuggestions(newest.content).map { it.toString() } else found.replies
+                if (messageId == newest.id) _state.update { st -> if (st.suggestionsFor == newest.id) st.copy(suggestions = replies) else st }
+            }
+        }
+    }
+
+    /** A tapped suggestion goes out as it is. */
+    fun sendSuggestion(text: String) {
+        _state.update { it.copy(draft = text, suggestions = emptyList()) }
+        send()
+    }
+
     fun onDraft(v: String) {
         val wasEmpty = _state.value.draft.isBlank()
-        _state.update { it.copy(draft = v) }
+        // Typing puts the suggested replies away; they come back with the next message.
+        _state.update { it.copy(draft = v, suggestionsHidden = it.suggestionsHidden || v.isNotBlank()) }
         val id = _state.value.conversationId ?: return
         val now = System.currentTimeMillis()
         if (v.isNotBlank()) {
@@ -282,6 +405,16 @@ class ChatViewModel @Inject constructor(
                 posts.getPost(link.value).map { LinkPreview.OfPost(it) }
             }
             put(link, found.getOrDefault(LinkPreview.Unavailable))
+        }
+    }
+
+    /** Fetches the card for a web link, once. */
+    fun previewWeb(url: String) {
+        if (url in _state.value.webPreviews) return
+        _state.update { it.copy(webPreviews = it.webPreviews + (url to null)) }
+        viewModelScope.launch {
+            // A link without a card is still a link, so a failure says nothing.
+            repo.linkPreview(url).onSuccess { found -> _state.update { it.copy(webPreviews = it.webPreviews + (url to found)) } }
         }
     }
 
@@ -363,6 +496,29 @@ class ChatViewModel @Inject constructor(
         }
     }
 
+    /** Several photos or videos picked at once, sent one after another in the order picked (photos then show as one album). */
+    fun sendFiles(uris: List<Uri>) {
+        if (uris.size == 1) return sendFile(uris.first())
+        val id = _state.value.conversationId ?: return
+        if (uris.isEmpty()) return
+        if (_state.value.uploading != null) {
+            message("Wait for the current upload to finish")
+            return
+        }
+        _state.update { it.copy(uploading = 0f) }
+        viewModelScope.launch {
+            var failed = 0
+            uris.forEachIndexed { index, uri ->
+                // One bar for the whole batch: finished files plus the share of the current one.
+                repo.sendFile(id, uri) { p -> _state.update { it.copy(uploading = (index + p) / uris.size) } }
+                    .onSuccess(::added)
+                    .onFailure { failed++ }
+            }
+            if (failed > 0) message(if (failed == uris.size) "Couldn't send those files" else "$failed of ${uris.size} files couldn't be sent")
+            _state.update { it.copy(uploading = null) }
+        }
+    }
+
     /** The screen has already asked for the location permission. */
     fun sendLocation(liveMinutes: Int?) {
         val id = _state.value.conversationId ?: return
@@ -413,6 +569,12 @@ class ChatViewModel @Inject constructor(
         }
     }
 
+    /** A shared video's file on this phone, fetched if need be; its address only opens for members. */
+    suspend fun videoFile(url: String): String? {
+        val message = _state.value.shared?.firstOrNull { it.attachmentUrl == url } ?: return null
+        return repo.download(message).getOrNull()?.let { Uri.fromFile(it).toString() }
+    }
+
     fun openedShown() = _state.update { it.copy(opened = null) }
 
     fun loadShared() {
@@ -424,12 +586,26 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    fun setMuted(muted: Boolean) {
+    fun setMuted(muted: Boolean, hours: Int? = null) {
         val id = _state.value.conversationId ?: return
         viewModelScope.launch {
-            repo.setMuted(id, muted)
-                .onSuccess { _state.update { it.copy(muted = muted) }; realtime.refreshUnreadMessages() }
+            repo.setMuted(id, muted, hours)
+                .onSuccess {
+                    // Shown until the server's own time arrives with the next refresh.
+                    val until = hours?.takeIf { muted }?.let { java.time.Instant.now().plusSeconds(it * 3_600L).toString() }
+                    _state.update { it.copy(muted = muted, mutedUntil = until) }
+                    realtime.refreshUnreadMessages()
+                }
                 .onFailure { message(it.message ?: "Couldn't change notifications") }
+        }
+    }
+
+    fun report(reason: String) {
+        val id = _state.value.conversationId ?: return
+        viewModelScope.launch {
+            repo.reportChat(id, reason)
+                .onSuccess { message("Thanks, we'll review this chat") }
+                .onFailure { message(it.message ?: "Couldn't send report") }
         }
     }
 

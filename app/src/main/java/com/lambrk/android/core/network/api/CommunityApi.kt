@@ -9,9 +9,15 @@ interface CommunityApi {
     suspend fun list(
         @Query("search") search: String? = null,
         @Query("sort") sort: String = "popular",
+        /** True for only the ones the signed-in user created. */
+        @Query("owned") owned: Boolean? = null,
         @Query("cursor") cursor: String? = null,
         @Query("limit") limit: Int = 25,
     ): Envelope<NodeCommunitiesDto>
+
+    /** Communities the signed-in user might like, from what they post, upvote, comment on and have joined. */
+    @GET("api/communities/recommended")
+    suspend fun recommended(@Query("limit") limit: Int = 12): Envelope<NodeCommunitiesDto>
 
     @GET("api/communities/{name}")
     suspend fun byName(@Path("name") name: String): Envelope<NodeCommunityWrapperDto>

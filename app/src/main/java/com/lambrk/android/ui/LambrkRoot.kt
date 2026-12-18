@@ -1,5 +1,9 @@
 package com.lambrk.android.ui
 
+import com.lambrk.android.ui.navigation.barMotion
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import com.lambrk.android.ui.components.Fa
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -47,6 +51,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -121,6 +126,7 @@ import com.lambrk.android.ui.feature.search.SearchScreen
 import com.lambrk.android.ui.feature.settings.SettingsScreen
 import com.lambrk.android.ui.navigation.AppNavigator
 import com.lambrk.android.ui.navigation.BookmarksRoute
+import com.lambrk.android.ui.feature.messages.chatDetailScreens
 import com.lambrk.android.ui.navigation.ChatRoute
 import com.lambrk.android.ui.navigation.CommunityRoute
 import com.lambrk.android.ui.navigation.ComposeRoute
@@ -180,6 +186,9 @@ fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewMode
     val unreadMessages by vm.unreadMessages.collectAsStateWithLifecycle()
     val entry by controller.currentBackStackEntryAsState()
     val destination = entry?.destination
+    var barsHidden by remember { mutableStateOf(false) }
+    // Every screen starts with its bars showing.
+    LaunchedEffect(destination?.id) { barsHidden = false }
     val snackbar = remember { SnackbarHostState() }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -276,17 +285,30 @@ fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewMode
             },
         ) {
             Scaffold(
-                snackbarHost = { LambrkSnackbarHost(snackbar) },
+                snackbarHost = {
+                    // With the bottom bar showing, the Scaffold already lifts the snackbar above it (and the system
+                    // bar). Without it, nothing does, so keep it clear of the system navigation bar here.
+                    val barShown = destination.isTopLevel() && !barsHidden
+                    LambrkSnackbarHost(snackbar, if (barShown) Modifier else Modifier.navigationBarsPadding())
+                },
                 bottomBar = {
                     // Shown on top-level tabs only. No slide: up/down motion is reserved for bottom sheets.
-                    if (destination.isTopLevel()) {
+                    // The bar is held by its top edge as its space closes, so all of it slides down and back.
+                    AnimatedVisibility(
+                        destination.isTopLevel() && !barsHidden,
+                        enter = expandVertically(barMotion(), expandFrom = Alignment.Top),
+                        exit = shrinkVertically(barMotion(), shrinkTowards = Alignment.Top),
+                    ) {
                         BottomBar(destination, loggedIn, unreadMessages) { route ->
                             when (route) {
                                 is ComposeRoute -> guarded(route)
                                 is LoginRoute, is RegisterRoute -> nav.open(route)
                                 // Home is the start destination: popping back to it is enough. Navigating to it with
                                 // restoreState would restore the stack just saved *under* Home (e.g. LoopMix).
-                                is HomeRoute -> if (!controller.popBackStack<HomeRoute>(inclusive = false, saveState = true)) {
+                                // Already on Home: navigating again would only re-run the screen transition.
+                                is HomeRoute -> if (destination?.hasRoute<HomeRoute>() != true &&
+                                    !controller.popBackStack<HomeRoute>(inclusive = false, saveState = true)
+                                ) {
                                     controller.navigate(HomeRoute) { launchSingleTop = true }
                                 }
                                 else -> controller.navigate(route) {
@@ -319,6 +341,8 @@ fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewMode
                             isLoggedIn = loggedIn,
                             user = user,
                             onOpenDrawer = { scope.launch { drawer.open() } },
+                            barsHidden = barsHidden,
+                            onBarsHidden = { barsHidden = it },
                         )
                     }
                     composable<HotRoute> { HotScreen(nav) }
@@ -343,15 +367,23 @@ fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewMode
                     composable<CreateCommunityRoute> { CreateCommunityScreen(nav) }
                     composable<com.lambrk.android.ui.navigation.DraftsRoute> { com.lambrk.android.ui.feature.drafts.DraftsScreen(nav) }
                     composable<CommunityRoute> { CommunityScreen(nav) }
+                    composable<com.lambrk.android.ui.navigation.CommunityGroupRoute> { com.lambrk.android.ui.feature.community.CommunityGroupScreen(nav) }
                     composable<com.lambrk.android.ui.navigation.EditCommunityRoute> { com.lambrk.android.ui.feature.community.EditCommunityScreen(nav) }
                     composable<NotificationsRoute> { NotificationsScreen(nav) }
                     composable<MessagesRoute> { MessagesScreen(nav) }
                     composable<ChatRoute> { ChatScreen(nav) }
+                    chatDetailScreens(nav)
                     composable<BookmarksRoute> { BookmarksScreen(nav) }
                     composable<ProfileRoute> { ProfileScreen(nav, showBack = false) }
                     composable<UserRoute> { ProfileScreen(nav, showBack = true) }
                     composable<SocialRoute> { SocialScreen(nav) }
                     composable<SettingsRoute> { SettingsScreen(nav) }
+                    composable<com.lambrk.android.ui.navigation.RestrictionsRoute> { com.lambrk.android.ui.feature.settings.RestrictionsScreen(nav) }
+                    composable<com.lambrk.android.ui.navigation.FollowRequestsRoute> { com.lambrk.android.ui.feature.settings.FollowRequestsScreen(nav) }
+                    composable<com.lambrk.android.ui.navigation.AccountSettingsRoute> { com.lambrk.android.ui.feature.settings.AccountSettingsScreen(nav) }
+                    composable<com.lambrk.android.ui.navigation.PrivacySettingsRoute> { com.lambrk.android.ui.feature.settings.PrivacySettingsScreen(nav) }
+                    composable<com.lambrk.android.ui.navigation.FollowSettingsRoute> { com.lambrk.android.ui.feature.settings.FollowSettingsScreen(nav) }
+                    composable<com.lambrk.android.ui.navigation.AiRepliesRoute> { com.lambrk.android.ui.feature.settings.AiRepliesScreen(nav) }
                     composable<EditProfileRoute> { EditProfileScreen(nav) }
                     composable<FilesRoute> { FilesScreen(nav) }
                 }
@@ -369,6 +401,9 @@ fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewMode
         }
 
         sharing?.let { item -> ShareSheet(item, onDismiss = { sharing = null }) }
+
+        // Accounts from before email verification have a few days to confirm theirs.
+        user?.let { com.lambrk.android.ui.feature.auth.VerifyEmailPrompt(it.id) }
 
         nav.authSheet?.let { mode ->
             AuthBottomSheet(

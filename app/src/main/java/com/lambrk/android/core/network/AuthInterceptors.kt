@@ -14,6 +14,7 @@ import javax.inject.Singleton
 /** Auth endpoints that must never carry (or refresh) a bearer token. */
 private val PUBLIC_AUTH_PATHS = setOf(
     "/api/auth/login", "/api/auth/signup", "/api/auth/google",
+    "/api/auth/register", "/api/auth/verify-email", "/api/auth/resend-code", "/api/auth/add-email",
     "/api/auth/refresh-token", "/api/auth/recover",
 )
 

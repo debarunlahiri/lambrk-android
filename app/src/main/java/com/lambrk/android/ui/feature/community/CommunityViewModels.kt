@@ -31,6 +31,7 @@ data class CommunityState(
     val last: Boolean = false,
     val loadingMore: Boolean = false,
     val joining: Boolean = false,
+    val groups: List<com.lambrk.android.domain.model.CommunityGroup> = emptyList(),
 )
 
 @HiltViewModel
@@ -40,6 +41,7 @@ class CommunityViewModel @Inject constructor(
     private val communityRepository: CommunityRepository,
     authRepository: AuthRepository,
     private val uploads: com.lambrk.android.core.upload.UploadManager,
+    private val messages: com.lambrk.android.domain.repository.MessageRepository,
 ) : PostsViewModel(postRepository, authRepository) {
 
     private val name = savedStateHandle.toRoute<CommunityRoute>().name
@@ -58,7 +60,7 @@ class CommunityViewModel @Inject constructor(
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
             communityRepository.byName(name)
-                .onSuccess { c -> _state.update { it.copy(community = c, loading = false) }; loadPosts(reset = true) }
+                .onSuccess { c -> _state.update { it.copy(community = c, loading = false) }; loadPosts(reset = true); loadGroups() }
                 .onFailure { e -> _state.update { it.copy(loading = false, error = e.message) } }
         }
     }
@@ -80,7 +82,46 @@ class CommunityViewModel @Inject constructor(
     fun refreshDetails() {
         if (_state.value.community == null) return
         viewModelScope.launch {
-            communityRepository.byName(name).onSuccess { c -> _state.update { it.copy(community = c) } }
+            communityRepository.byName(name).onSuccess { c -> _state.update { it.copy(community = c) }; loadGroups() }
+        }
+    }
+
+    /** Only people who have joined are shown the community's groups. */
+    private fun loadGroups() {
+        val c = _state.value.community ?: return
+        val me = authRepository.currentUser.value?.id
+        if (me == null || (!c.isSubscribed && c.creatorId != me)) {
+            _state.update { it.copy(groups = emptyList()) }
+            return
+        }
+        viewModelScope.launch {
+            messages.communityGroups(c.id).onSuccess { found -> _state.update { it.copy(groups = found) } }
+        }
+    }
+
+    /** Opens a group they're in; otherwise asks to join it, or takes the asking back. */
+    fun openGroup(group: com.lambrk.android.domain.model.CommunityGroup) {
+        if (group.isMember) {
+            emit(com.lambrk.android.ui.base.UiEvent.Navigate(com.lambrk.android.ui.navigation.ChatRoute(conversationId = group.id)))
+            return
+        }
+        viewModelScope.launch {
+            val result = if (group.requested) messages.cancelJoinRequest(group.id) else messages.joinGroup(group.id)
+            result
+                .onSuccess {
+                    message(if (group.requested) "Request cancelled" else "Request sent. An admin of the group will answer it.")
+                    loadGroups()
+                }
+                .onFailure { message(it.message ?: "Couldn't send your request") }
+        }
+    }
+
+    fun removeGroup(groupId: String) {
+        val id = _state.value.community?.id ?: return
+        viewModelScope.launch {
+            messages.removeCommunityGroup(id, groupId)
+                .onSuccess { loadGroups() }
+                .onFailure { message(it.message ?: "Couldn't remove the group") }
         }
     }
 
@@ -94,6 +135,7 @@ class CommunityViewModel @Inject constructor(
                     _state.update {
                         it.copy(joining = false, community = c.copy(isSubscribed = target, memberCount = (c.memberCount + if (target) 1 else -1).coerceAtLeast(0)))
                     }
+                    loadGroups()
                 }
                 .onFailure { e -> _state.update { it.copy(joining = false) }; message(e.message ?: "Couldn't update membership") }
         }
@@ -118,6 +160,9 @@ data class CreateCommunityState(
     val saving: Boolean = false,
     val error: String? = null,
     val createdName: String? = null,
+    val createdId: String? = null,
+    /** Go on to set up a group chat once the community exists. */
+    val addGroupChat: Boolean = false,
     // Only used when editing an existing community.
     val id: String? = null,
     val iconUrl: String? = null,
@@ -166,7 +211,7 @@ class CreateCommunityViewModel @Inject constructor(
                         communityRepository.uploadImages(c.id, s.icon, s.banner)
                             .onFailure { message("Community created, but the images didn't upload. Add them from Edit community.") }
                     }
-                    _state.update { it.copy(saving = false, createdName = c.name) }
+                    _state.update { it.copy(saving = false, createdName = c.name, createdId = c.id) }
                 }
                 .onFailure { e -> _state.update { it.copy(saving = false, error = e.message) } }
         }

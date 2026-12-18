@@ -1,5 +1,10 @@
 package com.lambrk.android.ui.components
 
+import android.view.LayoutInflater
+import com.lambrk.android.R
+import kotlinx.coroutines.delay
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -20,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +39,8 @@ import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -54,6 +62,9 @@ import com.lambrk.android.ui.theme.Lambrk
  * A post's media edge to edge, as on X and Instagram. Several items swipe sideways in a pager with a
  * counter and dots. The frame takes the first item's shape, kept between 4:5 and 1.91:1.
  */
+/** The tallest a post's media frame may be in a feed. */
+private val MEDIA_MAX_HEIGHT = 420.dp
+
 @Composable
 fun MediaCarousel(media: List<Media>, modifier: Modifier = Modifier) {
     if (media.isEmpty()) return
@@ -62,10 +73,20 @@ fun MediaCarousel(media: List<Media>, modifier: Modifier = Modifier) {
     val pager = rememberPagerState { media.size }
 
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().aspectRatio(ratio)) {
+        // Tall media is capped at MEDIA_MAX_HEIGHT: the frame gets wider than the media's own shape and crops.
+        // A plain layout modifier, not BoxWithConstraints: subcomposition per post is costly in a scrolling feed.
+        Box(
+            Modifier.fillMaxWidth().layout { measurable, constraints ->
+                val width = constraints.maxWidth
+                val height = minOf((width / ratio).roundToInt(), MEDIA_MAX_HEIGHT.roundToPx())
+                val placeable = measurable.measure(Constraints.fixed(width, height))
+                layout(width, height) { placeable.place(0, 0) }
+            },
+        ) {
             HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), key = { it }) { page ->
                 MediaTile(
-                    media[page], Modifier.fillMaxSize(),
+                    // The full-screen viewer has its own sound, so the one underneath stops.
+                    media[page], Modifier.fillMaxSize(), mayPlay = viewerIndex == null,
                     onSize = { width, height -> if (page == 0) ratio = (width / height).coerceIn(0.8f, 1.91f) },
                 ) { viewerIndex = page }
             }
@@ -152,20 +173,91 @@ private fun PagerDots(pager: PagerState, modifier: Modifier = Modifier) {
     }
 }
 
+/** A video plays by itself once this much of it is on screen, and pauses below it. */
+private const val PLAY_WHEN_VISIBLE = 0.6f
+
+/** One sound setting for every video in the lists, silent until someone turns it on. */
+private var listVideosMuted by mutableStateOf(true)
+
+/** How long a video stays in view before its player is made. */
+private const val START_AFTER_MS = 250L
+
+/** How much of each video in a list is on screen, so that only the most visible one plays. */
+private val videosOnScreen = mutableStateMapOf<Any, Float>()
+
 @Composable
-private fun MediaTile(media: Media, modifier: Modifier, onSize: (Float, Float) -> Unit, onClick: () -> Unit) {
-    Box(modifier.background(Lambrk.colors.surface).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        AsyncImage(
-            model = if (media.isVideo) media.thumbnailUrl ?: media.url else media.url,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            onSuccess = { state ->
-                val size = state.painter.intrinsicSize
-                if (size.isSpecified && size.width > 0f && size.height > 0f) onSize(size.width, size.height)
-            },
-            modifier = Modifier.matchParentSize(),
-        )
-        if (media.isVideo) {
+private fun MediaTile(media: Media, modifier: Modifier, mayPlay: Boolean, onSize: (Float, Float) -> Unit, onClick: () -> Unit) {
+    val key = remember { Any() }
+    DisposableEffect(key) { onDispose { videosOnScreen.remove(key) } }
+    val inView by remember {
+        derivedStateOf {
+            (videosOnScreen[key] ?: 0f) >= PLAY_WHEN_VISIBLE && videosOnScreen.maxByOrNull { it.value }?.key === key
+        }
+    }
+    val playing = media.isVideo && mayPlay && inView
+    // The player is made the first time it's needed and then kept, so a video resumes where it was.
+    var started by remember(media.url) { mutableStateOf(false) }
+    // Building a player is heavy, so wait until the video has stayed in view: one that is only
+    // scrolled past never gets one, and the list doesn't hitch.
+    LaunchedEffect(playing) {
+        if (playing && !started) {
+            delay(START_AFTER_MS)
+            started = true
+        }
+    }
+    var showing by remember(media.url) { mutableStateOf(false) }
+
+    Box(
+        modifier
+            .then(
+                if (media.isVideo) Modifier.onGloballyPositioned {
+                    val seen = it.boundsInWindow()
+                    val whole = it.size.width.toFloat() * it.size.height
+                    videosOnScreen[key] = if (whole > 0f) seen.width * seen.height / whole else 0f
+                } else Modifier,
+            )
+            .background(if (media.isVideo) Color.Black else Lambrk.colors.surface)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (started) {
+            VideoPlayer(
+                media.url, playWhenReady = playing, muted = listVideosMuted, inList = true,
+                onFirstFrame = { showing = true }, modifier = Modifier.matchParentSize(),
+            )
+        }
+        // The cover stays over the player until there is a picture, fitted the same way as the video,
+        // so nothing moves or goes black when playing starts.
+        if (!media.isVideo || !showing) {
+            AsyncImage(
+                model = if (media.isVideo) media.thumbnailUrl ?: media.url else media.url,
+                contentDescription = null,
+                contentScale = if (media.isVideo) ContentScale.Fit else ContentScale.Crop,
+                onSuccess = { state ->
+                    val size = state.painter.intrinsicSize
+                    if (size.isSpecified && size.width > 0f && size.height > 0f) onSize(size.width, size.height)
+                },
+                modifier = Modifier.matchParentSize(),
+            )
+        }
+        if (started) {
+            // Over the player view, so a tap still opens the viewer.
+            Box(Modifier.matchParentSize().clickable(onClickLabel = "Open video", onClick = onClick))
+            // Drawn after that, so muting doesn't open the viewer.
+            Box(
+                Modifier.align(Alignment.BottomEnd).padding(10.dp).size(34.dp).clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.6f))
+                    .clickable { listVideosMuted = !listVideosMuted },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (listVideosMuted) Fa.VolumeOff else Fa.VolumeOn,
+                    if (listVideosMuted) "Unmute" else "Mute",
+                    tint = Color.White, modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+        if (media.isVideo && !playing) {
             Box(Modifier.size(52.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
                 Icon(Fa.Play, "Play", tint = Color.White, modifier = Modifier.size(32.dp))
             }
@@ -175,7 +267,13 @@ private fun MediaTile(media: Media, modifier: Modifier, onSize: (Float, Float) -
 
 /** Full-screen swipeable viewer (ImagePreviewModal on the web). */
 @Composable
-fun MediaViewer(media: List<Media>, startIndex: Int, onDismiss: () -> Unit) {
+fun MediaViewer(
+    media: List<Media>,
+    startIndex: Int,
+    /** For videos the player can't stream: where to play one from once fetched, null if that failed. */
+    videoSource: (suspend (Media) -> String?)? = null,
+    onDismiss: () -> Unit,
+) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val pager = rememberPagerState(initialPage = startIndex) { media.size }
         var chrome by remember { mutableStateOf(true) }
@@ -198,7 +296,16 @@ fun MediaViewer(media: List<Media>, startIndex: Int, onDismiss: () -> Unit) {
                         onDismiss = onDismiss,
                         onDragAway = { dragAway = it },
                     ) {
-                        VideoPlayer(m.url, playWhenReady = page == pager.currentPage, showControls = true, modifier = Modifier.fillMaxSize(), zoom = zoom)
+                        // Null while it's being fetched, empty if it couldn't be.
+                        val source by produceState(if (videoSource == null) m.url else null, m.url) {
+                            if (videoSource != null) value = videoSource(m).orEmpty()
+                        }
+                        val ready = source
+                        when {
+                            ready == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
+                            ready.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Couldn't load this video", color = Color.White) }
+                            else -> VideoPlayer(ready, playWhenReady = page == pager.currentPage, showControls = true, modifier = Modifier.fillMaxSize(), zoom = zoom)
+                        }
                     }
                 } else {
                     ZoomableImage(
@@ -238,6 +345,9 @@ fun VideoPlayer(
     muted: Boolean = false,
     /** Set where the video can be pinched and dragged. */
     zoom: ZoomState? = null,
+    /** In a scrolling list, where the video surface has to move with the content. */
+    inList: Boolean = false,
+    onFirstFrame: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val player = remember(url) {
@@ -253,8 +363,14 @@ fun VideoPlayer(
     LaunchedEffect(muted) { player.volume = if (muted) 0f else 1f }
 
     val lifecycleOwner = LocalLifecycleOwner.current
+    val firstFrame by rememberUpdatedState(onFirstFrame)
     DisposableEffect(lifecycleOwner, player) {
+        val listener = object : Player.Listener {
+            override fun onRenderedFirstFrame() = firstFrame()
+        }
+        player.addListener(listener)
         onDispose {
+            player.removeListener(listener)
             player.release()
         }
     }
@@ -263,7 +379,8 @@ fun VideoPlayer(
     AndroidView(
         modifier = Modifier.fillMaxSize(),
         factory = { ctx ->
-            PlayerView(ctx).apply {
+            val view = if (inList) LayoutInflater.from(ctx).inflate(R.layout.player_in_list, null) as PlayerView else PlayerView(ctx)
+            view.apply {
                 layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 useController = false // controls are drawn in Compose, see VideoControls
                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT

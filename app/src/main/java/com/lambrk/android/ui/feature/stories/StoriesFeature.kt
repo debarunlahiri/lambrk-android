@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -231,6 +232,7 @@ private const val DEFAULT_VIDEO_MS = 15_000
 fun StoryViewerScreen(nav: AppNavigator, vm: StoryViewerViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     LightSystemBarIcons()
+    LaunchedEffect(Unit) { com.lambrk.android.ui.navigation.StoryDismissal.byGesture = false }
 
     fun finish() {
         val next = s.nextUserId
@@ -286,13 +288,29 @@ private fun Player(s: StoryViewerState, vm: StoryViewerViewModel, onFinish: () -
     val inspecting = zoom.zoomed || dragAway > 0f
     val paused = holding || confirmDelete || sheetOpen || menuOpen || inspecting
     val progress = remember(story.id) { Animatable(0f) }
-    val total = if (story.isVideo) (story.durationMs ?: DEFAULT_VIDEO_MS).coerceIn(1_000, 60_000) else IMAGE_MS
+    val total = if (story.isVideo) (story.durationMs ?: DEFAULT_VIDEO_MS).coerceIn(1_000, com.lambrk.android.domain.model.StoryLimits.MAX_VIDEO_MS.toInt()) else IMAGE_MS
 
     LaunchedEffect(story.id) { vm.seen(story) }
     LaunchedEffect(story.id, paused) {
         if (paused) return@LaunchedEffect
         progress.animateTo(1f, tween(((1f - progress.value) * total).toInt().coerceAtLeast(1), easing = LinearEasing))
         if (index < stories.lastIndex) index += 1 else onFinish()
+    }
+
+    // Swiped away: carry on from where the finger left it, off the screen, then close with a fade (see StoryDismissal).
+    val scope = rememberCoroutineScope()
+    val screenHeight = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp.toPx() }
+    var leaving by remember { mutableStateOf(false) }
+    fun swipeAway() {
+        if (leaving) return
+        leaving = true
+        scope.launch {
+            val from = zoom.dragY
+            val to = if (from < 0f) -screenHeight else screenHeight
+            androidx.compose.animation.core.animate(from, to, animationSpec = tween(180, easing = androidx.compose.animation.core.FastOutLinearInEasing)) { v, _ -> zoom.dragY = v }
+            com.lambrk.android.ui.navigation.StoryDismissal.byGesture = true
+            onClose()
+        }
     }
 
     fun back() { if (index > 0) index -= 1 else onClose() }
@@ -302,10 +320,12 @@ private fun Player(s: StoryViewerState, vm: StoryViewerViewModel, onFinish: () -
         zoom,
         active = true,
         onZoomChange = {},
-        onDismiss = onClose,
+        onDismiss = ::swipeAway,
         onDragAway = { dragAway = it },
         onSwipeSideways = { direction -> if (direction < 0) forward() else back() },
         modifier = Modifier
+            // Fades as it is pulled away, so it doesn't leave a hard black edge behind.
+            .graphicsLayer { alpha = (1f - (kotlin.math.abs(zoom.dragY) / screenHeight) * 1.4f).coerceIn(0f, 1f) }
             .pointerInput(story.id, stories.size) {
                 detectTapGestures(
                     onPress = { holding = true; tryAwaitRelease(); holding = false },
@@ -317,7 +337,7 @@ private fun Player(s: StoryViewerState, vm: StoryViewerViewModel, onFinish: () -
                 )
             },
     ) {
-        if (story.isVideo) VideoPlayer(story.mediaUrl, playWhenReady = !paused, modifier = Modifier.fillMaxSize(), loop = false, zoom = zoom)
+        if (story.isVideo) VideoPlayer(story.mediaUrl, playWhenReady = !paused, modifier = Modifier.fillMaxSize(), loop = false, zoom = zoom, inList = true)
         else AsyncImage(story.mediaUrl, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().zoomed(zoom))
 
         // Out of the way while the picture is being looked at.

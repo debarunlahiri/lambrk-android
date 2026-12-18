@@ -1,5 +1,6 @@
 package com.lambrk.android.data.repository
 
+import com.lambrk.android.core.datastore.SessionManager
 import android.net.Uri
 import com.lambrk.android.core.common.AppException
 import com.lambrk.android.core.common.safeCall
@@ -53,6 +54,7 @@ class PostRepositoryImpl @Inject constructor(
     private val uploader: UriUploader,
     private val postDao: PostDao,
     private val json: Json,
+    private val session: SessionManager,
 ) : PostRepository {
 
     private val pager = CursorPager()
@@ -75,9 +77,11 @@ class PostRepositoryImpl @Inject constructor(
 
     // ─── Single post ───
 
+    override suspend fun summary(id: String) = safeCall { postApi.summary(id).require().summary }
+
     override suspend fun getPost(id: String) = safeCall {
         postApi.get(id).require().post.toLegacy().toDomain()
-    }
+    }.onFailure { if ((it as? AppException)?.status == 404) postDao.deletePost(id) }
 
     /**
      * A Node post is words alone, or one photo/GIF, or one video (sent with its first frame as the cover image).
@@ -256,13 +260,29 @@ class PostRepositoryImpl @Inject constructor(
 
     // ─── Helpers ───
 
-    /** The server ranks Best, Hot and Top, so a fresh post would drop out of sight on the next refresh. */
+    /**
+     * The server ranks Best, Hot and Top, so a fresh post would drop out of sight on the next refresh.
+     * Only the signed-in account's own are kept up, and only while the server still has them.
+     */
     private suspend fun withOwnPostsFirst(feed: List<PostDto>): List<PostDto> {
+        val me = session.currentUser?.id ?: return feed
         val since = System.currentTimeMillis() - PINNED_MS
         val fromServer = feed.associateBy { it.id }
-        val own = postDao.newestCached(PINNED_KEY)
+        val pinned = postDao.newestCached(PINNED_KEY)
             .filter { it.cachedAt >= since }
-            .mapNotNull { row -> fromServer[row.postId] ?: decode(row.json) }
+            .mapNotNull { row -> decode(row.json)?.takeIf { it.author.id == me } }
+        val own = mutableListOf<PostDto>()
+        for (post in pinned) {
+            val current = fromServer[post.id]
+            if (current != null) {
+                own += current
+                continue
+            }
+            // Not in this page of the feed: ask whether it still exists before showing the saved copy.
+            safeCall { postApi.get(post.id).require().post.toLegacy() }
+                .onSuccess { own += it }
+                .onFailure { if ((it as? AppException)?.status == 404) postDao.deletePost(post.id) else own += post }
+        }
         val ownIds = own.mapTo(HashSet()) { it.id }
         return own + feed.filterNot { it.id in ownIds }
     }

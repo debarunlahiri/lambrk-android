@@ -1,5 +1,8 @@
 package com.lambrk.android.ui.feature.post
 
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,10 +45,12 @@ fun PostDetailScreen(nav: AppNavigator, vm: PostDetailViewModel = hiltViewModel(
     CollectEvents(vm.events, nav)
     val listState = rememberLazyListState()
     listState.OnNearEnd { vm.loadComments() }
+    val commentBox = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
 
     Scaffold(
         topBar = { LambrkTopBar("Post", onBack = nav::back) },
-        bottomBar = { if (s.post != null) CommentComposer(s.draft, s.replyTo, s.sending, vm::onDraft, vm::sendComment) { vm.replyTo(null) } },
+        bottomBar = { if (s.post != null) CommentComposer(s.draft, s.replyTo, s.sending, vm::onDraft, vm::sendComment, commentBox) { vm.replyTo(null) } },
     ) { padding ->
         when {
             s.loading -> LoadingState(Modifier.padding(padding))
@@ -55,7 +60,8 @@ fun PostDetailScreen(nav: AppNavigator, vm: PostDetailViewModel = hiltViewModel(
                 contentPadding = PaddingValues(bottom = 24.dp),
                 modifier = Modifier.padding(padding),
             ) {
-                item { PostCard(s.post!!, me, nav.postActions(vm), expanded = true) }
+                // Already on the post's page, so its comment button starts a comment instead of opening it again.
+                item { PostCard(s.post!!, me, nav.postActions(vm).copy(onOpen = { commentBox.requestFocus(); keyboard?.show() }), expanded = true) }
                 item { SectionTitle("Comments (${s.post!!.commentCount})") }
                 if (s.comments.isEmpty() && !s.commentsLoading) {
                     item { EmptyState("Be the first to chime in", "No comments yet. Say something nice, smart or funny", EmptyArt.Comments) }
@@ -135,6 +141,7 @@ private fun CommentComposer(
     sending: Boolean,
     onDraft: (String) -> Unit,
     onSend: () -> Unit,
+    focus: FocusRequester,
     onCancelReply: () -> Unit,
 ) {
     val c = Lambrk.colors
@@ -149,7 +156,7 @@ private fun CommentComposer(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextField(
                     value = draft, onValueChange = onDraft, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), placeholder = { Text("Add a comment…", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(24.dp)), maxLines = 4,
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).focusRequester(focus), maxLines = 4,
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = c.surface, unfocusedContainerColor = c.surface,
                         focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,

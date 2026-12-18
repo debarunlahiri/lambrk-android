@@ -22,6 +22,7 @@ fun UserDto.toDomain() = User(
     isFriend = friend == true,
     friendshipStatus = friendshipStatus,
     isPrivate = privateAccount == true,
+    followRequested = followRequested,
     canShowFollowButton = canShowFollowButton ?: true,
     canShowAddFriendButton = canShowAddFriendButton ?: true,
     canViewFollowerList = canViewFollowerList ?: true,
@@ -114,6 +115,8 @@ fun NotificationDto.toDomain() = AppNotification(
     conversationId = conversationId,
     actorUsername = actorUsername,
     actorAvatarUrl = actorAvatarUrl,
+    imageUrl = imageUrl,
+    context = context,
 )
 
 fun ChatMessageDto.toDomain() = ChatMessage(

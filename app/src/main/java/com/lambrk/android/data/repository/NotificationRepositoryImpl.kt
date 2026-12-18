@@ -31,6 +31,11 @@ class NotificationRepositoryImpl @Inject constructor(
         Unit
     }
 
+    override suspend fun markSeen() = safeCall {
+        api.markSeen()
+        Unit
+    }
+
     override suspend fun markAllRead() = safeCall {
         api.markAllRead()
         Unit

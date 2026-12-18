@@ -101,6 +101,11 @@ dependencies {
     implementation(libs.media3.ui.compose)
     implementation(libs.media3.transformer) // story video filters
     implementation(libs.media3.effect)
+    // The story camera
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.androidx.camera.video)
 
     // Google Sign-In
     implementation(libs.androidx.credentials)

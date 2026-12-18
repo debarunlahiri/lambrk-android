@@ -42,9 +42,8 @@ fun ExploreScreen(nav: AppNavigator, vm: ExploreViewModel = hiltViewModel()) {
     CollectEvents(vm.events, nav)
     Scaffold(
         topBar = {
-            LambrkTopBar("Explore") {
-                IconButton(onClick = { nav.open(SearchRoute()) }) { Icon(Fa.Search, "Search") }
-            }
+            // The search box below is the way to search here.
+            LambrkTopBar("Explore")
         },
         floatingActionButton = {
             LambrkExtendedFab("Community", onClick = { nav.open(CreateCommunityRoute) }) { Icon(Fa.Plus, null, Modifier.size(18.dp)) }
@@ -71,12 +70,7 @@ fun ExploreScreen(nav: AppNavigator, vm: ExploreViewModel = hiltViewModel()) {
                     when {
                         s.searching -> item { LoadingState() }
                         s.searchError != null -> item { ErrorState(s.searchError!!) }
-                        results != null -> searchResults(results, s.query, nav, me, nav.postActions(vm)) { c ->
-                            CommunityButton(
-                                c.name, c.isSubscribed, isAdmin = me != null && c.creatorId == me,
-                                onToggle = { vm.toggleJoin(c) }, onAdmin = { nav.community(c.name) },
-                            )
-                        }
+                        results != null -> searchResults(results, s.query, nav, me, nav.postActions(vm))
                     }
                 } else {
                     if (s.categories.isNotEmpty()) item {
@@ -98,21 +92,11 @@ fun ExploreScreen(nav: AppNavigator, vm: ExploreViewModel = hiltViewModel()) {
                         s.loading && s.trending.isEmpty() -> item { LoadingState() }
                         s.error != null && s.trending.isEmpty() -> item { ErrorState(s.error!!, vm::load) }
                         s.visibleTrending.isEmpty() -> item { EmptyState("Nothing trending yet", "The next big thing could start with you. Check back soon", EmptyArt.Explore) }
-                        else -> items(s.visibleTrending, key = { it.id }) { c -> CommunityItem(c, me, nav, vm) }
+                        else -> items(s.visibleTrending, key = { it.id }) { c -> CommunityRow(c, onClick = { nav.community(c.name) }) }
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun CommunityItem(c: Community, me: String?, nav: AppNavigator, vm: ExploreViewModel) {
-    CommunityRow(c, onClick = { nav.community(c.name) }) {
-        CommunityButton(
-            c.name, c.isSubscribed, isAdmin = me != null && c.creatorId == me,
-            onToggle = { vm.toggleJoin(c) }, onAdmin = { nav.community(c.name) },
-        )
     }
 }
 

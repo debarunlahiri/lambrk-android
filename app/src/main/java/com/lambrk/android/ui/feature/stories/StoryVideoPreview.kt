@@ -19,11 +19,16 @@ import com.lambrk.android.domain.model.StoryFilter
 /** Muted looping preview that shows the video with the chosen filter, using the same effect as the export. */
 @OptIn(UnstableApi::class)
 @Composable
-fun StoryVideoPreview(uri: Uri, filter: StoryFilter, modifier: Modifier = Modifier) {
+fun StoryVideoPreview(uri: Uri, filter: StoryFilter, modifier: Modifier = Modifier, startMs: Long = 0, endMs: Long = 0) {
     val context = LocalContext.current
-    val player = remember(uri) {
+    val player = remember(uri, startMs, endMs) {
         ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(uri))
+            // Only the part that will be posted is played.
+            val media = MediaItem.Builder().setUri(uri)
+            if (endMs > startMs) {
+                media.setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setStartPositionMs(startMs).setEndPositionMs(endMs).build())
+            }
+            setMediaItem(media.build())
             repeatMode = Player.REPEAT_MODE_ONE
             volume = 0f
             // Effects must be set before prepare() for later filter changes to apply.

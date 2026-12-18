@@ -44,6 +44,12 @@ fun NodeUserDto.toLegacy() = UserDto(
     followerCount = followerCount,
     followingCount = followingCount,
     followedByCurrentUser = isFollowedByMe,
+    followRequested = followRequested,
+    privateAccount = privateAccount,
+    canShowFollowButton = canShowFollowButton,
+    canViewFollowerList = canViewFollowerList,
+    canViewFollowingList = canViewFollowingList,
+    messageButtonEnabled = messageButtonEnabled,
     // The Node backend has follows but no friend requests.
     canShowAddFriendButton = false,
 )
@@ -156,19 +162,29 @@ fun NodeNotificationDto.toLegacy() = NotificationDto(
         "post_like", "comment_like" -> "New like"
         "post_mention", "comment_mention" -> "You were mentioned"
         "user_follow" -> "New follower"
+        "follow_request" -> "Follow request"
+        "follow_approved" -> "Request accepted"
         "group_added" -> "New group"
         "group_renamed", "group_icon" -> "Group updated"
         "group_admin", "group_admin_removed" -> "Group admin"
+        "group_removed" -> "Removed from group"
+        "group_vote" -> "Group vote"
+        "group_mention" -> "You were mentioned"
+        "group_join_request" -> "Join request"
+        "group_join_approved" -> "Request approved"
         else -> type.replace('_', ' ').replaceFirstChar { it.uppercase() }
     },
     message = content,
     relatedPostId = postId,
     relatedCommentId = commentId,
     // Only a follow opens the person; the others open what they did it to.
-    relatedUsername = actorUsername.takeIf { type == "user_follow" },
+    relatedUsername = actorUsername.takeIf { type == "user_follow" || type == "follow_approved" },
     conversationId = conversationId,
     actorUsername = actorUsername,
     actorAvatarUrl = absoluteUrl(actorAvatarUrl),
+    relatedCommentPreview = preview,
+    imageUrl = absoluteUrl(imageUrl),
+    context = context,
     isRead = isRead,
     createdAt = createdAt,
 )
