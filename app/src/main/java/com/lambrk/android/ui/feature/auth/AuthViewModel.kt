@@ -3,7 +3,6 @@ package com.lambrk.android.ui.feature.auth
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lambrk.android.core.common.AppException
-import com.lambrk.android.domain.model.AccountSetup
 import com.lambrk.android.domain.model.User
 import com.lambrk.android.domain.repository.AuthRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -16,8 +15,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** Result of a finished sign-in; [needsSetup] is true for a brand-new account. */
-data class AuthDone(val needsSetup: Boolean)
+/** Marks a finished sign-in. */
+data object AuthDone
 
 /** Live state of the username typed on the sign-up form. */
 sealed interface UsernameStatus {
@@ -195,7 +194,7 @@ class AuthViewModel @Inject constructor(
             authRepository.verifyEmail(v.identifier, v.code)
                 .onSuccess { signedIn ->
                     if (signedIn) {
-                        _state.update { it.copy(done = AuthDone(needsSetup = false)) }
+                        _state.update { it.copy(done = AuthDone) }
                     } else {
                         // An existing account: the code proved the email, the password signs it in.
                         patchVerify { it.copy(busy = false, verified = true, info = "Email verified. Sign in to continue.") }
@@ -280,8 +279,7 @@ class AuthViewModel @Inject constructor(
             _state.update { it.copy(loading = !google, googleLoading = google, error = null, fieldErrors = emptyMap()) }
             call()
                 .onSuccess {
-                    val setup = authRepository.pendingSetup.value != null
-                    _state.update { it.copy(loading = false, googleLoading = false, done = AuthDone(setup)) }
+                    _state.update { it.copy(loading = false, googleLoading = false, done = AuthDone) }
                 }
                 .onFailure { e ->
                     val needsEmail = (e as? AppException)?.code == "EMAIL_NOT_VERIFIED"
@@ -323,53 +321,5 @@ class AuthViewModel @Inject constructor(
     private companion object {
         val USERNAME = Regex("^[A-Za-z0-9_]{3,30}$")
         val EMAIL = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
-    }
-}
-
-data class SetupUiState(
-    val setup: AccountSetup? = null,
-    val password: String = "",
-    val confirm: String = "",
-    val saving: Boolean = false,
-    val error: String? = null,
-    val finished: Boolean = false,
-)
-
-@HiltViewModel
-class SetupViewModel @Inject constructor(
-    private val authRepository: AuthRepository,
-) : ViewModel() {
-
-    private val _state = MutableStateFlow(SetupUiState(setup = authRepository.pendingSetup.value))
-    val state: StateFlow<SetupUiState> = _state.asStateFlow()
-
-    fun onPassword(value: String) = _state.update { it.copy(password = value, error = null) }
-
-    fun onConfirm(value: String) = _state.update { it.copy(confirm = value, error = null) }
-
-    /** Saves the optional new password, then clears the pending setup. */
-    fun finish() {
-        val s = _state.value
-        if (s.password.isEmpty()) return complete()
-        val error = when {
-            s.password.length < 8 -> "Password must be at least 8 characters"
-            s.password != s.confirm -> "Passwords don't match"
-            else -> null
-        }
-        if (error != null) {
-            _state.update { it.copy(error = error) }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(saving = true, error = null) }
-            authRepository.changeUsernamePassword(currentPassword = null, newPassword = s.password)
-                .onSuccess { complete() }
-                .onFailure { e -> _state.update { it.copy(saving = false, error = e.message) } }
-        }
-    }
-
-    private fun complete() {
-        authRepository.finishSetup()
-        _state.update { it.copy(saving = false, finished = true) }
     }
 }

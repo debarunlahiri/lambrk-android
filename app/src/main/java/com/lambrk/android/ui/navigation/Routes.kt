@@ -8,8 +8,6 @@ import kotlinx.serialization.Serializable
 @Serializable data object LoginRoute
 @Serializable data object RegisterRoute
 
-/** Full-screen account setup shown after creating an account (recovery key + password). */
-@Serializable data object SetupRoute
 @Serializable data object HomeRoute
 @Serializable data object HotRoute
 @Serializable data object LoopMixRoute

@@ -16,7 +16,6 @@ import com.lambrk.android.core.network.api.AuthApi
 import com.lambrk.android.core.network.dto.*
 import com.lambrk.android.data.mapper.toDomain
 import com.lambrk.android.data.remote.toLegacy
-import com.lambrk.android.domain.model.AccountSetup
 import com.lambrk.android.domain.model.CodeSent
 import com.lambrk.android.domain.model.EmailVerification
 import com.lambrk.android.domain.model.SavedAccount
@@ -61,12 +60,6 @@ class AuthRepositoryImpl @Inject constructor(
     override val emailStatus: StateFlow<EmailVerification?> = _emailStatus.asStateFlow()
 
     private fun NodeEmailVerificationDto.toDomain() = EmailVerification(verified, email, daysLeft)
-
-    private val _pendingSetup = MutableStateFlow<AccountSetup?>(null)
-    override val pendingSetup: StateFlow<AccountSetup?> = _pendingSetup.asStateFlow()
-
-    /** Generated password from signup, used once to set the user's chosen password. */
-    private var generatedPassword: String? = null
 
     override val savedAccounts: StateFlow<List<SavedAccount>> =
         accounts.accounts.map { it.toDomain() }.stateIn(scope, SharingStarted.Eagerly, accounts.accounts.value.toDomain())
@@ -120,7 +113,6 @@ class AuthRepositoryImpl @Inject constructor(
         val previous = session.session.value
         if (previous?.user?.id != auth.user.id) {
             _emailStatus.value = null
-            finishSetup()
             // A login that wasn't saved can't be returned to, so don't leave it valid.
             if (previous != null && accounts.find(previous.user.id) == null) {
                 withContext(Dispatchers.IO) { tokenService.revoke(previous.accessToken, previous.refreshToken) }
@@ -200,17 +192,6 @@ class AuthRepositoryImpl @Inject constructor(
         res.user.toLegacy().toDomain()
     }
 
-    override suspend fun changeUsernamePassword(currentPassword: String?, newPassword: String) = safeCall {
-        val current = currentPassword ?: generatedPassword ?: throw AppException("Enter your current password")
-        authApi.changePassword(NodeChangePasswordRequest(current, newPassword))
-        generatedPassword = null
-    }
-
-    override fun finishSetup() {
-        _pendingSetup.value = null
-        generatedPassword = null
-    }
-
     override suspend fun refreshMe() = safeCall {
         val node = authApi.profile().require().user
         node.emailVerification?.let { _emailStatus.value = it.toDomain() }
@@ -229,7 +210,6 @@ class AuthRepositoryImpl @Inject constructor(
             if (id != null) accounts.remove(id)
         }
         firebaseAuth.signOut()
-        finishSetup()
         _emailStatus.value = null
         session.clear()
         withContext(Dispatchers.IO) { db.clearAllTables() }

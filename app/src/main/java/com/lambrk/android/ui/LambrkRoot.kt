@@ -104,7 +104,6 @@ import com.lambrk.android.ui.feature.share.ShareSheet
 import com.lambrk.android.ui.components.BrandText
 import com.lambrk.android.ui.components.UserAvatar
 import com.lambrk.android.ui.feature.auth.AuthBottomSheet
-import com.lambrk.android.ui.feature.auth.SetupScreen
 import com.lambrk.android.ui.feature.bookmarks.BookmarksScreen
 import com.lambrk.android.ui.feature.community.CommunityScreen
 import com.lambrk.android.ui.feature.community.CreateCommunityScreen
@@ -149,7 +148,6 @@ import com.lambrk.android.ui.navigation.ProfileRoute
 import com.lambrk.android.ui.navigation.RegisterRoute
 import com.lambrk.android.ui.navigation.SearchRoute
 import com.lambrk.android.ui.navigation.SettingsRoute
-import com.lambrk.android.ui.navigation.SetupRoute
 import com.lambrk.android.ui.navigation.SocialRoute
 import com.lambrk.android.ui.navigation.UserRoute
 import com.lambrk.android.ui.navigation.isTab
@@ -172,7 +170,6 @@ class RootViewModel @Inject constructor(
     val user: StateFlow<User?> = authRepository.currentUser
     val unreadNotifications: StateFlow<Int> = realtime.unreadNotifications
     val unreadMessages: StateFlow<Int> = realtime.unreadMessages
-    val pendingSetup = authRepository.pendingSetup
 }
 
 private fun NavDestination?.isTopLevel() = this != null && isTab()
@@ -206,11 +203,6 @@ fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewMode
                 Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
             )
         }
-    }
-    // A new account's setup step must survive that restart.
-    val pendingSetup by vm.pendingSetup.collectAsStateWithLifecycle()
-    LaunchedEffect(loggedIn, pendingSetup) {
-        if (loggedIn && pendingSetup != null) controller.navigate(SetupRoute) { launchSingleTop = true }
     }
 
     // A tapped notification, once its account is the one signed in.
@@ -348,7 +340,6 @@ fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewMode
                     composable<HotRoute> { HotScreen(nav) }
                     composable<LoopMixRoute> { LoopMixScreen(nav) }
                     composable<LoopMixPlayerRoute> { LoopMixScreen(nav) }
-                    composable<SetupRoute> { SetupScreen(onFinished = nav::resetToHome) }
                     composable<ExploreRoute> { ExploreScreen(nav) }
                     composable<DiscoverRoute> { DiscoverScreen(nav) }
                     composable<SearchRoute> { SearchScreen(nav) }
@@ -394,8 +385,8 @@ fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewMode
 
         val savePrompt by accountsVm.savePrompt.collectAsStateWithLifecycle()
         savePrompt?.let { asking ->
-            // Wait until signing in (and new-account setup) is out of the way.
-            if (nav.authSheet == null && pendingSetup == null) {
+            // Wait until signing in is out of the way.
+            if (nav.authSheet == null) {
                 SaveLoginDialog(asking, onSave = accountsVm::saveCurrent, onDecline = accountsVm::declineSave)
             }
         }

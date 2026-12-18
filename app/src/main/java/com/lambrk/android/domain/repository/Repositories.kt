@@ -37,10 +37,6 @@ interface AuthRepository {
     suspend fun switchAccount(userId: String): Result<User>
     /** Forgets a saved login. The signed-in account stays signed in. */
     suspend fun removeAccount(userId: String)
-    /** Set right after a new account is created; the setup screen shows it, then calls [finishSetup]. */
-    val pendingSetup: StateFlow<AccountSetup?>
-    suspend fun changeUsernamePassword(currentPassword: String?, newPassword: String): Result<Unit>
-    fun finishSetup()
 }
 
 interface PostRepository {

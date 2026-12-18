@@ -260,7 +260,6 @@ data class PagedList<T>(val items: List<T>, val page: Int, val isLast: Boolean)
 /** Feeds that are cached in Room. */
 enum class FeedType(val key: String) { BEST("best"), HOT("hot"), NEW("new"), TOP("top"), FOLLOWING("following") }
 
-/** Shown once after creating an account (setup screen): the recovery token can't be retrieved later. */
 data class UsernameCheck(val available: Boolean, val message: String?, val suggestion: String?)
 
 /** Where the signed-in account stands on proving its email. [daysLeft] counts down for accounts still in their grace. */
@@ -273,13 +272,6 @@ data class EmailVerification(val verified: Boolean, val email: String?, val days
 
 /** A verification code was emailed to [email] (masked, e.g. d*****@gmail.com). A new one can be asked for after [resendInSeconds]. */
 data class CodeSent(val email: String?, val resendInSeconds: Int = 60)
-
-data class AccountSetup(
-    val username: String,
-    val recoveryToken: String?,
-    val recoveryQrDataUrl: String?,
-    val viaGoogle: Boolean,
-)
 
 /** A login saved on this device. [needsSignIn] means the saved session is no longer accepted. */
 data class SavedAccount(val user: User, val needsSignIn: Boolean)

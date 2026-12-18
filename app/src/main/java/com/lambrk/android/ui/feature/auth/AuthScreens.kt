@@ -97,14 +97,13 @@ import kotlinx.coroutines.launch
 
 /**
  * Sign in / create account, shown as a modal bottom sheet over whatever screen the user is on.
- * [onDone] receives `true` when a new account still needs the full-screen setup step.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AuthBottomSheet(
     initialMode: AuthSheetMode,
     onDismiss: () -> Unit,
-    onDone: (needsSetup: Boolean) -> Unit,
+    onDone: () -> Unit,
     initialUsername: String? = null,
     vm: AuthViewModel = hiltViewModel(),
     accountsVm: AccountsViewModel = hiltViewModel(),
@@ -124,14 +123,14 @@ fun AuthBottomSheet(
         if (!switch.done) return@LaunchedEffect
         sheetState.hide()
         accountsVm.reset()
-        onDone(false)
+        onDone()
     }
 
     LaunchedEffect(s.done) {
-        val done = s.done ?: return@LaunchedEffect
+        if (s.done == null) return@LaunchedEffect
         sheetState.hide()
         vm.consumeDone()
-        onDone(done.needsSetup)
+        onDone()
     }
 
     ModalBottomSheet(
@@ -340,123 +339,6 @@ private fun VerifyPanel(v: VerifyUi, vm: AuthViewModel) {
                 }
             }
             TextButton(onClick = vm::leaveVerify, modifier = Modifier.fillMaxWidth()) { Text("Back") }
-        }
-    }
-}
-
-// ─── Account setup (full screen) ───
-
-/** Shown after a new account is created: recovery key, QR and an optional password. */
-@Composable
-fun SetupScreen(
-    onFinished: () -> Unit,
-    vm: SetupViewModel = hiltViewModel(),
-) {
-    val s by vm.state.collectAsStateWithLifecycle()
-    val clipboard = LocalClipboardManager.current
-    LaunchedEffect(s.finished) { if (s.finished) onFinished() }
-    val setup = s.setup
-    LaunchedEffect(setup) { if (setup == null) onFinished() }
-    if (setup == null) return
-
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .systemBarsPadding()
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        LogoMark(56.dp)
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row {
-                Text("You're in, ", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-                BrandText("@${setup.username}", MaterialTheme.typography.headlineLarge)
-            }
-            Text("Two quick steps to keep your account safe.", color = Lambrk.colors.muted)
-        }
-
-        setup.recoveryToken?.let { token ->
-            SetupCard(step = 1, title = "Save your recovery key") {
-                Text(
-                    "It's the only way back in if you forget your password. We can't show it again.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Lambrk.colors.muted,
-                )
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Fa.Key, null, tint = Lambrk.colors.accent)
-                        Spacer(Modifier.width(12.dp))
-                        Text(token, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { clipboard.setText(AnnotatedString(token)) }) {
-                            Icon(Fa.Copy, "Copy recovery key")
-                        }
-                    }
-                }
-                setup.recoveryQrDataUrl?.let { QrImage(it) }
-            }
-        }
-
-        if (!setup.viaGoogle) {
-            SetupCard(step = if (setup.recoveryToken != null) 2 else 1, title = "Choose a password") {
-                Text(
-                    "We generated one for you. Set your own now, or skip and do it later in Settings.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Lambrk.colors.muted,
-                )
-                PasswordField("New password", s.password, vm::onPassword, onDone = {}, error = null, imeAction = ImeAction.Next)
-                PasswordField("Confirm password", s.confirm, vm::onConfirm, onDone = vm::finish, error = null)
-            }
-        }
-
-        s.error?.let { ErrorBanner(it) }
-
-        PrimaryButton(
-            text = if (s.password.isEmpty()) "Continue to Lambrk" else "Save and continue",
-            loading = s.saving,
-            onClick = vm::finish,
-        )
-    }
-}
-
-@Composable
-private fun SetupCard(step: Int, title: String, content: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, Lambrk.colors.border),
-    ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(28.dp).background(Lambrk.colors.fill, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) { Text("$step", color = Lambrk.colors.onAccent, fontWeight = FontWeight.Bold) }
-                Spacer(Modifier.width(12.dp))
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            }
-            content()
-        }
-    }
-}
-
-@Composable
-private fun QrImage(dataUrl: String) {
-    val bitmap = remember(dataUrl) {
-        runCatching {
-            val bytes = Base64.decode(dataUrl.substringAfter("base64,"), Base64.DEFAULT)
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-        }.getOrNull()
-    } ?: return
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Surface(shape = RoundedCornerShape(20.dp), color = Color.White) {
-            Image(bitmap, "Recovery key QR code", Modifier.padding(12.dp).size(168.dp))
         }
     }
 }

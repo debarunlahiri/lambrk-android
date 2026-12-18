@@ -84,9 +84,6 @@ data class NodeAuthDto(
     val refreshToken: String,
     /** Only on signup: generated password, shown once. */
     val password: String? = null,
-    /** Only on signup: account recovery token, shown once. */
-    val recoveryToken: String? = null,
-    val recoveryTokenQR: String? = null,
     val isNewUser: Boolean = false,
     val emailVerification: NodeEmailVerificationDto? = null,
 )

@@ -53,13 +53,12 @@ class AppNavigator(val controller: NavHostController) {
         authSheet = null
     }
 
-    /** After signing in the user stays where they were; a new account continues to setup. */
-    fun afterAuth(needsSetup: Boolean) {
+    /** After signing in the user stays where they were. */
+    fun afterAuth() {
         authSheet = null
-        if (needsSetup) controller.navigate(SetupRoute) { launchSingleTop = true }
     }
 
-    /** Back to the feed with a clean stack (after setup or sign-out). */
+    /** Back to the feed with a clean stack (after sign-out). */
     fun resetToHome() {
         controller.navigate(HomeRoute) {
             popUpTo(controller.graph.id) { inclusive = true }
