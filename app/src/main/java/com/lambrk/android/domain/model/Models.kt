@@ -264,9 +264,25 @@ data class UsernameCheck(val available: Boolean, val message: String?, val sugge
 
 /** Where the signed-in account stands on proving its email. [daysLeft] counts down for accounts still in their grace. */
 /** AI suggested replies used this month, of [limit]; the count starts over at [resetsAt] (ISO time). */
-data class AiUsage(val used: Int, val limit: Int, val resetsAt: String?, val enabled: Boolean = true) {
+data class AiUsage(
+    val used: Int,
+    val limit: Int,
+    val resetsAt: String?,
+    val enabled: Boolean = true,
+    val features: AiFeatures = AiFeatures(),
+) {
     val exhausted: Boolean get() = limit > 0 && used >= limit
+    /** Credits still available this month; one is spent each time AI writes suggested replies. */
+    val creditsLeft: Int get() = (limit - used).coerceAtLeast(0)
 }
+
+/** The AI features besides suggested replies, each one switched by the person in Settings. */
+data class AiFeatures(
+    val summaries: Boolean = true,
+    val catchup: Boolean = true,
+    val search: Boolean = true,
+    val recommendations: Boolean = true,
+)
 
 data class EmailVerification(val verified: Boolean, val email: String?, val daysLeft: Int?)
 

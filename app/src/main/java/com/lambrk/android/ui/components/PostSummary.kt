@@ -19,6 +19,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.lambrk.android.core.ai.AiFeatureStore
 import com.lambrk.android.domain.repository.PostRepository
 import com.lambrk.android.ui.theme.Lambrk
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -37,7 +38,10 @@ sealed interface SummaryState {
 }
 
 @HiltViewModel
-class PostSummaryViewModel @Inject constructor(private val posts: PostRepository) : ViewModel() {
+class PostSummaryViewModel @Inject constructor(private val posts: PostRepository, aiFeatures: AiFeatureStore) : ViewModel() {
+    /** Summaries can be switched off in Settings > AI features. */
+    val enabled: StateFlow<com.lambrk.android.domain.model.AiFeatures> = aiFeatures.flags
+
     private val _states = MutableStateFlow<Map<String, SummaryState>>(emptyMap())
     val states: StateFlow<Map<String, SummaryState>> = _states.asStateFlow()
 
@@ -59,6 +63,8 @@ const val SUMMARY_MIN_CHARS = 280
 fun PostSummary(postId: String, modifier: Modifier = Modifier, vm: PostSummaryViewModel = hiltViewModel()) {
     val c = Lambrk.colors
     val states by vm.states.collectAsStateWithLifecycle()
+    val features by vm.enabled.collectAsStateWithLifecycle()
+    if (!features.summaries) return
     var shown by remember(postId) { mutableStateOf(true) }
     val state = states[postId]
     Column(modifier.padding(top = 6.dp)) {

@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "593099810882-lon7p6c3i0gmg7ssoplfkh25lbajntu8.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.lambrk.android",
+            "certificate_hash": "93aacbb173d5e23748a9a98badf61e5cbf8177bf"
+          }
+        },
+        {
           "client_id": "593099810882-r8q074iqbogivo74n1gf4ug81pvrg80p.apps.googleusercontent.com",
           "client_type": 3
         }

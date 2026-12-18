@@ -72,6 +72,10 @@ interface MessageApi {
     @PUT("api/conversations/ai-replies")
     suspend fun setAiReplies(@Body body: NodeAiRepliesRequest): Envelope<NodeAiUsageDto>
 
+    /** [feature]: summaries, catchup, search or recommendations. */
+    @PUT("api/conversations/ai-features")
+    suspend fun setAiFeature(@Body body: NodeAiFeatureRequest): Envelope<NodeAiUsageDto>
+
     /** Who is typing in each of my chats, for the inbox. */
     @GET("api/conversations/typing")
     suspend fun typingNow(): Envelope<NodeTypingNowDto>

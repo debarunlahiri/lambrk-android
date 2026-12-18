@@ -1,0 +1,58 @@
+package com.lambrk.android.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import com.lambrk.android.domain.model.User
+import com.lambrk.android.ui.theme.Lambrk
+
+/** Photo avatar, or a neutral circle with initials. */
+@Composable
+fun Avatar(url: String?, initials: String, size: Dp = 40.dp, modifier: Modifier = Modifier) {
+    val c = Lambrk.colors
+    Box(
+        modifier.size(size).clip(CircleShape).background(c.surface),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(initials.take(2), color = c.foreground, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.36f).sp)
+        if (!url.isNullOrBlank()) {
+            AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+        }
+    }
+}
+
+/** A green dot on an avatar's lower right while that person is online; [ring] matches what is behind it. */
+@Composable
+fun Modifier.onlineDot(online: Boolean, ring: Color = MaterialTheme.colorScheme.background): Modifier {
+    if (!online) return this
+    val dot = Lambrk.colors.success
+    return drawWithContent {
+        drawContent()
+        val radius = size.minDimension * 0.13f
+        val center = Offset(size.width - radius * 1.2f, size.height - radius * 1.2f)
+        drawCircle(ring, radius * 1.4f, center)
+        drawCircle(dot, radius, center)
+    }
+}
+
+@Composable
+fun UserAvatar(user: User, size: Dp = 40.dp, modifier: Modifier = Modifier) =
+    Avatar(user.avatarUrl, user.initials, size, modifier)
+
+@Composable
+fun VerifiedBadge() = Icon(Fa.Verified, contentDescription = "Verified", tint = Lambrk.colors.accent, modifier = Modifier.size(14.dp))

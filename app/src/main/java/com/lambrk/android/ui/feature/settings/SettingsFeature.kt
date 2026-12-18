@@ -149,14 +149,15 @@ fun SettingsScreen(nav: AppNavigator, vm: SettingsViewModel = hiltViewModel()) {
                 SettingsRow(Fa.Lock, "Privacy", "Private account, message button, followers and following", onClick = { nav.open(PrivacySettingsRoute) })
             }
 
-            Group("Suggested replies") {
+            Group("AI features") {
                 SettingsRow(
-                    Fa.Sparkle, "AI suggested replies",
-                    when {
-                        s.aiUsage == null -> "Replies written by AI"
-                        !s.aiUsage!!.enabled -> "Off"
-                        else -> "${s.aiUsage!!.used} of ${s.aiUsage!!.limit} used this month"
-                    },
+                    Fa.Sparkle, "AI features",
+                    s.aiUsage?.let { u ->
+                        val f = u.features
+                        val on = listOf(u.enabled, f.summaries, f.catchup, f.search, f.recommendations).count { it }
+                        val state = when (on) { 5 -> "All on"; 0 -> "All off"; else -> "$on of 5 on" }
+                        "$state · ${u.creditsLeft} credits left"
+                    } ?: "Replies, summaries, search and more",
                     onClick = { nav.open(com.lambrk.android.ui.navigation.AiRepliesRoute) },
                 )
             }
@@ -276,7 +277,7 @@ private fun RowText(title: String, subtitle: String?, danger: Boolean, modifier:
     }
 }
 
-/** How many of this month's AI suggested replies are used, with a bar; basic replies take over at the limit. */
+/** The month's AI credits: how many are left, with a bar; basic replies take over when they run out. */
 @Composable
 internal fun ColumnScope.AiUsageRow(usage: AiUsage) {
     val c = Lambrk.colors
@@ -289,14 +290,13 @@ internal fun ColumnScope.AiUsageRow(usage: AiUsage) {
             IconTile(Fa.Sparkle, false)
             Spacer(Modifier.width(14.dp))
             RowText(
-                "This month",
-                if (!usage.enabled) "Not counting while AI replies are off"
-                else if (usage.exhausted) "Limit reached. Basic replies are used${resets?.let { " until $it" } ?: ""}"
-                else "AI replies used" + (resets?.let { " · resets $it" } ?: ""),
+                "${usage.limit} credits a month",
+                if (usage.exhausted) "All used. Basic replies are used${resets?.let { " until $it" } ?: ""}"
+                else "Suggested replies use 1 credit each" + (resets?.let { " · resets $it" } ?: ""),
                 false,
                 Modifier.weight(1f),
             )
-            Text("${usage.used} / ${usage.limit}", style = MaterialTheme.typography.bodyMedium, color = c.muted)
+            Text("${usage.creditsLeft} left", style = MaterialTheme.typography.bodyMedium, color = c.muted)
         }
         Spacer(Modifier.height(10.dp))
         LinearProgressIndicator(

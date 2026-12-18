@@ -165,6 +165,7 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
     }
     val owner = LocalLifecycleOwner.current
     val connected by vm.connected.collectAsStateWithLifecycle()
+    val aiFeatures by vm.aiFeatures.collectAsStateWithLifecycle()
     LaunchedEffect(owner) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             // Changes arrive as nudges from the socket; this only catches what one missed, or all of it while offline.
@@ -241,7 +242,7 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
                     }
                 }
                 if (s.locating) Text("Finding your location…", style = MaterialTheme.typography.labelMedium, color = c.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-                if (s.unreadAtOpen >= CATCH_UP_FROM && !s.catchUpDismissed) {
+                if (aiFeatures.catchup && s.unreadAtOpen >= CATCH_UP_FROM && !s.catchUpDismissed) {
                     CatchUpCard(s.unreadAtOpen, s.catchUp, s.catchUpLoading, onAsk = vm::loadCatchUp, onDismiss = vm::dismissCatchUp)
                 }
                 s.replyingTo?.let {

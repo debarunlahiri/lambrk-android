@@ -3,12 +3,14 @@ package com.lambrk.android.data.repository
 import com.lambrk.android.core.network.dto.NodeJoinAnswerRequest
 import com.lambrk.android.core.network.dto.NodeChatReportRequest
 import com.lambrk.android.core.network.dto.NodeGroupCommunityRequest
+import com.lambrk.android.domain.model.AiFeatures
 import com.lambrk.android.domain.model.AiUsage
 import com.lambrk.android.domain.repository.ChatSuggestions
 import com.lambrk.android.domain.model.CommunityGroup
 import com.lambrk.android.domain.model.CommunityRef
 import com.lambrk.android.core.network.dto.NodeAddMembersRequest
 import com.lambrk.android.core.network.dto.NodeAiRepliesRequest
+import com.lambrk.android.core.network.dto.NodeAiFeatureRequest
 import com.lambrk.android.core.network.dto.NodeAiUsageDto
 import com.lambrk.android.core.network.dto.NodeCreatorVoteRequest
 import com.lambrk.android.domain.model.CreatorVote
@@ -83,7 +85,11 @@ class MessageRepositoryImpl @Inject constructor(
 
     override suspend fun setAiReplies(enabled: Boolean) = safeCall { api.setAiReplies(NodeAiRepliesRequest(enabled)).require().toDomain() }
 
-    private fun NodeAiUsageDto.toDomain() = AiUsage(used, limit, resetsAt, enabled)
+    override suspend fun setAiFeature(feature: String, enabled: Boolean) =
+        safeCall { api.setAiFeature(NodeAiFeatureRequest(feature, enabled)).require().toDomain() }
+
+    private fun NodeAiUsageDto.toDomain() =
+        AiUsage(used, limit, resetsAt, enabled, AiFeatures(features.summaries, features.catchup, features.search, features.recommendations))
 
     override suspend fun typingNow() = safeCall { api.typingNow().require().typing }
 

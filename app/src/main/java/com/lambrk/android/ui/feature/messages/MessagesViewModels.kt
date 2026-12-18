@@ -148,8 +148,12 @@ class ChatViewModel @Inject constructor(
     private val posts: PostRepository,
     private val users: UserRepository,
     @ApplicationContext private val context: Context,
+    aiFeatures: com.lambrk.android.core.ai.AiFeatureStore,
     authRepository: AuthRepository,
 ) : BaseViewModel(authRepository) {
+
+    /** "What did I miss?" can be switched off in Settings > AI features. */
+    val aiFeatures: StateFlow<com.lambrk.android.domain.model.AiFeatures> = aiFeatures.flags
 
     private val route = savedStateHandle.toRoute<ChatRoute>()
     private val _state = MutableStateFlow(ChatState(route.username))

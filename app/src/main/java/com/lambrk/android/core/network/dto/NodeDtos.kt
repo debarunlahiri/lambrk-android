@@ -392,7 +392,20 @@ data class NodeMessageListDto(
 @Serializable data class NodeSuggestionsDto(val messageId: String? = null, val replies: List<String> = emptyList(), val basic: Boolean = false)
 @Serializable data class NodePostSummaryDto(val summary: String? = null, val tooShort: Boolean = false)
 @Serializable data class NodeCatchUpDto(val count: Int = 0, val summary: String? = null)
-@Serializable data class NodeAiUsageDto(val used: Int = 0, val limit: Int = 0, val enabled: Boolean = true, val resetsAt: String? = null)
+@Serializable data class NodeAiFeaturesDto(
+    val summaries: Boolean = true,
+    val catchup: Boolean = true,
+    val search: Boolean = true,
+    val recommendations: Boolean = true,
+)
+@Serializable data class NodeAiUsageDto(
+    val used: Int = 0,
+    val limit: Int = 0,
+    val enabled: Boolean = true,
+    val resetsAt: String? = null,
+    val features: NodeAiFeaturesDto = NodeAiFeaturesDto(),
+)
+@Serializable data class NodeAiFeatureRequest(val feature: String, val enabled: Boolean)
 @Serializable data class NodeAiRepliesRequest(val enabled: Boolean)
 /** Chat id -> usernames typing there right now. */
 @Serializable data class NodeTypingNowDto(val typing: Map<String, List<String>> = emptyMap())

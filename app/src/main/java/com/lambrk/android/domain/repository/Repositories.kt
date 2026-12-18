@@ -140,6 +140,8 @@ interface MessageRepository {
     suspend fun catchUp(conversationId: String, count: Int): Result<String?>
     /** Turns AI suggested replies on or off for this account. */
     suspend fun setAiReplies(enabled: Boolean): Result<AiUsage>
+    /** [feature]: summaries, catchup, search or recommendations. */
+    suspend fun setAiFeature(feature: String, enabled: Boolean): Result<AiUsage>
     /** Chat id -> usernames typing there right now. */
     suspend fun typingNow(): Result<Map<String, List<String>>>
     suspend fun refreshConversations(): Result<List<Conversation>>
