@@ -11,7 +11,7 @@ interface AuthRepository {
     /** [identifier] is a username or an email address. Fails with code EMAIL_NOT_VERIFIED when a code must be entered first. */
     suspend fun login(identifier: String, password: String): Result<User>
     /** Creates the account and emails a code. Nobody is signed in until [verifyEmail] succeeds. */
-    suspend fun register(username: String, email: String, password: String, displayName: String): Result<CodeSent>
+    suspend fun register(username: String, email: String, password: String, displayName: String, dateOfBirth: String): Result<CodeSent>
     /** Enters the emailed code. True when that signed the person in (a brand-new account); false when they should sign in again. */
     suspend fun verifyEmail(identifier: String, code: String): Result<Boolean>
     suspend fun resendCode(identifier: String): Result<CodeSent>
@@ -45,7 +45,11 @@ interface PostRepository {
     suspend fun getPost(id: String): Result<Post>
     /** A one-line summary of a long post, or null when it has none. */
     suspend fun summary(id: String): Result<String?>
-    suspend fun createPost(content: String, communityId: String?, media: List<Uri>, loopMix: Boolean = false, onProgress: ((Float) -> Unit)? = null): Result<Post>
+    suspend fun createPost(content: String, communityId: String?, media: List<Uri>, loopMix: Boolean = false, onProgress: ((Float) -> Unit)? = null, video: VideoDetails? = null): Result<Post>
+    /** What a video can be filed under, as the server lists them. */
+    /** Videos related to [postId], best first. */
+    suspend fun upNext(postId: String, offset: Int): Result<PagedList<Post>>
+    suspend fun videoCategories(): Result<List<VideoCategory>>
     suspend fun deletePost(id: String): Result<Unit>
     suspend fun report(postId: String, reason: String): Result<Unit>
     /** Sends the vote and updates every cached copy optimistically. Returns the updated post. */
@@ -65,7 +69,7 @@ interface PostRepository {
 }
 
 interface CommentRepository {
-    suspend fun comments(postId: String, page: Int): Result<PagedList<Comment>>
+    suspend fun comments(postId: String, page: Int, sort: String = "new"): Result<PagedList<Comment>>
     suspend fun create(postId: String, content: String, parentId: String?): Result<Comment>
     suspend fun vote(commentId: String, vote: Vote): Result<Unit>
     suspend fun delete(commentId: String): Result<Unit>
@@ -132,6 +136,9 @@ interface NotificationRepository {
 data class ChatSuggestions(val messageId: String?, val replies: List<String>, val basic: Boolean = false)
 
 interface MessageRepository {
+    /** True while what's shown is the copy saved on the phone, because the server can't be reached. */
+    val offline: kotlinx.coroutines.flow.StateFlow<Boolean>
+
     fun observeConversations(): Flow<List<Conversation>>
     /** Reply suggestions for the newest message of a one-to-one chat: that message's id and the replies. */
     suspend fun suggestions(conversationId: String): Result<ChatSuggestions>
@@ -188,14 +195,18 @@ interface MessageRepository {
     suspend fun hide(messageId: String): Result<Unit>
     /** A null [emoji] takes the reaction back. */
     suspend fun react(messageId: String, emoji: String?): Result<Unit>
-    suspend fun forward(messageId: String, conversationIds: List<String>): Result<Unit>
+    suspend fun forward(messages: List<ChatMessage>, conversationIds: List<String>): Result<Unit>
     /** Sends a photo, GIF, video or document; [onProgress] goes from 0 to 1. */
     suspend fun sendFile(conversationId: String, uri: Uri, onProgress: (Float) -> Unit): Result<ChatMessage>
     /** [liveMinutes] null sends the spot as it is now. */
     suspend fun sendLocation(conversationId: String, latitude: Double, longitude: Double, liveMinutes: Int?): Result<ChatMessage>
     /** Fails with status 410 once the share has ended. */
-    suspend fun moveLiveLocation(messageId: String, latitude: Double, longitude: Double): Result<Unit>
+    /** Live locations as they move, pushed by the server. */
+    val liveMoves: Flow<com.lambrk.android.domain.model.LiveMove>
+    suspend fun moveLiveLocation(messageId: String, latitude: Double, longitude: Double, speed: Float?): Result<Unit>
     suspend fun stopLiveLocation(messageId: String): Result<Unit>
+    /** One message as it is now. */
+    suspend fun message(messageId: String): Result<ChatMessage>
     /** Downloads an attachment into the app's cache. */
     suspend fun download(message: ChatMessage): Result<java.io.File>
     /** Recent photos, GIFs, videos and documents. */

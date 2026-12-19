@@ -1,5 +1,7 @@
 package com.lambrk.android.ui.feature.search
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.clickable
@@ -209,7 +211,7 @@ fun LazyListScope.searchResults(
             ListItem(
                 headlineContent = { Text(cm.content, maxLines = 3) },
                 supportingContent = { Text("@${cm.author.username} · ${timeAgo(cm.createdAt)}", color = Lambrk.colors.muted) },
-                leadingContent = { UserAvatar(cm.author, 32.dp) },
+                leadingContent = { UserAvatar(cm.author, 32.dp, Modifier.clip(CircleShape).clickable { nav.user(cm.author.username) }) },
                 modifier = Modifier.clickable { cm.postId?.let(nav::post) },
             )
         }

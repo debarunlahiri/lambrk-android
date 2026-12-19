@@ -1,5 +1,7 @@
 package com.lambrk.android.ui.feature.messages
 
+import com.lambrk.android.ui.components.LocalOpenProfile
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -31,10 +33,19 @@ import com.lambrk.android.ui.util.compact
 /** A link to a post (LoopMix clips included) or a profile on Lambrk. */
 data class LambrkLink(val url: String, val value: String, val isProfile: Boolean) {
     companion object {
-        private val PATTERN = Regex(Regex.escape(AppConfig.WEB_BASE_URL.trimEnd('/')) + "/(post|user)/([A-Za-z0-9_-]+)")
+        // lambrk.com/username, lambrk.com/k3Tq-9fZa (a post), and the older /post/… and /user/… links. A path
+        // with more after it, such as a policy page, is just a web link.
+        private val PATTERN = Regex(
+            Regex.escape(AppConfig.WEB_BASE_URL.trimEnd('/')) +
+                "/(?:(post|user)/([A-Za-z0-9_-]+)|([A-Za-z0-9]{4}-[A-Za-z0-9]{4}|[A-Za-z0-9_]{3,30})(?![A-Za-z0-9_/-]))",
+        )
 
-        fun find(text: String): LambrkLink? =
-            PATTERN.find(text)?.let { LambrkLink(it.value, it.groupValues[2], it.groupValues[1] == "user") }
+        fun find(text: String): LambrkLink? = PATTERN.find(text)?.let { match ->
+            val (kind, old, short) = match.destructured
+            if (kind.isNotEmpty()) LambrkLink(match.value, old, kind == "user")
+            // Only a post's code has a hyphen; anything else is a username.
+            else LambrkLink(match.value, short, '-' !in short)
+        }
     }
 }
 
@@ -93,7 +104,9 @@ fun LinkCard(link: LambrkLink, preview: LinkPreview, content: Color) {
 @Composable
 private fun PostPreview(post: Post, content: Color) {
     val media = post.media.firstOrNull()
-    Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+    val openProfile = LocalOpenProfile.current
+    // The author opens their profile; the rest of the card opens the post.
+    Row(Modifier.fillMaxWidth().clickable(onClickLabel = "View profile") { openProfile(post.author.username) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
         UserAvatar(post.author, 30.dp)
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {

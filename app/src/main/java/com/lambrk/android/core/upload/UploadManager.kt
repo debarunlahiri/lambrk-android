@@ -13,7 +13,10 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.lambrk.android.MainActivity
+import com.lambrk.android.core.common.AppException
+import com.lambrk.android.core.common.toAppException
 import com.lambrk.android.data.repository.StoryRepository
+import com.lambrk.android.domain.model.VideoDetails
 import com.lambrk.android.domain.repository.AuthRepository
 import com.lambrk.android.domain.repository.PostRepository
 import com.lambrk.android.ui.navigation.ComposeKind
@@ -88,7 +91,7 @@ class UploadManager @Inject constructor(
     }
 
     /** Saves the item as a draft (copying its media) and queues it. Returns right away. */
-    fun enqueue(kind: String, caption: String, communityId: String?, communityName: String?, media: List<Uri>) {
+    fun enqueue(kind: String, caption: String, communityId: String?, communityName: String?, media: List<Uri>, video: VideoDetails? = null) {
         val label = labelFor(kind)
         val tempId = "pending-${System.nanoTime()}"
         _active.update { it + ActiveUpload(tempId, label, 0f, preparing = true) }
@@ -96,10 +99,10 @@ class UploadManager @Inject constructor(
         val ownerId = auth.currentUser.value?.id
         scope.launch {
             val draft = try {
-                withContext(Dispatchers.IO) { drafts.create(kind, caption, communityId, communityName, media, ownerId) }
+                withContext(Dispatchers.IO) { drafts.create(kind, caption, communityId, communityName, media, ownerId, video) }
             } catch (e: Exception) {
                 _active.update { list -> list.filterNot { it.draftId == tempId } }
-                _events.emit(UploadEvent.Failed(e.message ?: "Couldn't read the selected file", "", null))
+                _events.emit(UploadEvent.Failed("We couldn't read the selected file. Please choose it again.", "", null))
                 return@launch
             }
             _active.update { list -> list.map { if (it.draftId == tempId) it.copy(draftId = draft.id, preparing = false) else it } }
@@ -136,20 +139,20 @@ class UploadManager @Inject constructor(
         }
         val uris = drafts.uris(draft)
         try {
-            check(draft.ownedBy(auth.currentUser.value?.id)) { "Switch back to the account that made this to publish it." }
+            if (!draft.ownedBy(auth.currentUser.value?.id)) throw AppException("Switch back to the account that made this to publish it.")
             if (draft.kind == ComposeKind.STORY) {
                 val photo = stories.create(uris.first(), draft.caption, onProgress).getOrThrow()
                 drafts.delete(id)
                 finish(UploadEvent.Published("Your story is live", photo, null, false, auth.currentUser.value?.id), "Story shared")
             } else {
-                val post = posts.createPost(draft.caption, draft.communityId, uris, loopMix = draft.kind == ComposeKind.LOOPMIX, onProgress = onProgress).getOrThrow()
+                val post = posts.createPost(draft.caption, draft.communityId, uris, loopMix = draft.kind == ComposeKind.LOOPMIX, onProgress = onProgress, video = draft.video).getOrThrow()
                 val photo = post.media.firstOrNull()?.let { it.thumbnailUrl ?: it.url }
                 drafts.delete(id)
                 val what = if (draft.kind == ComposeKind.LOOPMIX) "LoopMix" else "Post"
                 finish(UploadEvent.Published("$what published", photo, post.id, post.isLoopMix), "$what published")
             }
         } catch (e: Exception) {
-            val message = e.message ?: "Couldn't publish. It was saved to your drafts."
+            val message = e.toAppException().message
             drafts.markFailed(id, message)
             finish(UploadEvent.Failed(message, id, drafts.get(id)?.let { drafts.thumbnail(it) }), "Upload failed, saved to drafts")
         } finally {

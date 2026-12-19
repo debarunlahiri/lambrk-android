@@ -312,6 +312,11 @@ private fun ProfileHeader(
                 }
             }
         }
+        // Their own numbers, so only on their own profile.
+        if (isMe) {
+            Spacer(Modifier.height(8.dp))
+            ProfileButton("Video analytics", Modifier.fillMaxWidth()) { nav.open(com.lambrk.android.ui.navigation.AnalyticsRoute()) }
+        }
         Spacer(Modifier.height(8.dp))
     }
     }

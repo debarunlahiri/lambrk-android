@@ -82,7 +82,7 @@ class StoryMedia @Inject constructor(@ApplicationContext private val context: Co
         // Coil decodes HEIC and applies the camera's rotation.
         val request = ImageRequest.Builder(context).data(source).size(2160, 2160).allowHardware(false).build()
         val decoded = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()
-            ?: throw java.io.IOException("Couldn't read that photo")
+            ?: throw com.lambrk.android.core.common.AppException("We couldn't read that photo.")
         val left = ((crop?.left ?: 0f) * decoded.width).toInt().coerceIn(0, decoded.width - 1)
         val top = ((crop?.top ?: 0f) * decoded.height).toInt().coerceIn(0, decoded.height - 1)
         val width = ((crop?.width ?: 1f) * decoded.width).toInt().coerceIn(1, decoded.width - left)
@@ -115,7 +115,7 @@ class StoryMedia @Inject constructor(@ApplicationContext private val context: Co
 
                     override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
                         file.delete()
-                        continuation.resumeWithException(java.io.IOException("Couldn't process this video"))
+                        continuation.resumeWithException(com.lambrk.android.core.common.AppException("We couldn't process this video."))
                     }
                 })
                 .build()

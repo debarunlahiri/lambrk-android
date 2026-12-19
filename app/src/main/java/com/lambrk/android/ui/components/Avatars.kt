@@ -1,6 +1,7 @@
 package com.lambrk.android.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.Verified
@@ -53,6 +54,26 @@ fun Modifier.onlineDot(online: Boolean, ring: Color = MaterialTheme.colorScheme.
 @Composable
 fun UserAvatar(user: User, size: Dp = 40.dp, modifier: Modifier = Modifier) =
     Avatar(user.avatarUrl, user.initials, size, modifier)
+
+/**
+ * A group's picture: its icon if it has one, otherwise two members' faces (photo or initials)
+ * overlapping. [ring] matches what is behind it.
+ */
+@Composable
+fun GroupAvatar(
+    iconUrl: String?, members: List<User>, title: String, size: Dp, modifier: Modifier = Modifier,
+    ring: Color = MaterialTheme.colorScheme.background,
+) {
+    if (iconUrl != null || members.size < 2) {
+        val only = members.singleOrNull().takeIf { iconUrl == null }
+        Avatar(iconUrl ?: only?.avatarUrl, only?.initials ?: title.take(2).uppercase(), size, modifier)
+    } else {
+        Box(modifier.size(size)) {
+            UserAvatar(members[1], size * 0.68f, Modifier.align(Alignment.TopEnd))
+            UserAvatar(members[0], size * 0.72f, Modifier.align(Alignment.BottomStart).border(2.dp, ring, CircleShape))
+        }
+    }
+}
 
 @Composable
 fun VerifiedBadge() = Icon(Fa.Verified, contentDescription = "Verified", tint = Lambrk.colors.accent, modifier = Modifier.size(14.dp))

@@ -1,5 +1,7 @@
 package com.lambrk.android.ui.navigation
 
+import androidx.navigation.toRoute
+import androidx.navigation.NavDestination.Companion.hasRoute
 import com.lambrk.android.domain.model.Post
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -31,10 +33,30 @@ class AppNavigator(val controller: NavHostController) {
         if (!controller.popBackStack()) controller.navigate(HomeRoute)
     }
 
+    /** Leaves the video pages altogether, however many are stacked. */
+    fun closeVideos() {
+        while (controller.currentBackStackEntry?.destination?.hasRoute<VideoWatchRoute>() == true) {
+            if (!controller.popBackStack()) {
+                controller.navigate(HomeRoute)
+                return
+            }
+        }
+    }
+
+    /** Whether the page underneath is the video watched before this one. */
+    fun hasPreviousVideo() = controller.previousBackStackEntry?.destination?.hasRoute<VideoWatchRoute>() == true
+
     fun open(route: Any) {
         when (route) {
             is LoginRoute -> signIn(null)
             is RegisterRoute -> { authUsername = null; authSheet = AuthSheetMode.CREATE }
+            // Each video watched is its own page, so back goes to the one before. A second tap on the same
+            // video must not stack it twice.
+            is VideoWatchRoute -> {
+                val shown = controller.currentBackStackEntry
+                val same = shown?.destination?.hasRoute<VideoWatchRoute>() == true && shown.toRoute<VideoWatchRoute>().postId == route.postId
+                if (!same) controller.navigate(route)
+            }
             else -> controller.navigate(route) { launchSingleTop = true }
         }
     }

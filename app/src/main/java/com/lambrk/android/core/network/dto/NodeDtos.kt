@@ -17,7 +17,7 @@ data class Envelope<T>(
 )
 
 /** Returns [Envelope.data] or fails with the server message. */
-fun <T> Envelope<T>.require(): T = data ?: throw IllegalStateException(message ?: "Empty response from server")
+fun <T> Envelope<T>.require(): T = data ?: throw com.lambrk.android.core.common.AppException(com.lambrk.android.core.common.UserMessages.forStatus(0, message))
 
 // ─── Auth ───
 
@@ -106,7 +106,7 @@ data class NodeAuthDto(
 
 @Serializable data class NodeLoginRequest(val username: String, val password: String, val rememberMe: Boolean = true)
 /** [username] holds whatever was typed: a username or an email address. */
-@Serializable data class NodeRegisterRequest(val username: String, val email: String, val password: String, val displayName: String? = null)
+@Serializable data class NodeRegisterRequest(val username: String, val email: String, val password: String, val displayName: String? = null, val dateOfBirth: String? = null)
 /** A code was emailed. [email] is masked, e.g. d*****@gmail.com. */
 @Serializable data class NodeCodeSentDto(
     val email: String? = null,
@@ -215,7 +215,15 @@ data class NodePostDto(
     /** 1 / -1 from feeds, "upvote" / "downvote" from the vote endpoint, or null. */
     val userVote: JsonElement? = null,
     val isSaved: Boolean? = null,
+    val viewCount: Int = 0,
+    val shortCode: String? = null,
+    val title: String? = null,
+    val category: NodeVideoCategoryDto? = null,
+    val tags: List<String> = emptyList(),
 )
+
+@Serializable data class NodeVideoCategoryDto(val id: String, val name: String)
+@Serializable data class NodeVideoCategoriesDto(val categories: List<NodeVideoCategoryDto> = emptyList())
 
 @Serializable data class NodePostWrapperDto(val post: NodePostDto)
 
@@ -306,10 +314,14 @@ data class NodeMediaDto(
 @Serializable
 data class NodeConversationDto(
     val id: String,
+    val encrypted: Boolean = false,
+    /** The newest message, still encrypted. */
+    val lastSealed: NodeSealedDto? = null,
     val isGroup: Boolean = false,
     val title: String? = null,
     val members: List<NodeUserDto> = emptyList(),
     val lastMessage: String? = null,
+    val lastMessageType: String? = null,
     val lastMessageAt: String? = null,
     val unreadCount: Int = 0,
     val lastMessageMine: Boolean = false,
@@ -355,9 +367,13 @@ data class NodeMessageDto(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val liveUntil: String? = null,
+    val liveEnded: Boolean = false,
+    val speed: Float? = null,
+    val locationAge: Long? = null,
     val locationUpdatedAt: String? = null,
     val editedAt: String? = null,
     val forwarded: Boolean = false,
+    val forwardCount: Int = 0,
     val replyTo: NodeReplyDto? = null,
     val reactions: List<NodeReactionDto> = emptyList(),
     val isDeleted: Boolean = false,
@@ -427,15 +443,24 @@ data class NodePersonDto(
 
 @Serializable data class NodePeopleDto(val people: List<NodePersonDto> = emptyList())
 @Serializable data class NodeGroupRequest(val usernames: List<String>, val title: String? = null, val communityId: String? = null)
-@Serializable data class NodeSendMessageRequest(val content: String, val replyTo: String? = null)
-@Serializable data class NodeReplyDto(val id: String, val senderUsername: String, val text: String = "", val type: String = "TEXT", val imageUrl: String? = null)
+@Serializable data class NodeSendMessageRequest(val content: String, val replyTo: String? = null, val forwardCount: Int? = null)
+@Serializable data class NodeSealedDto(val content: String, val senderId: String)
+@Serializable data class NodeReplyDto(val id: String, val senderUsername: String, val text: String = "", val type: String = "TEXT", val imageUrl: String? = null, val sealed: NodeSealedDto? = null)
 @Serializable data class NodeReactionDto(val emoji: String, val count: Int, val mine: Boolean = false)
 @Serializable data class NodeEditRequest(val content: String)
 @Serializable data class NodeReactRequest(val emoji: String?)
 @Serializable data class NodeForwardRequest(val conversationIds: List<String>)
-@Serializable data class NodeLocationRequest(val latitude: Double, val longitude: Double, val liveMinutes: Int? = null)
+@Serializable data class NodeLocationRequest(
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val liveMinutes: Int? = null,
+    val speed: Float? = null,
+    /** Encrypted chats send the place locked in here instead of the coordinates. */
+    val content: String? = null,
+    val forwardCount: Int? = null,
+)
 @Serializable data class NodeMuteRequest(val muted: Boolean, val hours: Int? = null)
-@Serializable data class NodeChatReportRequest(val reason: String)
+@Serializable data class NodeChatReportRequest(val reason: String, val evidence: String? = null)
 @Serializable data class NodeRenameRequest(val title: String)
 @Serializable data class NodeAdminRequest(val userId: String, val admin: Boolean)
 @Serializable data class NodeAddMembersRequest(val usernames: List<String>)

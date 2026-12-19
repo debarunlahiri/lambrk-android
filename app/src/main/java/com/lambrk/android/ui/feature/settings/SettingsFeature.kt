@@ -25,8 +25,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewModelScope
+import com.lambrk.android.core.datastore.DarkShade
 import com.lambrk.android.core.datastore.ThemeMode
 import com.lambrk.android.core.datastore.ThemeStore
+import com.lambrk.android.core.datastore.VideoPrefs
 import com.lambrk.android.domain.model.AiUsage
 import com.lambrk.android.domain.model.PrivacySettings
 import com.lambrk.android.domain.model.User
@@ -55,10 +57,16 @@ class SettingsViewModel @Inject constructor(
     private val messageRepository: MessageRepository,
     authRepository: AuthRepository,
     private val themeStore: ThemeStore,
+    private val videoPrefs: VideoPrefs,
 ) : BaseViewModel(authRepository) {
+
+    val autoplay: StateFlow<Boolean> = videoPrefs.autoplay
+    fun setAutoplay(on: Boolean) = videoPrefs.setAutoplay(on)
 
     val themeMode: StateFlow<ThemeMode> = themeStore.mode
     fun setTheme(mode: ThemeMode) = themeStore.set(mode)
+    val darkShade: StateFlow<DarkShade> = themeStore.shade
+    fun setDarkShade(shade: DarkShade) = themeStore.setShade(shade)
 
     val user: StateFlow<User?> = authRepository.currentUser
     /** The email this account signed in with, and whether it has been verified. */
@@ -97,8 +105,15 @@ fun SettingsScreen(nav: AppNavigator, vm: SettingsViewModel = hiltViewModel()) {
     var confirmSignOut by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var showTheme by remember { mutableStateOf(false) }
+    var showShade by remember { mutableStateOf(false) }
+    var showBirthDate by remember { mutableStateOf(false) }
+    var showSafetyReport by remember { mutableStateOf(false) }
+    val age: com.lambrk.android.ui.feature.safety.AgeViewModel = hiltViewModel()
+    var legal by remember { mutableStateOf<com.lambrk.android.ui.feature.safety.LegalPage?>(null) }
+    val darkShade by vm.darkShade.collectAsStateWithLifecycle()
     var showAccounts by rememberSaveable { mutableStateOf(false) }
     val themeMode by vm.themeMode.collectAsStateWithLifecycle()
+    val autoplay by vm.autoplay.collectAsStateWithLifecycle()
 
     Scaffold(topBar = { LambrkTopBar("Settings", onBack = nav::back) }) { padding ->
         Column(
@@ -145,6 +160,11 @@ fun SettingsScreen(nav: AppNavigator, vm: SettingsViewModel = hiltViewModel()) {
                 SettingsRow(Fa.User, "Account", "Edit profile, files, bookmarks, hidden accounts", onClick = { nav.open(AccountSettingsRoute) })
             }
 
+            Group("Safety") {
+                SettingsRow(Fa.User, "Date of birth", "Private, used only to check your age", onClick = { showBirthDate = true })
+                SettingsRow(Fa.Shield, "Report a child safety concern", null, onClick = { showSafetyReport = true })
+            }
+
             Group("Privacy") {
                 SettingsRow(Fa.Lock, "Privacy", "Private account, message button, followers and following", onClick = { nav.open(PrivacySettingsRoute) })
             }
@@ -164,6 +184,17 @@ fun SettingsScreen(nav: AppNavigator, vm: SettingsViewModel = hiltViewModel()) {
 
             Group("Appearance") {
                 SettingsRow(Fa.Palette, "Theme", null, trailingText = themeMode.label, onClick = { showTheme = true })
+                SettingsRow(Fa.Palette, "Dark shade", "Used when the app is dark", trailingText = darkShade.label, onClick = { showShade = true })
+            }
+
+            Group("Videos") {
+                SettingsSwitch(Fa.Play, "Autoplay videos", "Play videos in posts as you scroll to them", autoplay, true, vm::setAutoplay)
+            }
+
+            Group("About") {
+                com.lambrk.android.ui.feature.safety.LegalPage.entries.forEach { page ->
+                    SettingsRow(Fa.Shield, page.title, null, onClick = { legal = page })
+                }
             }
 
             Group("Session") {
@@ -175,6 +206,12 @@ fun SettingsScreen(nav: AppNavigator, vm: SettingsViewModel = hiltViewModel()) {
             Group("Danger zone") {
                 SettingsRow(Fa.TrashSolid, "Delete account", "Permanently delete your account and data", danger = true, onClick = { confirmDelete = true })
             }
+            Spacer(Modifier.height(32.dp))
+            Text(
+                "Lambrk version ${com.lambrk.android.BuildConfig.VERSION_NAME} (${com.lambrk.android.BuildConfig.VERSION_CODE})",
+                color = c.muted, style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -215,6 +252,45 @@ fun SettingsScreen(nav: AppNavigator, vm: SettingsViewModel = hiltViewModel()) {
                 }
             },
             confirmButton = { TextButton(onClick = { showTheme = false }) { Text("Close") } },
+        )
+    }
+    legal?.let { page -> com.lambrk.android.ui.feature.safety.LegalDialog(page) { legal = null } }
+    if (showBirthDate) com.lambrk.android.ui.feature.safety.BirthDateDialog(age) { showBirthDate = false }
+    if (showSafetyReport) com.lambrk.android.ui.feature.safety.ChildSafetyReportDialog(age) { showSafetyReport = false }
+    if (showShade) {
+        AlertDialog(
+            onDismissRequest = { showShade = false },
+            title = { Text("Dark shade", fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    DarkShade.entries.forEach { option ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                // Stays open, so shades can be tried one after another.
+                                .clickable { vm.setDarkShade(option) }
+                                .padding(vertical = 10.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            // A sample of the shade itself.
+                            Box(
+                                Modifier.size(36.dp).clip(RoundedCornerShape(10.dp))
+                                    .background(Color(option.background)).border(1.dp, c.muted, RoundedCornerShape(10.dp)),
+                                contentAlignment = Alignment.Center,
+                            ) { Box(Modifier.size(18.dp).clip(RoundedCornerShape(5.dp)).background(Color(option.surface))) }
+                            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                                Text(option.label, fontWeight = FontWeight.SemiBold)
+                                Text(option.hint, color = c.muted, style = MaterialTheme.typography.bodySmall)
+                            }
+                            RadioButton(
+                                selected = darkShade == option,
+                                onClick = { vm.setDarkShade(option) },
+                                colors = RadioButtonDefaults.colors(selectedColor = c.accent, unselectedColor = c.muted),
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showShade = false }) { Text("Done") } },
         )
     }
     if (confirmSignOut) ConfirmDialog("Sign out", "Are you sure you want to sign out? A saved login stays on this device until you remove it.", "Sign out", vm::signOut, { confirmSignOut = false })

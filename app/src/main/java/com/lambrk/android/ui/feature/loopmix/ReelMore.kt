@@ -1,5 +1,6 @@
 package com.lambrk.android.ui.feature.loopmix
 
+import com.lambrk.android.ui.feature.share.link
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -25,7 +26,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.lambrk.android.core.config.AppConfig
 import com.lambrk.android.domain.model.Post
 import com.lambrk.android.ui.components.ConfirmDialog
 import com.lambrk.android.ui.components.Fa
@@ -34,6 +34,7 @@ import com.lambrk.android.ui.components.LocalSharePost
 import com.lambrk.android.ui.theme.Lambrk
 
 internal val ReportReasons = listOf(
+    "Child safety",
     "Spam or misleading",
     "Nudity or sexual content",
     "Hate speech or symbols",
@@ -200,7 +201,7 @@ private fun MoreRow(icon: ImageVector?, label: String, tint: Color = Color.Unspe
 }
 
 private fun copyLink(context: Context, post: Post) {
-    val url = "${AppConfig.WEB_BASE_URL.trimEnd('/')}/post/${post.id}"
+    val url = post.link
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     clipboard.setPrimaryClip(ClipData.newPlainText("LoopMix link", url))
     // Android 13+ shows its own clipboard confirmation.

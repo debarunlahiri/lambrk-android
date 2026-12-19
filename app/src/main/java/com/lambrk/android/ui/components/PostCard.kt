@@ -61,6 +61,7 @@ fun PostCard(
     if (Dismissed.hides(currentUserId, post)) return
     val c = Lambrk.colors
     val share = LocalSharePost.current
+    val watch = LocalWatchVideo.current
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
@@ -170,7 +171,7 @@ fun PostCard(
         }
         if (post.media.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
-            MediaCarousel(post.media)
+            MediaCarousel(post.media, onOpenVideo = if (post.isLoopMix) null else { index -> watch(post.id, index) })
         }
         footer()
         HorizontalDivider(color = c.border)
@@ -200,4 +201,10 @@ private fun ActionButton(icon: ImageVector, label: String?, tint: androidx.compo
 
 /** Opens the share sheet; provided by the app root, which hosts it. */
 val LocalSharePost = staticCompositionLocalOf<(Post) -> Unit> { {} }
+/** The share sheet for a link that has been prepared already. */
+val LocalShareItem = staticCompositionLocalOf<(com.lambrk.android.ui.feature.share.ShareItem) -> Unit> { {} }
+/** Opens someone's profile, from their picture or name. */
+val LocalOpenProfile = staticCompositionLocalOf<(String) -> Unit> { {} }
+/** Opens a post's video page, at the tapped video. */
+val LocalWatchVideo = staticCompositionLocalOf<(String, Int) -> Unit> { { _, _ -> } }
 val LocalShareProfile = staticCompositionLocalOf<(com.lambrk.android.domain.model.User) -> Unit> { {} }

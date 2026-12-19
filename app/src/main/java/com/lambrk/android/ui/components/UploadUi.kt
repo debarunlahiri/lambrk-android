@@ -1,5 +1,7 @@
 package com.lambrk.android.ui.components
 
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -71,6 +73,7 @@ fun LambrkSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) 
 }
 
 /** Slim card at the top of the app with a real progress bar while something is uploading. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun UploadProgressPill(uploads: List<ActiveUpload>, modifier: Modifier = Modifier) {
     val current = uploads.firstOrNull() ?: return
@@ -88,12 +91,11 @@ fun UploadProgressPill(uploads: List<ActiveUpload>, modifier: Modifier = Modifie
                 Text(title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 Text(if (current.preparing) "Preparing" else "${(current.progress * 100).toInt()}%", style = MaterialTheme.typography.labelLarge)
             }
-            LinearProgressIndicator(
+            LinearWavyProgressIndicator(
                 progress = { current.progress },
-                modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
+                modifier = Modifier.fillMaxWidth(),
                 color = c.onAccent,
                 trackColor = c.onAccent.copy(alpha = 0.25f),
-                drawStopIndicator = {},
             )
         }
     }

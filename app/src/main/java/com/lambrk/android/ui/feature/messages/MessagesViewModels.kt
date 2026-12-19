@@ -40,6 +40,7 @@ class ConversationsViewModel @Inject constructor(
 ) : BaseViewModel(authRepository) {
 
     val connected: StateFlow<Boolean> = realtime.connected
+    val offline: StateFlow<Boolean> = repo.offline
 
     val conversations: StateFlow<List<Conversation>> =
         repo.observeConversations().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -109,6 +110,7 @@ data class ChatState(
     val left: Boolean = false,
     val muted: Boolean = false,
     val iconUrl: String? = null,
+    val encrypted: Boolean = false,
     val adminIds: Set<String> = emptySet(),
     val createdById: String? = null,
     val creatorVote: com.lambrk.android.domain.model.CreatorVote? = null,
@@ -149,8 +151,14 @@ class ChatViewModel @Inject constructor(
     private val users: UserRepository,
     @ApplicationContext private val context: Context,
     aiFeatures: com.lambrk.android.core.ai.AiFeatureStore,
+    private val downloads: com.lambrk.android.core.download.ChatDownloads,
     authRepository: AuthRepository,
 ) : BaseViewModel(authRepository) {
+
+    val savedFiles = downloads.saved
+    val savingFiles = downloads.active
+
+    fun download(files: List<ChatMessage>) = downloads.add(files)
 
     /** "What did I miss?" can be switched off in Settings > AI features. */
     val aiFeatures: StateFlow<com.lambrk.android.domain.model.AiFeatures> = aiFeatures.flags
@@ -162,6 +170,9 @@ class ChatViewModel @Inject constructor(
     val myUser get() = authRepository.currentUser.value
     private var lastTypingSent = 0L
     val connected: StateFlow<Boolean> = realtime.connected
+    val offline: StateFlow<Boolean> = repo.offline
+    /** The history on screen came from the phone, and is read again once the server answers. */
+    private var saved = false
 
     init {
         viewModelScope.launch {
@@ -184,6 +195,14 @@ class ChatViewModel @Inject constructor(
                 if (ev.conversationId == null || ev.conversationId == open) poll()
             }
         }
+        // A moving location arrives whole, so there is nothing to ask for.
+        viewModelScope.launch {
+            repo.liveMoves.collect { move ->
+                change(move.messageId) {
+                    it.copy(latitude = move.latitude, longitude = move.longitude, speed = move.speed, locationAge = 0, locationUpdatedAt = move.at)
+                }
+            }
+        }
     }
 
     fun loadMore(reset: Boolean = false) {
@@ -194,6 +213,7 @@ class ChatViewModel @Inject constructor(
         viewModelScope.launch {
             repo.messages(id, page)
                 .onSuccess { p ->
+                    if (reset) saved = repo.offline.value
                     _state.update {
                         val all = if (reset) p.items else (it.messages + p.items).distinctBy { m -> m.id }
                         it.copy(messages = all, page = page, last = p.isLast, loading = false)
@@ -209,17 +229,34 @@ class ChatViewModel @Inject constructor(
         val id = _state.value.conversationId ?: return
         if (_state.value.loading) return
         repo.latest(id).onSuccess { update ->
-            val latest = update.messages
+            if (saved) {
+                saved = false
+                loadMore(reset = true)
+            }
+            // A position pushed while this answer was on its way is newer than the one in it.
+            val held = _state.value.messages.filter { it.type == MessageType.LIVE_LOCATION }.associateBy { it.id }
+            val latest = update.messages.map { new ->
+                val old = held[new.id]
+                val pushed = parseInstant(old?.locationUpdatedAt)
+                val answered = parseInstant(new.locationUpdatedAt)
+                if (old == null || pushed == null || answered == null || !pushed.isAfter(answered) || new.isDeleted) new
+                else new.copy(latitude = old.latitude, longitude = old.longitude, speed = old.speed, locationAge = old.locationAge, locationUpdatedAt = old.locationUpdatedAt)
+            }
             val known = _state.value.messages.mapTo(HashSet()) { it.id }
             _state.update { s ->
                 s.copy(messages = (latest + s.messages).distinctBy { it.id }.sortedByDescending { it.createdAt }, typing = update.typing, members = update.members.ifEmpty { s.members }, adminIds = if (update.members.isEmpty()) s.adminIds else update.adminIds, readAt = update.readAt.ifEmpty { s.readAt }, deliveredAt = update.deliveredAt.ifEmpty { s.deliveredAt })
             }
             if (latest.any { it.id !in known && it.senderUsername != me }) repo.markRead(id)
+            // A share still running further up isn't in the newest page, so it is asked for by itself.
+            val fresh = latest.mapTo(HashSet()) { it.id }
+            _state.value.messages
+                .filter { it.id !in fresh && it.type == MessageType.LIVE_LOCATION && !it.liveEnded && parseInstant(it.liveUntil)?.isAfter(java.time.Instant.now()) == true }
+                .forEach { old -> repo.message(old.id).onSuccess { now -> change(now.id) { now } } }
         }
     }
 
     private fun ChatState.withGroup(conv: com.lambrk.android.domain.model.Conversation) =
-        copy(title = conv.title, members = conv.members, iconUrl = conv.iconUrl, adminIds = conv.adminIds, createdById = conv.createdById, creatorVote = conv.creatorVote, community = conv.community, muted = conv.muted, mutedUntil = conv.mutedUntil, joinRequests = conv.joinRequests, readAt = conv.readAt, deliveredAt = conv.deliveredAt)
+        copy(title = conv.title, members = conv.members, iconUrl = conv.iconUrl, adminIds = conv.adminIds, createdById = conv.createdById, creatorVote = conv.creatorVote, community = conv.community, muted = conv.muted, mutedUntil = conv.mutedUntil, joinRequests = conv.joinRequests, readAt = conv.readAt, deliveredAt = conv.deliveredAt, encrypted = conv.encrypted)
 
     fun rename(title: String) = changeGroup("Couldn't rename the group") { repo.renameGroup(it, title.trim()) }
 
@@ -555,7 +592,7 @@ class ChatViewModel @Inject constructor(
                 .onSuccess {
                     LiveLocationService.stop(context, m.id)
                     val now = java.time.Instant.now().toString()
-                    _state.update { s -> s.copy(messages = s.messages.map { if (it.id == m.id) it.copy(liveUntil = now) else it }) }
+                    _state.update { s -> s.copy(messages = s.messages.map { if (it.id == m.id) it.copy(liveUntil = now, liveEnded = true) else it }) }
                 }
                 .onFailure { message(it.message ?: "Couldn't stop sharing") }
         }

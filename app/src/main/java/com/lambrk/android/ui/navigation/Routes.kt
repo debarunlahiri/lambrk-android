@@ -18,6 +18,10 @@ import kotlinx.serialization.Serializable
 @Serializable data object DiscoverRoute
 @Serializable data class SearchRoute(val query: String = "")
 @Serializable data class PostRoute(val postId: String)
+/** A creator's video analytics: one video, or with no [postId] all of them. */
+@Serializable data class AnalyticsRoute(val postId: String = "")
+/** A post's video with its details and comments; [media] is which of the post's pictures and videos. */
+@Serializable data class VideoWatchRoute(val postId: String, val media: Int = 0, val startMs: Long = 0L, val fullScreen: Boolean = false)
 /** Composer; [kind] is one of [ComposeKind] (post, LoopMix video or regular video). */
 @Serializable data class ComposeRoute(val kind: String = ComposeKind.POST, val communityId: String? = null)
 
@@ -52,6 +56,9 @@ object ComposeKind {
 @Serializable data object ChatCommunityRoute
 @Serializable data object ChatReportRoute
 @Serializable data object ChatRequestsRoute
+/** Sharing a place, or with [messageId] looking at one that was shared. */
+@Serializable data class ChatLocationRoute(val messageId: String = "")
+@Serializable data class ChatEncryptionRoute(val conversationId: String)
 @Serializable data object BookmarksRoute
 @Serializable data object ProfileRoute
 @Serializable data class UserRoute(val username: String)

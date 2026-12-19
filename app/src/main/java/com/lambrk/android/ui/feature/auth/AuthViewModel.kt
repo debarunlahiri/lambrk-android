@@ -1,5 +1,7 @@
 package com.lambrk.android.ui.feature.auth
 
+import com.lambrk.android.ui.components.isAdult
+import com.lambrk.android.ui.feature.safety.AgeBlock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lambrk.android.core.common.AppException
@@ -53,6 +55,8 @@ data class AuthUiState(
     val step: Int = 0,
     val name: String = "",
     val bio: String = "",
+    /** YYYY-MM-DD. */
+    val dateOfBirth: String = "",
     val regUsername: String = "",
     val usernameStatus: UsernameStatus = UsernameStatus.Idle,
     val loading: Boolean = false,
@@ -65,6 +69,7 @@ data class AuthUiState(
 @HiltViewModel
 class AuthViewModel @Inject constructor(
     private val authRepository: AuthRepository,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AuthUiState())
@@ -91,6 +96,21 @@ class AuthViewModel @Inject constructor(
 
     /** Step 1 -> 2: needs a name; the username is pre-filled from it and checked right away. */
     fun nextStep() {
+        // Age comes first: nothing more is asked of someone too young.
+        if (AgeBlock.isBlocked(context)) {
+            _state.update { it.copy(error = AgeBlock.MESSAGE) }
+            return
+        }
+        val born = _state.value.dateOfBirth
+        if (born.isEmpty()) {
+            _state.update { it.copy(error = "Choose your date of birth") }
+            return
+        }
+        if (!isAdult(born)) {
+            AgeBlock.block(context)
+            _state.update { it.copy(error = AgeBlock.MESSAGE, dateOfBirth = "") }
+            return
+        }
         val s = _state.value
         if (s.name.isBlank()) {
             _state.update { it.copy(error = "Tell us your name to continue") }
@@ -135,6 +155,7 @@ class AuthViewModel @Inject constructor(
 
     fun onRegEmail(value: String) = _state.update { it.copy(regEmail = value.trim().take(254), error = null) }
 
+    fun onDateOfBirth(value: String) = _state.update { it.copy(dateOfBirth = value, error = null) }
     fun onRegPassword(value: String) = _state.update { it.copy(regPassword = value, error = null) }
 
     /** Creates the account; the server emails a code and the verify step takes over. */
@@ -152,7 +173,7 @@ class AuthViewModel @Inject constructor(
         }
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null, fieldErrors = emptyMap()) }
-            authRepository.register(s.regUsername, s.regEmail, s.regPassword, s.name.trim())
+            authRepository.register(s.regUsername, s.regEmail, s.regPassword, s.name.trim(), s.dateOfBirth)
                 .onSuccess { sent ->
                     _state.update {
                         it.copy(loading = false, verify = VerifyUi(s.regUsername, sent.email, resendIn = sent.resendInSeconds))

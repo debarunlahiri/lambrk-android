@@ -31,11 +31,16 @@ data class ShareItem(
     /** Public picture or video, used for WhatsApp Status. */
     val mediaUrl: String? = null,
     val isVideo: Boolean = false,
+    /** Where a video was when Share was tapped; the sheet then offers a link that starts there. */
+    val atMs: Long? = null,
 )
 
-fun Post.toShareItem() = ShareItem(id, "$base/post/$id", content, media.firstOrNull()?.url, media.firstOrNull()?.isVideo == true)
+/** The short link to a post; the long form only for one saved before it had a code. */
+val Post.link: String get() = shortCode?.let { "$base/$it" } ?: "$base/post/$id"
 
-fun User.toShareItem() = ShareItem(id, "$base/user/$username", "$displayName (@$username) on Lambrk", avatarUrl)
+fun Post.toShareItem() = ShareItem(id, link, content, media.firstOrNull()?.url, media.firstOrNull()?.isVideo == true)
+
+fun User.toShareItem() = ShareItem(id, "$base/$username", "$displayName (@$username) on Lambrk", avatarUrl)
 
 private fun toast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 

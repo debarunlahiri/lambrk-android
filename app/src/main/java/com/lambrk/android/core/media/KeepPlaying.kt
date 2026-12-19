@@ -23,15 +23,22 @@ import androidx.media3.exoplayer.ExoPlayer
  * - player paused or stopped by the system for any other reason → played again
  */
 @Composable
-fun KeepPlaying(player: ExoPlayer, wanted: Boolean) {
+fun KeepPlaying(
+    player: ExoPlayer,
+    wanted: Boolean,
+    /** Carry on while paused but still visible, as in picture-in-picture; only stopping ends it. */
+    whilePaused: Boolean = false,
+) {
     val keeper = remember(player) { PlaybackKeeper(player) }
     LaunchedEffect(keeper, wanted) { keeper.wanted = wanted }
     val owner = LocalLifecycleOwner.current
-    DisposableEffect(owner, keeper) {
-        keeper.onScreen = owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+    DisposableEffect(owner, keeper, whilePaused) {
+        keeper.onScreen = owner.lifecycle.currentState.isAtLeast(if (whilePaused) Lifecycle.State.STARTED else Lifecycle.State.RESUMED)
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_PAUSE -> keeper.onScreen = false
+                Lifecycle.Event.ON_PAUSE -> if (!whilePaused) keeper.onScreen = false
+                Lifecycle.Event.ON_STOP -> keeper.onScreen = false
+                Lifecycle.Event.ON_START -> if (whilePaused) keeper.onScreen = true
                 Lifecycle.Event.ON_RESUME -> keeper.onScreen = true
                 else -> Unit
             }

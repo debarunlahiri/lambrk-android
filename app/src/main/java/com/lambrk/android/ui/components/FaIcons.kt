@@ -74,6 +74,9 @@ import compose.icons.fontawesomeicons.solid.Pen as SPen
 import compose.icons.fontawesomeicons.solid.PhotoVideo as SPhotoVideo
 import compose.icons.fontawesomeicons.solid.Play as SPlay
 import compose.icons.fontawesomeicons.solid.PlayCircle as SPlayCircle
+import compose.icons.fontawesomeicons.solid.Download as SDownload
+import compose.icons.fontawesomeicons.solid.Minus as SMinus
+import compose.icons.fontawesomeicons.solid.Crosshairs as SCrosshairs
 import compose.icons.fontawesomeicons.solid.Plus as SPlus
 import compose.icons.fontawesomeicons.solid.Redo as SRedo
 import compose.icons.fontawesomeicons.solid.Search as SSearch
@@ -149,7 +152,10 @@ object Fa {
     val Menu: ImageVector by lazy { FontAwesomeIcons.Solid.SBars.sized() }
     val Folder: ImageVector by lazy { FontAwesomeIcons.Regular.RFolder.sized() }
     val Sparkle: ImageVector by lazy { FontAwesomeIcons.Solid.SMagic.sized() }
+    val Download: ImageVector by lazy { FontAwesomeIcons.Solid.SDownload.sized() }
     val Plus: ImageVector by lazy { FontAwesomeIcons.Solid.SPlus.sized() }
+    val Minus: ImageVector by lazy { FontAwesomeIcons.Solid.SMinus.sized() }
+    val Crosshairs: ImageVector by lazy { FontAwesomeIcons.Solid.SCrosshairs.sized() }
     val Message: ImageVector by lazy { FontAwesomeIcons.Regular.RCommentDots.sized() }
     val MessageSolid: ImageVector by lazy { FontAwesomeIcons.Solid.SCommentDots.sized() }
     val Upload: ImageVector by lazy { FontAwesomeIcons.Solid.SCloudUploadAlt.sized() }

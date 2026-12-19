@@ -32,6 +32,9 @@ interface PostApi {
         @Query("limit") limit: Int = 25,
     ): Envelope<NodeFeedDto>
 
+    @GET("api/posts/categories")
+    suspend fun categories(): Envelope<NodeVideoCategoriesDto>
+
     @GET("api/posts/{id}")
     suspend fun get(@Path("id") id: String): Envelope<NodePostWrapperDto>
 
@@ -53,6 +56,10 @@ interface PostApi {
         @Part("width") width: RequestBody?,
         @Part("height") height: RequestBody?,
         @Part("durationMs") durationMs: RequestBody?,
+        @Part("title") title: RequestBody?,
+        @Part("categoryId") categoryId: RequestBody?,
+        /** Comma-separated. */
+        @Part("tags") tags: RequestBody?,
     ): Envelope<NodePostWrapperDto>
 
     /** LoopMix watch time and dislikes-by-menu; the "For you" order learns from them. */

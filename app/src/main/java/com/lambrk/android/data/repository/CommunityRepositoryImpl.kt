@@ -124,10 +124,10 @@ class CommentRepositoryImpl @Inject constructor(
 
     private val pager = CursorPager()
 
-    override suspend fun comments(postId: String, page: Int): Result<PagedList<Comment>> = safeCall {
+    override suspend fun comments(postId: String, page: Int, sort: String): Result<PagedList<Comment>> = safeCall {
         // Fetch a page of the flat list, then nest replies under their parent.
-        pager.load("comments:$postId", page, { c ->
-            val res = api.list(postId, cursor = c).require()
+        pager.load("comments:$postId:$sort", page, { c ->
+            val res = api.list(postId, cursor = c, sort = sort).require()
             Triple(listOf(res.comments), res.nextCursor, res.hasMore)
         }) { it }.let { paged ->
             PagedList(paged.items.flatten().toThreaded().map { it.toDomain() }, paged.page, paged.isLast)

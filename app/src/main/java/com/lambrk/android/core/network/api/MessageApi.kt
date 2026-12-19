@@ -37,10 +37,27 @@ interface MessageApi {
     /** One photo, GIF, video or document, in the "file" field. */
     @Multipart
     @POST("api/conversations/{id}/attachments")
-    suspend fun sendFile(@Path("id") id: String, @Part file: okhttp3.MultipartBody.Part): Envelope<NodeMessageWrapperDto>
+    suspend fun sendFile(
+        @Path("id") id: String,
+        @Part file: okhttp3.MultipartBody.Part,
+        @retrofit2.http.Part("forwardCount") forwardCount: okhttp3.RequestBody? = null,
+    ): Envelope<NodeMessageWrapperDto>
+
+    /** A file that is already encrypted, with the encrypted message that says how to open it. */
+    @retrofit2.http.Multipart
+    @POST("api/conversations/{id}/attachments")
+    suspend fun sendEncryptedFile(
+        @Path("id") id: String,
+        @retrofit2.http.Part file: okhttp3.MultipartBody.Part,
+        @retrofit2.http.Part("content") content: okhttp3.RequestBody,
+        @retrofit2.http.Part("forwardCount") forwardCount: okhttp3.RequestBody? = null,
+    ): Envelope<NodeMessageWrapperDto>
 
     @POST("api/conversations/{id}/location")
     suspend fun sendLocation(@Path("id") id: String, @Body body: NodeLocationRequest): Envelope<NodeMessageWrapperDto>
+
+    @retrofit2.http.GET("api/conversations/messages/{messageId}")
+    suspend fun message(@Path("messageId") messageId: String): Envelope<NodeMessageWrapperDto>
 
     @PATCH("api/conversations/messages/{messageId}/location")
     suspend fun moveLocation(@Path("messageId") messageId: String, @Body body: NodeLocationRequest): Envelope<Unit>

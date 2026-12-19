@@ -2,24 +2,30 @@ package com.lambrk.android.ui.feature.post
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
+import com.lambrk.android.core.common.safeCall
+import com.lambrk.android.core.network.dto.require
 import com.lambrk.android.domain.model.Comment
 import com.lambrk.android.domain.model.Post
+import com.lambrk.android.domain.model.User
 import com.lambrk.android.domain.model.Vote
 import com.lambrk.android.domain.repository.AuthRepository
 import com.lambrk.android.domain.repository.CommentRepository
 import com.lambrk.android.domain.repository.PostRepository
+import com.lambrk.android.domain.repository.UserRepository
 import com.lambrk.android.ui.base.PostsViewModel
 import com.lambrk.android.ui.base.UiEvent
 import com.lambrk.android.ui.navigation.HomeRoute
-import com.lambrk.android.ui.navigation.PostRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+/** How the comments are ordered; [query] is what the server calls it. */
+enum class CommentSort(val label: String, val query: String) { RECENT("Recent", "new"), POPULAR("Most popular", "top") }
 
 data class PostDetailState(
     val post: Post? = null,
@@ -33,6 +39,18 @@ data class PostDetailState(
     val replyTo: Comment? = null,
     val sending: Boolean = false,
     val related: List<Post> = emptyList(),
+    val sort: CommentSort = CommentSort.RECENT,
+    /** The author's profile, for the follower count and follow button on the video page. */
+    val author: User? = null,
+    val following: Boolean = false,
+    /** Videos related to the one on the video page. */
+    val upNext: List<Post> = emptyList(),
+    val upNextLoading: Boolean = false,
+    val upNextLast: Boolean = false,
+    /** How far the server's list has been read; repeats are dropped from [upNext], so not its size. */
+    val upNextOffset: Int = 0,
+    /** The most liked comments, shown one at a time above the list. */
+    val topComments: List<Comment> = emptyList(),
 )
 
 @HiltViewModel
@@ -41,9 +59,18 @@ class PostDetailViewModel @Inject constructor(
     postRepository: PostRepository,
     private val commentRepository: CommentRepository,
     authRepository: AuthRepository,
+    private val userRepository: UserRepository,
+    private val videoApi: com.lambrk.android.core.network.api.VideoApi,
 ) : PostsViewModel(postRepository, authRepository) {
 
-    private val postId = savedStateHandle.toRoute<PostRoute>().postId
+    // Both the post page and the video page are reached with a postId.
+    // A short link brings a share code here; the post's real id replaces it once it has loaded.
+    private var postId: String = checkNotNull(savedStateHandle["postId"])
+    /** Where the video page's player had got to. */
+    var resumeAt: Long = savedStateHandle["startMs"] ?: 0L
+    /** Only the video page's route has a start position. */
+    private val videoPage = savedStateHandle.contains("startMs")
+    private var commentsJob: Job? = null
     private val _state = MutableStateFlow(PostDetailState())
     val state: StateFlow<PostDetailState> = _state.asStateFlow()
 
@@ -52,8 +79,13 @@ class PostDetailViewModel @Inject constructor(
     fun load() {
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
+            // Where this account stopped last time, on whichever phone. Asked first, so the player starts there.
+            if (resumeAt == 0L && videoPage && isLoggedIn) {
+                safeCall { videoApi.progress(postId).require() }.onSuccess { resumeAt = it.positionMs }
+            }
             postRepository.getPost(postId)
                 .onSuccess { p ->
+                    postId = p.id
                     _state.update { it.copy(post = p, loading = false) }
                     postRepository.recordView(postId)
                     loadComments(reset = true)
@@ -67,9 +99,10 @@ class PostDetailViewModel @Inject constructor(
         val s = _state.value
         if (s.commentsLoading || (!reset && s.commentsLast)) return
         val page = if (reset) 0 else s.commentsPage + 1
-        viewModelScope.launch {
+        commentsJob?.cancel()
+        commentsJob = viewModelScope.launch {
             _state.update { it.copy(commentsLoading = true) }
-            commentRepository.comments(postId, page)
+            commentRepository.comments(postId, page, s.sort.query)
                 .onSuccess { p ->
                     _state.update {
                         it.copy(
@@ -80,6 +113,73 @@ class PostDetailViewModel @Inject constructor(
                 }
                 .onFailure { e -> _state.update { it.copy(commentsLoading = false) }; message(e.message ?: "Couldn't load comments") }
         }
+    }
+
+    fun loadAuthor() {
+        val username = _state.value.post?.author?.username ?: return
+        viewModelScope.launch {
+            userRepository.byUsername(username).onSuccess { u -> _state.update { it.copy(author = u) } }
+        }
+    }
+
+    /** The next page of related videos; called again as the list nears its end. */
+    fun loadUpNext() {
+        val s = _state.value
+        if (s.upNextLoading || s.upNextLast) return
+        _state.update { it.copy(upNextLoading = true) }
+        viewModelScope.launch {
+            postRepository.upNext(postId, s.upNextOffset)
+                .onSuccess { page ->
+                    _state.update {
+                        it.copy(
+                            upNext = (it.upNext + page.items).distinctBy { video -> video.id },
+                            upNextOffset = it.upNextOffset + page.items.size,
+                            upNextLast = page.isLast || page.items.isEmpty(), upNextLoading = false,
+                        )
+                    }
+                }
+                // Scrolling again tries again; the end screen still offers to replay.
+                .onFailure { _state.update { it.copy(upNextLoading = false) } }
+        }
+    }
+
+    fun loadTopComments() {
+        viewModelScope.launch {
+            commentRepository.comments(postId, 0, CommentSort.POPULAR.query)
+                .onSuccess { page -> _state.update { it.copy(topComments = page.items.filterNot { c -> c.isDeleted }.take(5)) } }
+        }
+    }
+
+    fun toggleFollow() = requireLogin("follow people") {
+        val u = _state.value.author ?: return@requireLogin
+        if (_state.value.following) return@requireLogin
+        // Tapping "Requested" takes the request back.
+        val target = !(u.isFollowedByMe || u.followRequested)
+        viewModelScope.launch {
+            _state.update { it.copy(following = true) }
+            userRepository.setFollowing(u.id, target)
+                .onSuccess {
+                    val updated = when {
+                        // A private account has to say yes first.
+                        target && u.isPrivate -> u.copy(followRequested = true)
+                        target -> u.copy(isFollowedByMe = true, followerCount = u.followerCount?.plus(1))
+                        else -> u.copy(
+                            isFollowedByMe = false, followRequested = false,
+                            followerCount = u.followerCount?.minus(if (u.isFollowedByMe) 1 else 0),
+                        )
+                    }
+                    _state.update { it.copy(author = updated, following = false) }
+                }
+                .onFailure { e -> _state.update { it.copy(following = false) }; message(e.message ?: "Something went wrong") }
+        }
+    }
+
+    fun setSort(sort: CommentSort) {
+        if (sort == _state.value.sort) return
+        // The old order's request must not land in the new list.
+        commentsJob?.cancel()
+        _state.update { it.copy(sort = sort, comments = emptyList(), commentsLoading = false, commentsLast = false) }
+        loadComments(reset = true)
     }
 
     fun onDraft(v: String) = _state.update { it.copy(draft = v) }

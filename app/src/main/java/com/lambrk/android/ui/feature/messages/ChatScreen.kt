@@ -1,5 +1,14 @@
 package com.lambrk.android.ui.feature.messages
 
+import com.lambrk.android.core.download.isDownloadable
+import com.lambrk.android.domain.model.forwardedManyTimes
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import androidx.activity.compose.BackHandler
 import androidx.core.app.NotificationManagerCompat
 import com.lambrk.android.core.push.Notifications
 import androidx.compose.ui.text.LinkAnnotation
@@ -20,7 +29,6 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
-import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
@@ -77,7 +85,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import coil3.compose.AsyncImage
 import com.lambrk.android.core.config.AppConfig
-import com.lambrk.android.core.location.DeviceLocation
 import com.lambrk.android.domain.model.ChatMessage
 import com.lambrk.android.domain.model.Media
 import com.lambrk.android.domain.model.MessageType
@@ -88,6 +95,7 @@ import com.lambrk.android.ui.components.*
 import com.lambrk.android.ui.feature.share.ForwardSheet
 import com.lambrk.android.ui.navigation.AppNavigator
 import com.lambrk.android.ui.navigation.ChatDetailsRoute
+import com.lambrk.android.ui.navigation.ChatLocationRoute
 import com.lambrk.android.ui.theme.Lambrk
 import com.lambrk.android.ui.util.presence
 import com.lambrk.android.ui.util.fileSize
@@ -126,13 +134,27 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
 
     var toDelete by remember { mutableStateOf<ChatMessage?>(null) }
     var actionsFor by remember { mutableStateOf<ChatMessage?>(null) }
-    var forwarding by remember { mutableStateOf<ChatMessage?>(null) }
+    /** Waiting for chats to be picked, oldest first. */
+    var forwarding by remember { mutableStateOf<List<ChatMessage>?>(null) }
+    /** Message ids ticked for forwarding together; empty when not selecting. */
+    var selected by remember { mutableStateOf(emptySet<String>()) }
     /** The username tapped in a message. */
     var mentioned by remember { mutableStateOf<String?>(null) }
     var highlighted by remember { mutableStateOf<String?>(null) }
     var showAttach by rememberSaveable { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<Media?>(null) }
     val albums = remember(s.messages) { groupAlbums(s.messages) }
+    // An album is ticked and forwarded as a whole.
+    fun idsOf(m: ChatMessage) = albums.first[m.id]?.map { it.id }?.toSet() ?: setOf(m.id)
+    fun toggle(m: ChatMessage) {
+        val ids = idsOf(m)
+        when {
+            m.id in selected -> selected = selected - ids
+            selected.size + ids.size <= MAX_FORWARD -> selected = selected + ids
+            else -> Toast.makeText(context, "You can forward up to $MAX_FORWARD messages at once", Toast.LENGTH_SHORT).show()
+        }
+    }
+    BackHandler(enabled = selected.isNotEmpty()) { selected = emptySet() }
     // A new newest message asks for fresh replies (one-to-one chats; the view model skips groups and your own messages).
     val newestMessage = s.messages.firstOrNull()
     LaunchedEffect(newestMessage?.id, s.conversationId, s.loading) { if (!s.loading) vm.suggestFor(newestMessage) }
@@ -165,6 +187,10 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
     }
     val owner = LocalLifecycleOwner.current
     val connected by vm.connected.collectAsStateWithLifecycle()
+    val offline by vm.offline.collectAsStateWithLifecycle()
+    val savedFiles by vm.savedFiles.collectAsStateWithLifecycle()
+    val savingFiles by vm.savingFiles.collectAsStateWithLifecycle()
+    val download = rememberDownloader(vm::download)
     val aiFeatures by vm.aiFeatures.collectAsStateWithLifecycle()
     LaunchedEffect(owner) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -186,34 +212,26 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
     val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_PICKED)) { uris -> if (uris.isNotEmpty()) vm.sendFiles(uris) }
     val gifs = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> uri?.let(vm::sendFile) }
     val documents = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::sendFile) }
-    // The share duration waiting for the permission answer; -1 means "current location".
-    var pendingShare by rememberSaveable { mutableStateOf<Int?>(null) }
-    val location = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-        val minutes = pendingShare ?: return@rememberLauncherForActivityResult
-        pendingShare = null
-        if (granted.values.any { it }) vm.sendLocation(minutes.takeIf { it > 0 })
-        else scope.launch { snackbar.showSnackbar("Allow location access to share where you are") }
-    }
-    fun shareLocation(minutes: Int?) {
-        if (DeviceLocation.allowed(context)) {
-            vm.sendLocation(minutes)
-        } else {
-            pendingShare = minutes ?: -1
-            location.launch(DeviceLocation.PERMISSIONS)
-        }
-    }
-
     Scaffold(
         topBar = {
             Column(Modifier.background(c.background).statusBarsPadding()) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (selected.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { selected = emptySet() }) { Icon(Fa.Close, "Cancel selection", Modifier.size(18.dp)) }
+                    Text("${selected.size} selected", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                }
+                else Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = nav::back) { Icon(Fa.Back, "Back", Modifier.size(20.dp)) }
                     Row(
-                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(enabled = s.conversationId != null) { nav.open(ChatDetailsRoute) }.padding(4.dp),
+                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(enabled = s.conversationId != null) {
+                            // A person's header opens their profile; a group's opens the group. The menu beside it has the chat's details.
+                            val person = s.members.firstOrNull().takeUnless { s.isGroup }
+                            if (person != null) nav.user(person.username) else nav.open(ChatDetailsRoute)
+                        }.padding(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         val other = s.members.firstOrNull().takeUnless { s.isGroup }
-                        Avatar(if (s.isGroup) s.iconUrl else other?.avatarUrl, s.title.take(2).uppercase(), 40.dp, Modifier.onlineDot(other?.online == true))
+                        if (s.isGroup) GroupAvatar(s.iconUrl, s.members, s.title, 40.dp)
+                        else Avatar(other?.avatarUrl, s.title.take(2).uppercase(), 40.dp, Modifier.onlineDot(other?.online == true))
                         Spacer(Modifier.width(10.dp))
                         Column {
                             // A person's name on top and their handle underneath.
@@ -233,7 +251,20 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
             }
         },
         bottomBar = {
-            Column(Modifier.background(c.background).navigationBarsPadding().imePadding()) {
+            if (selected.isNotEmpty()) Column(Modifier.background(c.background).navigationBarsPadding()) {
+                HorizontalDivider(color = c.border)
+                Button(
+                    onClick = { forwarding = s.messages.filter { it.id in selected && !it.isDeleted }.reversed() },
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).height(50.dp),
+                ) {
+                    Icon(Fa.ForwardArrow, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text("Forward", fontWeight = FontWeight.SemiBold)
+                }
+            }
+            else Column(Modifier.background(c.background).navigationBarsPadding().imePadding()) {
+                if (offline) OfflineNote()
                 s.uploading?.let { progress ->
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Sending ${(progress * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = c.muted)
@@ -311,11 +342,27 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
                     val startsRun = newTime || older?.senderUsername != m.senderUsername
                     val endsRun = newer == null || pauseBetween(m, newer) || newer.senderUsername != m.senderUsername
                     val flash by animateColorAsState(if (highlighted == m.id) c.foreground.copy(alpha = 0.12f) else Color.Transparent, label = "found")
+                    val ticked = m.id in selected
+                    Box(Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth().background(flash, RoundedCornerShape(16.dp))) {
                         if (newTime) TimeLabel(m.createdAt)
                         Spacer(Modifier.height(if (startsRun) 10.dp else 2.dp))
                         SwipeToReply(enabled = !m.isDeleted, onReply = { vm.reply(m) }) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                        Row(
+                            Modifier.fillMaxWidth()
+                                // A flat band from edge to edge, so ticked neighbours read as one selection.
+                                .drawBehind {
+                                    if (ticked) {
+                                        val edge = 12.dp.toPx()
+                                        drawRect(c.foreground.copy(alpha = 0.08f), Offset(-edge, 0f), Size(size.width + edge * 2, size.height))
+                                    }
+                                }
+                                .padding(vertical = if (selected.isNotEmpty()) 4.dp else 0.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            AnimatedVisibility(selected.isNotEmpty() && !m.isDeleted, Modifier.align(Alignment.CenterVertically)) {
+                                SelectionMark(ticked)
+                            }
                             // Their face appears once, beside the last message of a run.
                             if (m.senderUsername != me) {
                                 Box(Modifier.width(28.dp)) {
@@ -354,7 +401,11 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
                                     }
                                 },
                                 onStopLive = { vm.stopLive(m) },
+                                onLocation = { nav.open(ChatLocationRoute(m.id)) },
                                 onLongPress = { actionsFor = m },
+                                saved = savedFiles,
+                                saving = savingFiles,
+                                onDownload = download,
                                 onReact = { vm.react(m, it) },
                                 // If the answered message is on this phone and was a shared link, its card gives the picture.
                                 quotedImage = m.replyTo?.let { quoted -> quoted.imageUrl ?: linkPicture(s.messages, s.previews, quoted.id) },
@@ -380,6 +431,13 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
                             }
                         }
                     }
+                    // While selecting, a tap anywhere on the row ticks it instead of opening what's there.
+                    if (selected.isNotEmpty() && !m.isDeleted) {
+                        Box(
+                            Modifier.matchParentSize().toggleable(value = ticked, role = Role.Checkbox, onValueChange = { toggle(m) }),
+                        )
+                    }
+                    }
                 }
             }
         }
@@ -391,7 +449,7 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
             onPhotos = { showAttach = false; photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
             onGif = { showAttach = false; gifs.launch("image/gif") },
             onDocument = { showAttach = false; documents.launch(DOCUMENT_TYPES) },
-            onLocation = { minutes -> showAttach = false; shareLocation(minutes) },
+            onLocation = { showAttach = false; nav.open(ChatLocationRoute()) },
         )
     }
     viewing?.let { media -> MediaViewer(listOf(media), 0) { viewing = null } }
@@ -405,14 +463,17 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
             onReply = { vm.reply(m) },
             onEdit = { vm.edit(m) },
             onCopy = { copyMessage(context, m) },
-            onForward = { forwarding = m },
+            onForward = { forwarding = albums.first[m.id] ?: listOf(m) },
+            onSelect = { toggle(m) },
+            downloads = (albums.first[m.id] ?: listOf(m)).filter { it.isDownloadable && it.senderUsername != vm.me && it.id !in savedFiles },
+            onDownload = download,
             onDeleteForMe = { vm.deleteForMe(m) },
             onDeleteForEveryone = { toDelete = m },
             receipts = if (m.senderUsername == me && !m.isDeleted) receipts(s, m) else emptyList(),
         )
     }
     mentioned?.let { username -> MentionActions(username, s, nav, vm, onDismiss = { mentioned = null }) }
-    forwarding?.let { m -> ForwardSheet(m.id, onDismiss = { forwarding = null }) }
+    forwarding?.let { chosen -> ForwardSheet(chosen, onDismiss = { forwarding = null; selected = emptySet() }) }
     toDelete?.let { m -> ConfirmDialog("Delete for everyone?", "It will be removed for everyone in this chat.", "Delete", { vm.delete(m) }, { toDelete = null }) }
 }
 
@@ -587,13 +648,17 @@ private fun receipts(s: ChatState, m: ChatMessage): List<Receipt> {
 
 @Composable
 private fun ReceiptCard(receipts: List<Receipt>) {
+    val openProfile = LocalOpenProfile.current
     val c = Lambrk.colors
     val shape = RoundedCornerShape(20.dp)
     // Outlined, so that initials avatars stay visible inside it.
     Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp).clip(shape).border(1.dp, c.border, shape)) {
         receipts.forEachIndexed { i, (user, status) ->
             if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = c.border)
-            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().clickable(onClickLabel = "View profile") { openProfile(user.username) }.padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 UserAvatar(user, 40.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
@@ -696,7 +761,7 @@ private fun pauseBetween(older: ChatMessage, newer: ChatMessage): Boolean {
 
 private fun day(raw: String?): LocalDate? = parseInstant(raw)?.atZone(ZoneId.systemDefault())?.toLocalDate()
 
-private fun clockTime(raw: String?): String = parseInstant(raw)
+internal fun clockTime(raw: String?): String = parseInstant(raw)
     ?.let { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withZone(ZoneId.systemDefault()).format(it) }
     .orEmpty()
 
@@ -722,7 +787,11 @@ private fun Bubble(
     onMention: (String) -> Unit,
     onLink: (LambrkLink) -> Unit,
     onStopLive: () -> Unit,
+    onLocation: () -> Unit,
     onLongPress: () -> Unit,
+    saved: Set<String>,
+    saving: Set<String>,
+    onDownload: (List<ChatMessage>) -> Unit,
     onReact: (String) -> Unit,
     quotedImage: String?,
     onQuote: () -> Unit,
@@ -756,7 +825,7 @@ private fun Bubble(
                         when (m.type) {
                             MessageType.IMAGE, MessageType.GIF -> onImage()
                             MessageType.VIDEO, MessageType.FILE -> onOpen()
-                            MessageType.LOCATION, MessageType.LIVE_LOCATION -> openMap(context, m)
+                            MessageType.LOCATION, MessageType.LIVE_LOCATION -> onLocation()
                             // A tap on plain words shows when they were sent.
                             MessageType.TEXT -> LambrkLink.find(m.content)?.let(onLink)
                                 ?: findWebLink(m.content)?.takeUnless { m.isDeleted }?.let { runCatching { uriHandler.openUri(it) }; Unit }
@@ -770,8 +839,10 @@ private fun Bubble(
             if (m.forwarded) {
                 Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Fa.ForwardArrow, null, tint = onBubble.copy(alpha = 0.6f), modifier = Modifier.size(11.dp))
+                    // A second arrow, overlapping the first.
+                    if (m.forwardedManyTimes) Icon(Fa.ForwardArrow, null, tint = onBubble.copy(alpha = 0.6f), modifier = Modifier.offset(x = (-5).dp).size(11.dp))
                     Spacer(Modifier.width(5.dp))
-                    Text("Forwarded", style = MaterialTheme.typography.labelSmall, color = onBubble.copy(alpha = 0.6f))
+                    Text(if (m.forwardedManyTimes) "Forwarded many times" else "Forwarded", style = MaterialTheme.typography.labelSmall, color = onBubble.copy(alpha = 0.6f))
                 }
             }
             m.replyTo?.let { quoted ->
@@ -860,6 +931,9 @@ private fun Bubble(
                     }
                 }
             }
+            // An album is saved as one. What you sent yourself is already yours, so it isn't offered.
+            val files = if (mine) emptyList() else (album ?: listOf(m)).filter { it.isDownloadable }
+            if (files.isNotEmpty()) DownloadFooter(files, saved, saving, onBubble, onDownload)
         }
         if (showTime || m.edited) {
             Text(
@@ -998,6 +1072,9 @@ private fun MessageActions(
     onEdit: () -> Unit,
     onCopy: () -> Unit,
     onForward: () -> Unit,
+    onSelect: () -> Unit,
+    downloads: List<ChatMessage>,
+    onDownload: (List<ChatMessage>) -> Unit,
     onDeleteForMe: () -> Unit,
     onDeleteForEveryone: () -> Unit,
     /** Empty for anyone else's message: there's nothing to report about it. */
@@ -1038,24 +1115,25 @@ private fun MessageActions(
             if (!m.isDeleted) SheetRow(Fa.Reply, "Reply") { act(onReply) }
             if (mine && !m.isDeleted && m.type == MessageType.TEXT) SheetRow(Fa.Pen, "Edit") { act(onEdit) }
             if (copyable(m)) SheetRow(Fa.Copy, "Copy") { act(onCopy) }
+            if (downloads.isNotEmpty()) SheetRow(Fa.Download, if (downloads.size > 1) "Download all (${downloads.size})" else "Download") { act { onDownload(downloads) } }
             if (!m.isDeleted) SheetRow(Fa.ForwardArrow, "Forward") { act(onForward) }
+            if (!m.isDeleted) SheetRow(Fa.Check, "Select") { act(onSelect) }
             SheetRow(Fa.Trash, if (mine) "Delete for me" else "Delete", tint = c.error) { act(onDeleteForMe) }
             if (mine && !m.isDeleted) SheetRow(Fa.TrashSolid, "Delete for everyone", tint = c.error) { act(onDeleteForEveryone) }
         }
     }
 }
 
-/** No map tiles: that would hand the place to a map company just by showing the chat. Tapping opens the maps app. */
+/** A small Google map of the spot; tapping it opens the location screen. */
 @Composable
 private fun LocationCard(m: ChatMessage, mine: Boolean, content: Color, onStopLive: () -> Unit) {
     val live = m.type == MessageType.LIVE_LOCATION
-    val active = live && parseInstant(m.liveUntil)?.isAfter(Instant.now()) == true
+    val active = rememberSharing(m)
     Column(Modifier.width(240.dp)) {
-        Box(Modifier.fillMaxWidth().height(110.dp).background(content.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(84.dp).clip(CircleShape).background(content.copy(alpha = 0.06f)))
-            Box(Modifier.size(48.dp).clip(CircleShape).background(content.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                Icon(Fa.MapPin, null, tint = content, modifier = Modifier.size(22.dp))
-            }
+        Box(Modifier.fillMaxWidth().height(160.dp).background(content.copy(alpha = 0.08f))) {
+            val lat = m.latitude
+            val lon = m.longitude
+            if (lat != null && lon != null) GoogleMap(lat, lon, m.senderAvatarUrl, m.senderUsername, Modifier.fillMaxSize(), status = if (active) movement(m) else null, speed = if (active) m.liveSpeed else null)
         }
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
             Text(
@@ -1066,22 +1144,15 @@ private fun LocationCard(m: ChatMessage, mine: Boolean, content: Color, onStopLi
                 },
                 color = content, fontWeight = FontWeight.Bold,
             )
-            val detail = if (active) "Until ${clockTime(m.liveUntil)} · updated ${clockTime(m.locationUpdatedAt)}"
-            else String.format(Locale.US, "%.5f, %.5f", m.latitude ?: 0.0, m.longitude ?: 0.0)
+            val detail = when {
+                active -> "Until ${clockTime(m.liveUntil)} · updated ${clockTime(m.locationUpdatedAt)}"
+                live -> "Last shared at ${clockTime(m.locationUpdatedAt)}"
+                else -> String.format(Locale.US, "%.5f, %.5f", m.latitude ?: 0.0, m.longitude ?: 0.0)
+            }
             Text(detail, color = content.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
-            Text("Open in Maps", color = content, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
+            Text("View location", color = content, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
             if (active && mine) TextButton(onClick = onStopLive, contentPadding = PaddingValues(0.dp)) { Text("Stop sharing", color = Lambrk.colors.error) }
         }
-    }
-}
-
-private fun openMap(context: Context, m: ChatMessage) {
-    val lat = m.latitude ?: return
-    val lon = m.longitude ?: return
-    try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$lat,$lon?q=$lat,$lon")))
-    } catch (_: ActivityNotFoundException) {
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://maps.google.com/?q=$lat,$lon"))) }
     }
 }
 
@@ -1103,10 +1174,8 @@ private fun AttachSheet(
     onPhotos: () -> Unit,
     onGif: () -> Unit,
     onDocument: () -> Unit,
-    /** Null sends the current spot; otherwise shares live for that many minutes. */
-    onLocation: (Int?) -> Unit,
+    onLocation: () -> Unit,
 ) {
-    var location by remember { mutableStateOf(false) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -1114,19 +1183,11 @@ private fun AttachSheet(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 20.dp)) {
-            if (!location) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    AttachTile(Fa.Images, "Photo / video", onPhotos)
-                    AttachTile(Fa.FileImage, "GIF", onGif)
-                    AttachTile(Fa.Folder, "Document", onDocument)
-                    AttachTile(Fa.MapPin, "Location") { location = true }
-                }
-            } else {
-                SheetRow(Fa.MapPin, "Send current location") { onLocation(null) }
-                Text("Share live location", style = MaterialTheme.typography.labelMedium, color = Lambrk.colors.muted, modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp))
-                SheetRow(Fa.MapPin, "For 15 minutes") { onLocation(15) }
-                SheetRow(Fa.MapPin, "For 1 hour") { onLocation(60) }
-                SheetRow(Fa.MapPin, "For 8 hours") { onLocation(480) }
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                AttachTile(Fa.Images, "Photo / video", onPhotos)
+                AttachTile(Fa.FileImage, "GIF", onGif)
+                AttachTile(Fa.Folder, "Document", onDocument)
+                AttachTile(Fa.MapPin, "Location", onLocation)
             }
         }
     }
@@ -1170,6 +1231,22 @@ private const val ALBUM_MAX = 10
 private const val ALBUM_GAP_SECONDS = 120L
 
 private fun isPhoto(m: ChatMessage) = m.type == MessageType.IMAGE && !m.isDeleted && m.attachmentUrl != null && m.replyTo == null
+
+private const val MAX_FORWARD = 30
+
+/** The round tick beside each message while picking some to forward. */
+@Composable
+private fun SelectionMark(ticked: Boolean) {
+    val c = Lambrk.colors
+    Box(
+        Modifier.padding(end = 12.dp).size(22.dp).clip(CircleShape)
+            .background(if (ticked) c.foreground else Color.Transparent)
+            .border(1.5.dp, if (ticked) c.foreground else c.muted, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (ticked) Icon(Fa.Check, null, tint = c.background, modifier = Modifier.size(12.dp))
+    }
+}
 
 private fun sentTogether(older: ChatMessage, newer: ChatMessage): Boolean {
     if (!isPhoto(older) || older.senderUsername != newer.senderUsername) return false

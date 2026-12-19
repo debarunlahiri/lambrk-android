@@ -53,6 +53,7 @@ class PostRepositoryImpl @Inject constructor(
     private val reportApi: ReportApi,
     private val uploader: UriUploader,
     private val postDao: PostDao,
+    private val videoApi: com.lambrk.android.core.network.api.VideoApi,
     private val json: Json,
     private val session: SessionManager,
 ) : PostRepository {
@@ -71,7 +72,9 @@ class PostRepositoryImpl @Inject constructor(
             FeedType.NEW, FeedType.FOLLOWING -> postApi.feed(sort = "new", limit = 30)
             FeedType.TOP -> postApi.feed(sort = "top", limit = 30)
         }.require()
-        val posts = withOwnPostsFirst(feed.posts.map { it.toLegacy() })
+        // Only the default feed keeps your own fresh posts in sight; Hot, New and Top show their true order.
+        val fromServer = feed.posts.map { it.toLegacy() }
+        val posts = if (type == FeedType.BEST) withOwnPostsFirst(fromServer) else fromServer
         postDao.replaceFeed(type.key, posts.mapIndexed { i, p -> p.toEntity(type.key, i) })
     }
 
@@ -87,7 +90,17 @@ class PostRepositoryImpl @Inject constructor(
      * A Node post is words alone, or one photo/GIF, or one video (sent with its first frame as the cover image).
      * The community is optional.
      */
-    override suspend fun createPost(content: String, communityId: String?, media: List<Uri>, loopMix: Boolean, onProgress: ((Float) -> Unit)?) = safeCall {
+    override suspend fun upNext(postId: String, offset: Int) = safeCall {
+        val found = videoApi.related(postId, offset).require()
+        PagedList(found.posts.map { it.toLegacy().toDomain() }, offset, !found.hasMore)
+    }
+
+    override suspend fun videoCategories() = safeCall {
+        postApi.categories().require().categories.map { com.lambrk.android.domain.model.VideoCategory(it.id, it.name) }
+    }
+
+    override suspend fun createPost(content: String, communityId: String?, media: List<Uri>, loopMix: Boolean, onProgress: ((Float) -> Unit)?, video: com.lambrk.android.domain.model.VideoDetails?) = safeCall {
+        val details = video
         // The first file is the post's main one; up to nine more follow it in order.
         val files = media.filter { uri -> uploader.mimeType(uri).orEmpty().let { it.startsWith("image/") || it.startsWith("video/") } }.take(MAX_MEDIA)
         val first = files.firstOrNull()
@@ -129,13 +142,16 @@ class PostRepositoryImpl @Inject constructor(
             image = imagePart,
             video = video?.let { uploader.part("video", it, counter) },
             extras = extras,
-            altText = (caption.ifBlank { if (video != null) "Video" else "Image" }).take(500).toRequestBody(text),
+            altText = (caption.ifBlank { details?.title?.ifBlank { null } ?: if (video != null) "Video" else "Image" }).take(500).toRequestBody(text),
             communityId = communityId?.takeIf { it.isNotBlank() }?.toRequestBody(text),
             caption = caption.takeIf { it.isNotEmpty() }?.toRequestBody(text),
             isLoopMix = if (loopMix) "true".toRequestBody(text) else null,
             width = info?.width?.toString()?.toRequestBody(text),
             height = info?.height?.toString()?.toRequestBody(text),
             durationMs = info?.durationMs?.toString()?.toRequestBody(text),
+            title = details?.title?.ifBlank { null }?.toRequestBody(text),
+            categoryId = details?.categoryId?.toRequestBody(text),
+            tags = details?.tags?.takeIf { it.isNotEmpty() }?.joinToString(",")?.toRequestBody(text),
         ).require().post.toLegacy()
         // Show it at the top of every home tab immediately (LoopMix clips live in their own tab).
         if (!loopMix) {
@@ -261,7 +277,7 @@ class PostRepositoryImpl @Inject constructor(
     // ─── Helpers ───
 
     /**
-     * The server ranks Best, Hot and Top, so a fresh post would drop out of sight on the next refresh.
+     * The server ranks Best, so a fresh post could drop out of sight on the next refresh.
      * Only the signed-in account's own are kept up, and only while the server still has them.
      */
     private suspend fun withOwnPostsFirst(feed: List<PostDto>): List<PostDto> {

@@ -91,6 +91,21 @@ data class Post(
     val isBookmarked: Boolean,
     /** Plays in the full-screen LoopMix player instead of the post page. */
     val isLoopMix: Boolean = false,
+    /** A video's category and search words. */
+    val categoryName: String? = null,
+    /** Names the post in its share link. */
+    val shortCode: String? = null,
+    val tags: List<String> = emptyList(),
+)
+
+data class VideoCategory(val id: String, val name: String)
+
+/** What the video upload screen asks for beyond a description. */
+@kotlinx.serialization.Serializable
+data class VideoDetails(
+    val title: String = "",
+    val categoryId: String? = null,
+    val tags: List<String> = emptyList(),
 )
 
 data class Comment(
@@ -138,6 +153,8 @@ data class Conversation(
     val lastMessage: String?,
     val lastMessageAt: String?,
     val unreadCount: Int,
+    /** What the last message is, for its icon; null when unknown or deleted. */
+    val lastMessageType: MessageType? = null,
     val lastMessageMine: Boolean = false,
     val muted: Boolean = false,
     /** A group's own picture, if it has one. */
@@ -157,6 +174,8 @@ data class Conversation(
     val readAt: Map<String, String> = emptyMap(),
     /** When each member's device last picked messages up, by user id. */
     val deliveredAt: Map<String, String> = emptyMap(),
+    /** End-to-end encrypted. */
+    val encrypted: Boolean = false,
 )
 
 /** What a web page in a message says about itself. */
@@ -170,11 +189,19 @@ data class CommunityGroup(val id: String, val title: String, val iconUrl: String
 /** A vote to remove a group's creator: it passes at [needed]. */
 data class CreatorVote(val count: Int, val needed: Int, val mine: Boolean)
 
+/** A live location that has just moved. */
+data class LiveMove(val messageId: String, val latitude: Double, val longitude: Double, val speed: Float?, val at: String)
+
 /** What a poll of an open chat returns. */
 data class ChatUpdate(val messages: List<ChatMessage>, val typing: List<String>, val members: List<User> = emptyList(), val adminIds: Set<String> = emptySet(), val readAt: Map<String, String> = emptyMap(), val deliveredAt: Map<String, String> = emptyMap())
 
 /** Someone to message; [relation] says how you are connected. */
 data class Contact(val user: User, val relation: String?)
+
+/** Passed on this often, a message is labelled so and goes to one chat at a time. The server uses the same number. */
+const val MANY_FORWARDS = 5
+
+val ChatMessage.forwardedManyTimes: Boolean get() = forwardCount >= MANY_FORWARDS
 
 enum class MessageType { TEXT, IMAGE, GIF, VIDEO, FILE, LOCATION, LIVE_LOCATION }
 
@@ -198,9 +225,15 @@ data class ChatMessage(
     val longitude: Double? = null,
     /** A live location keeps moving until this time. */
     val liveUntil: String? = null,
+    val liveEnded: Boolean = false,
+    /** Metres a second, and seconds since the last position, for a live location. */
+    val speed: Float? = null,
+    val locationAge: Long? = null,
     val locationUpdatedAt: String? = null,
     val edited: Boolean = false,
     val forwarded: Boolean = false,
+    /** How many times it has been passed on to get here. */
+    val forwardCount: Int = 0,
     val replyTo: ReplyPreview? = null,
     val reactions: List<Reaction> = emptyList(),
 )

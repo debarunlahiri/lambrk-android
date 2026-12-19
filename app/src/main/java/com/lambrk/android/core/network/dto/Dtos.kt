@@ -236,6 +236,9 @@ data class PostDto(
     val userSaved: Boolean? = null,
     /** Vertical clip made for the LoopMix tab. */
     val isLoopMix: Boolean = false,
+    val categoryName: String? = null,
+    val tags: List<String> = emptyList(),
+    val shortCode: String? = null,
 )
 
 @Serializable

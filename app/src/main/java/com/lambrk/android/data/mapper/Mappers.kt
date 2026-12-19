@@ -85,6 +85,9 @@ fun PostDto.toDomain() = Post(
     userVote = Vote.from(userVote),
     isBookmarked = userSaved == true,
     isLoopMix = isLoopMix,
+    categoryName = categoryName,
+    shortCode = shortCode,
+    tags = tags,
 )
 
 fun CommentDto.toDomain(): Comment = Comment(

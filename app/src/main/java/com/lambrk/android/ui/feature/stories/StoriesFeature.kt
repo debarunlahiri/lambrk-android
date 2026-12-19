@@ -247,7 +247,7 @@ fun StoryViewerScreen(nav: AppNavigator, vm: StoryViewerViewModel = hiltViewMode
                 Text(s.error ?: "No stories right now", color = Color.White)
                 TextButton(onClick = nav::back) { Text("Close", color = Color.White) }
             }
-            else -> Player(s, vm, onFinish = ::finish, onClose = nav::back, onAdd = { nav.controller.popBackStack(); nav.open(com.lambrk.android.ui.navigation.ComposeRoute(com.lambrk.android.ui.navigation.ComposeKind.STORY)) })
+            else -> Player(s, vm, onProfile = nav::user, onFinish = ::finish, onClose = nav::back, onAdd = { nav.controller.popBackStack(); nav.open(com.lambrk.android.ui.navigation.ComposeRoute(com.lambrk.android.ui.navigation.ComposeKind.STORY)) })
         }
     }
 
@@ -258,7 +258,12 @@ fun StoryViewerScreen(nav: AppNavigator, vm: StoryViewerViewModel = hiltViewMode
                 Spacer(Modifier.height(8.dp))
                 if (viewers.isEmpty()) Text("No views yet", color = Lambrk.colors.muted)
                 viewers.forEach { v ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                            .clickable(onClickLabel = "View profile") { vm.closeViewers(); nav.user(v.author.username) }
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Avatar(v.author.avatarUrl, v.author.initials, 36.dp)
                         Spacer(Modifier.width(12.dp))
                         Column {
@@ -273,7 +278,7 @@ fun StoryViewerScreen(nav: AppNavigator, vm: StoryViewerViewModel = hiltViewMode
 }
 
 @Composable
-private fun Player(s: StoryViewerState, vm: StoryViewerViewModel, onFinish: () -> Unit, onClose: () -> Unit, onAdd: () -> Unit) {
+private fun Player(s: StoryViewerState, vm: StoryViewerViewModel, onProfile: (String) -> Unit, onFinish: () -> Unit, onClose: () -> Unit, onAdd: () -> Unit) {
     val stories = s.stories
     var index by rememberSaveable { mutableIntStateOf(stories.indexOfFirst { !it.seen }.coerceAtLeast(0)) }
     if (index > stories.lastIndex) index = stories.lastIndex.coerceAtLeast(0)
@@ -358,9 +363,14 @@ private fun Player(s: StoryViewerState, vm: StoryViewerViewModel, onFinish: () -
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 s.author?.let {
-                    Avatar(it.avatarUrl, it.initials, 36.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Text(it.displayName, color = Color.White, fontWeight = FontWeight.Bold)
+                    Row(
+                        Modifier.clip(CircleShape).clickable(onClickLabel = "View profile") { onProfile(it.username) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Avatar(it.avatarUrl, it.initials, 36.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Text(it.displayName, color = Color.White, fontWeight = FontWeight.Bold)
+                    }
                     Spacer(Modifier.width(8.dp))
                     Text(ago(story.createdAt), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
                 }

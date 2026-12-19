@@ -272,7 +272,7 @@ private fun ReelComment(
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(comment.author.username, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
+                    Text(comment.author.username, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge, modifier = Modifier.clickable { nav.user(comment.author.username) })
                     Text("  ${timeAgo(comment.createdAt)}", color = c.muted, style = MaterialTheme.typography.labelSmall)
                 }
                 Text(

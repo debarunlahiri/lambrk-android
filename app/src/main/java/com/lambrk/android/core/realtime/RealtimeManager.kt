@@ -1,5 +1,15 @@
 package com.lambrk.android.core.realtime
 
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.floatOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonObject
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.CompletableDeferred
+import java.util.concurrent.ConcurrentHashMap
+import com.lambrk.android.core.network.dto.NodeLocationRequest
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -37,9 +47,21 @@ import javax.inject.Singleton
 /** "Look again" nudge from the server: [type] is "chat" (something changed) or "typing", for conversation [conversationId]. */
 data class RealtimeEvent(val type: String, val conversationId: String?)
 
+/** A live location that just moved: the spot itself, or for an encrypted share the locked [content] holding it. */
+data class LiveSpot(
+    val messageId: String,
+    val conversationId: String,
+    val senderId: String,
+    val latitude: Double?,
+    val longitude: Double?,
+    val speed: Float?,
+    val content: String?,
+    val at: String,
+)
+
 /**
- * One WebSocket per signed-in session. The server sends no data over it, only nudges; screens answer a nudge
- * with their ordinary REST call. While the socket is down they fall back to polling (see [connected]).
+ * One WebSocket per signed-in session. The server mostly sends nudges, which screens answer with their ordinary
+ * REST call; live locations travel on the socket itself. While it is down, both fall back to HTTP (see [connected]).
  */
 @Singleton
 class RealtimeManager @Inject constructor(
@@ -52,6 +74,7 @@ class RealtimeManager @Inject constructor(
     // A socket idles for long stretches: no read timeout, and a ping of our own to notice a dead network.
     private val client = okHttpClient.newBuilder().readTimeout(0, TimeUnit.MILLISECONDS).pingInterval(25, TimeUnit.SECONDS).build()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile
     private var socket: WebSocket? = null
     private var reconnectJob: Job? = null
 
@@ -66,6 +89,26 @@ class RealtimeManager @Inject constructor(
 
     private val _chatEvents = MutableSharedFlow<RealtimeEvent>(extraBufferCapacity = 64)
     val chatEvents: SharedFlow<RealtimeEvent> = _chatEvents.asSharedFlow()
+
+    private val _spots = MutableSharedFlow<LiveSpot>(extraBufferCapacity = 64)
+    val spots: SharedFlow<LiveSpot> = _spots.asSharedFlow()
+
+    /** Positions sent and not yet answered, by message. */
+    private val unanswered = ConcurrentHashMap<String, CompletableDeferred<Boolean>>()
+
+    /** Sends where a live location is now. False if the server didn't say it took it, so HTTP should be used. */
+    suspend fun sendLocation(messageId: String, request: NodeLocationRequest): Boolean {
+        val open = socket?.takeIf { _connected.value } ?: return false
+        val answer = CompletableDeferred<Boolean>()
+        // A newer position replaces the one waiting, which then has nothing left to do.
+        unanswered.put(messageId, answer)?.complete(true)
+        val body = JsonObject(
+            json.encodeToJsonElement(request).jsonObject + ("t" to JsonPrimitive("loc")) + ("m" to JsonPrimitive(messageId)),
+        )
+        val taken = open.send(body.toString()) && withTimeoutOrNull(ANSWER_MS) { answer.await() } == true
+        unanswered.remove(messageId, answer)
+        return taken
+    }
 
     /** Conversation currently open on screen — incoming messages there don't bump the badge. */
     @Volatile
@@ -144,6 +187,10 @@ class RealtimeManager @Inject constructor(
                         if (conversationId != activeConversationId) refreshUnreadMessages()
                     }
                     "typing" -> _chatEvents.tryEmit(RealtimeEvent("typing", conversationId))
+                    "loc" -> spot(obj)?.let { _spots.tryEmit(it) }
+                    "loc-ack" -> obj["m"]?.jsonPrimitive?.contentOrNull?.let {
+                        unanswered[it]?.complete(obj["ok"]?.jsonPrimitive?.booleanOrNull == true)
+                    }
                     "notif" -> refreshCounts()
                 }
             }
@@ -152,6 +199,20 @@ class RealtimeManager @Inject constructor(
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = lost(self)
         })
         socket = self
+    }
+
+    private fun spot(obj: JsonObject): LiveSpot? {
+        fun text(key: String) = obj[key]?.jsonPrimitive?.contentOrNull
+        return LiveSpot(
+            messageId = text("m") ?: return null,
+            conversationId = text("c") ?: return null,
+            senderId = text("s") ?: return null,
+            latitude = obj["latitude"]?.jsonPrimitive?.doubleOrNull,
+            longitude = obj["longitude"]?.jsonPrimitive?.doubleOrNull,
+            speed = obj["speed"]?.jsonPrimitive?.floatOrNull,
+            content = text("content"),
+            at = text("at") ?: return null,
+        )
     }
 
     private fun lost(which: WebSocket?) {
@@ -183,5 +244,6 @@ class RealtimeManager @Inject constructor(
         const val UNREAD_POLL_MS = 30_000L
         const val CONNECTED_POLL_MS = 120_000L
         const val RECONNECT_MS = 5_000L
+        const val ANSWER_MS = 3_000L
     }
 }

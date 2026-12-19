@@ -86,7 +86,7 @@ fun PostDetailScreen(nav: AppNavigator, vm: PostDetailViewModel = hiltViewModel(
 }
 
 @Composable
-private fun CommentItem(
+internal fun CommentItem(
     c: Comment,
     depth: Int,
     me: String?,
@@ -103,7 +103,7 @@ private fun CommentItem(
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(c.author.displayName, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                    Text(c.author.displayName, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.clickable { nav.user(c.author.username) })
                     Text(" · ${timeAgo(c.createdAt)}", color = colors.muted, style = MaterialTheme.typography.bodySmall)
                 }
                 Text(c.content, style = MaterialTheme.typography.bodyMedium, color = if (c.isDeleted) colors.muted else colors.foreground)
@@ -135,7 +135,7 @@ private fun SmallAction(icon: androidx.compose.ui.graphics.vector.ImageVector, l
 }
 
 @Composable
-private fun CommentComposer(
+internal fun CommentComposer(
     draft: String,
     replyTo: Comment?,
     sending: Boolean,

@@ -1,8 +1,10 @@
 package com.lambrk.android.ui.components
 
+import androidx.compose.ui.unit.Dp
 import android.view.LayoutInflater
 import com.lambrk.android.R
 import kotlinx.coroutines.delay
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import android.os.Build
@@ -66,7 +68,12 @@ import com.lambrk.android.ui.theme.Lambrk
 private val MEDIA_MAX_HEIGHT = 420.dp
 
 @Composable
-fun MediaCarousel(media: List<Media>, modifier: Modifier = Modifier) {
+fun MediaCarousel(
+    media: List<Media>,
+    modifier: Modifier = Modifier,
+    /** Where a tapped video goes, given its place in [media]; without it, the full-screen viewer. */
+    onOpenVideo: ((Int) -> Unit)? = null,
+) {
     if (media.isEmpty()) return
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
     var ratio by rememberSaveable(media[0].url) { mutableFloatStateOf(4f / 3f) }
@@ -88,7 +95,9 @@ fun MediaCarousel(media: List<Media>, modifier: Modifier = Modifier) {
                     // The full-screen viewer has its own sound, so the one underneath stops.
                     media[page], Modifier.fillMaxSize(), mayPlay = viewerIndex == null,
                     onSize = { width, height -> if (page == 0) ratio = (width / height).coerceIn(0.8f, 1.91f) },
-                ) { viewerIndex = page }
+                ) {
+                    if (onOpenVideo != null && media[page].isVideo) onOpenVideo(page) else viewerIndex = page
+                }
             }
             if (media.size > 1) {
                 Text(
@@ -179,6 +188,12 @@ private const val PLAY_WHEN_VISIBLE = 0.6f
 /** One sound setting for every video in the lists, silent until someone turns it on. */
 private var listVideosMuted by mutableStateOf(true)
 
+/** Whether videos in lists start by themselves; set in Settings. */
+val LocalVideoAutoplay = compositionLocalOf { true }
+
+/** The video whose play button was last tapped; while it stays in view it is the one that plays. */
+private var chosenVideo by mutableStateOf<Any?>(null)
+
 /** How long a video stays in view before its player is made. */
 private const val START_AFTER_MS = 250L
 
@@ -191,10 +206,16 @@ private fun MediaTile(media: Media, modifier: Modifier, mayPlay: Boolean, onSize
     DisposableEffect(key) { onDispose { videosOnScreen.remove(key) } }
     val inView by remember {
         derivedStateOf {
-            (videosOnScreen[key] ?: 0f) >= PLAY_WHEN_VISIBLE && videosOnScreen.maxByOrNull { it.value }?.key === key
+            val chosen = chosenVideo?.takeIf { (videosOnScreen[it] ?: 0f) >= PLAY_WHEN_VISIBLE }
+            (videosOnScreen[key] ?: 0f) >= PLAY_WHEN_VISIBLE && (chosen ?: videosOnScreen.maxByOrNull { it.value }?.key) === key
         }
     }
-    val playing = media.isVideo && mayPlay && inView
+    val autoplay = LocalVideoAutoplay.current
+    // What the person chose with the button; until then the Settings choice decides.
+    var choice by remember(media.url) { mutableStateOf<Boolean?>(null) }
+    val wanted = choice ?: autoplay
+    val playing = media.isVideo && mayPlay && inView && wanted
+    val play = { choice = true; chosenVideo = key }
     // The player is made the first time it's needed and then kept, so a video resumes where it was.
     var started by remember(media.url) { mutableStateOf(false) }
     // Building a player is heavy, so wait until the video has stayed in view: one that is only
@@ -243,26 +264,34 @@ private fun MediaTile(media: Media, modifier: Modifier, mayPlay: Boolean, onSize
         if (started) {
             // Over the player view, so a tap still opens the viewer.
             Box(Modifier.matchParentSize().clickable(onClickLabel = "Open video", onClick = onClick))
-            // Drawn after that, so muting doesn't open the viewer.
-            Box(
-                Modifier.align(Alignment.BottomEnd).padding(10.dp).size(34.dp).clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.6f))
-                    .clickable { listVideosMuted = !listVideosMuted },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    if (listVideosMuted) Fa.VolumeOff else Fa.VolumeOn,
-                    if (listVideosMuted) "Unmute" else "Mute",
-                    tint = Color.White, modifier = Modifier.size(16.dp),
-                )
+            // Drawn after that, so the buttons don't open the viewer.
+            Row(Modifier.align(Alignment.BottomEnd).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TileButton(if (playing) Fa.Pause else Fa.Play, if (playing) "Pause" else "Play") {
+                    if (playing) choice = false else play()
+                }
+                TileButton(if (listVideosMuted) Fa.VolumeOff else Fa.VolumeOn, if (listVideosMuted) "Unmute" else "Mute") {
+                    listVideosMuted = !listVideosMuted
+                }
             }
         }
         if (media.isVideo && !playing) {
-            Box(Modifier.size(52.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.size(52.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)).clickable(onClick = play),
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(Fa.Play, "Play", tint = Color.White, modifier = Modifier.size(32.dp))
             }
         }
     }
+}
+
+/** A small round button over a video in a list. */
+@Composable
+private fun TileButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(34.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, label, tint = Color.White, modifier = Modifier.size(16.dp)) }
 }
 
 /** Full-screen swipeable viewer (ImagePreviewModal on the web). */
@@ -348,18 +377,37 @@ fun VideoPlayer(
     /** In a scrolling list, where the video surface has to move with the content. */
     inList: Boolean = false,
     onFirstFrame: () -> Unit = {},
+    startAtMs: Long = 0L,
+    onPlayer: (Player) -> Unit = {},
+    seekBarOnEdge: Boolean = false,
+    playWhilePaused: Boolean = false,
+    fullscreen: Boolean = false,
+    onToggleFullscreen: (() -> Unit)? = null,
+    /** Raise this to start the video again, undoing a pause. */
+    resumeRequest: Int = 0,
+    /** Rounds the video's own corners; a clip around it doesn't reach the video surface on every phone. */
+    cornerRadius: Dp = 0.dp,
+    /** Fill the space even if that changes the picture's shape. */
+    stretched: Boolean = false,
+    onToggleStretch: (() -> Unit)? = null,
+    onPrevious: (() -> Unit)? = null,
+    onNext: (() -> Unit)? = null,
+    onControlsShown: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val player = remember(url) {
         com.lambrk.android.core.media.VideoCache.player(context).apply {
             setMediaItem(MediaItem.fromUri(url))
             repeatMode = if (loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+            if (startAtMs > 0) seekTo(startAtMs)
             prepare()
         }
     }
+    LaunchedEffect(player) { onPlayer(player) }
     // What the person chose with the controls; swiping back to a paused video keeps it paused.
     var paused by remember(url) { mutableStateOf(false) }
-    com.lambrk.android.core.media.KeepPlaying(player, wanted = playWhenReady && !paused)
+    LaunchedEffect(resumeRequest) { if (resumeRequest > 0) paused = false }
+    com.lambrk.android.core.media.KeepPlaying(player, wanted = playWhenReady && !paused, whilePaused = playWhilePaused)
     LaunchedEffect(muted) { player.volume = if (muted) 0f else 1f }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -383,12 +431,21 @@ fun VideoPlayer(
             view.apply {
                 layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 useController = false // controls are drawn in Compose, see VideoControls
+                if (cornerRadius.value > 0f) {
+                    val radius = cornerRadius.value * resources.displayMetrics.density
+                    outlineProvider = object : android.view.ViewOutlineProvider() {
+                        override fun getOutline(view: android.view.View, outline: android.graphics.Outline) =
+                            outline.setRoundRect(0, 0, view.width, view.height, radius)
+                    }
+                    clipToOutline = true
+                }
                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                 this.player = player
             }
         },
         update = {
             it.player = player
+            it.resizeMode = if (stretched) AspectRatioFrameLayout.RESIZE_MODE_FILL else AspectRatioFrameLayout.RESIZE_MODE_FIT
             // The view itself is moved: a graphics layer doesn't carry a video surface with it.
             if (zoom != null) {
                 it.scaleX = zoom.scale
@@ -398,6 +455,11 @@ fun VideoPlayer(
             }
         },
     )
-    if (showControls) VideoControls(player, paused, onPausedChange = { paused = it })
+    if (showControls) VideoControls(
+        player, paused, onPausedChange = { paused = it }, seekBarOnEdge = seekBarOnEdge,
+        fullscreen = fullscreen, onToggleFullscreen = onToggleFullscreen,
+        stretched = stretched, onToggleStretch = onToggleStretch,
+        onPrevious = onPrevious, onNext = onNext, onControlsShown = onControlsShown,
+    )
     }
 }

@@ -23,7 +23,7 @@ sealed interface GoogleSignInResult {
 suspend fun requestGoogleIdToken(activityContext: Context): GoogleSignInResult {
     val clientId = AppConfig.GOOGLE_WEB_CLIENT_ID
     if (clientId.isBlank()) {
-        return GoogleSignInResult.Failure("Google sign-in isn't configured. Add lambrk.googleWebClientId to local.properties.")
+        return GoogleSignInResult.Failure("Google sign-in isn't available right now. Please sign in another way.")
     }
     val option = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
     val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
@@ -32,11 +32,11 @@ suspend fun requestGoogleIdToken(activityContext: Context): GoogleSignInResult {
         if (credential is CustomCredential && credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
             GoogleSignInResult.Success(GoogleIdTokenCredential.createFrom(credential.data).idToken)
         } else {
-            GoogleSignInResult.Failure("Unexpected credential type")
+            GoogleSignInResult.Failure(com.lambrk.android.core.common.UserMessages.SIGN_IN_FAILED)
         }
     } catch (e: GetCredentialCancellationException) {
         GoogleSignInResult.Cancelled
     } catch (e: GetCredentialException) {
-        GoogleSignInResult.Failure(e.message ?: "Google sign-in failed")
+        GoogleSignInResult.Failure(com.lambrk.android.core.common.UserMessages.SIGN_IN_FAILED)
     }
 }

@@ -3,6 +3,7 @@ package com.lambrk.android.core.upload
 import android.content.Context
 import android.net.Uri
 import android.webkit.MimeTypeMap
+import com.lambrk.android.domain.model.VideoDetails
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,6 +37,8 @@ data class Draft(
     val lastError: String? = null,
     /** User who made it; null for drafts saved before multiple accounts. */
     val ownerId: String? = null,
+    /** Title, category and tags from the video upload screen. */
+    val video: VideoDetails? = null,
 )
 
 @Singleton
@@ -56,7 +59,7 @@ class DraftStore @Inject constructor(
     fun get(id: String): Draft? = _drafts.value.firstOrNull { it.id == id }
 
     /** Copies the picked files next to the draft so they stay readable (picker permissions expire). */
-    fun create(kind: String, caption: String, communityId: String?, communityName: String?, uris: List<Uri>, ownerId: String?): Draft {
+    fun create(kind: String, caption: String, communityId: String?, communityName: String?, uris: List<Uri>, ownerId: String?, video: VideoDetails? = null): Draft {
         val id = UUID.randomUUID().toString()
         val d = dir(id).apply { mkdirs() }
         val media = uris.mapIndexed { i, uri ->
@@ -64,10 +67,10 @@ class DraftStore @Inject constructor(
             val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: if (mime.startsWith("video/")) "mp4" else "jpg"
             val name = "$i.$ext"
             context.contentResolver.openInputStream(uri)?.use { input -> File(d, name).outputStream().use { input.copyTo(it) } }
-                ?: throw java.io.IOException("Can't read the selected file")
+                ?: throw com.lambrk.android.core.common.AppException("We couldn't read the selected file. Please choose it again.")
             DraftMedia(name, mime.startsWith("video/"))
         }
-        val draft = Draft(id, kind, caption, communityId, communityName, media, ownerId = ownerId)
+        val draft = Draft(id, kind, caption, communityId, communityName, media, ownerId = ownerId, video = video)
         save(draft)
         return draft
     }

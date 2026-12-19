@@ -47,6 +47,7 @@ class AuthRepositoryImpl @Inject constructor(
     private val accounts: AccountStore,
     private val tokenService: TokenService,
     private val push: PushRegistrar,
+    private val offline: com.lambrk.android.core.offline.OfflineStore,
 ) : AuthRepository {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -102,6 +103,7 @@ class AuthRepositoryImpl @Inject constructor(
         accounts.remove(userId)
         accounts.setDeclined(userId, true)
         val refresh = account.refreshToken
+        if (session.currentUser?.id != userId) offline.forget(userId)
         // The active session shares these tokens, so only revoke logins that aren't in use.
         if (refresh != null && session.currentUser?.id != userId) {
             withContext(Dispatchers.IO) { tokenService.revoke(account.accessToken, refresh) }
@@ -116,6 +118,7 @@ class AuthRepositoryImpl @Inject constructor(
             // A login that wasn't saved can't be returned to, so don't leave it valid.
             if (previous != null && accounts.find(previous.user.id) == null) {
                 withContext(Dispatchers.IO) { tokenService.revoke(previous.accessToken, previous.refreshToken) }
+                offline.forget(previous.user.id)
             }
             firebaseAuth.signOut()
             // Signing out already cleared the cache; clearing again here would empty the feed on screen.
@@ -137,9 +140,9 @@ class AuthRepositoryImpl @Inject constructor(
      * Accounts need an email now: the server emails a code and the account is usable once it is entered
      * ([verifyEmail]). The server no longer generates a password or recovery key.
      */
-    override suspend fun register(username: String, email: String, password: String, displayName: String) = safeCall {
+    override suspend fun register(username: String, email: String, password: String, displayName: String, dateOfBirth: String) = safeCall {
         val sent = authApi.register(
-            NodeRegisterRequest(username.trim(), email.trim(), password, displayName.trim().ifBlank { null }),
+            NodeRegisterRequest(username.trim(), email.trim(), password, displayName.trim().ifBlank { null }, dateOfBirth),
         ).require()
         CodeSent(sent.email)
     }
@@ -183,9 +186,9 @@ class AuthRepositoryImpl @Inject constructor(
     override suspend fun signInWithGoogle(idToken: String) = safeCall {
         val credential = GoogleAuthProvider.getCredential(idToken, null)
         val firebaseUser = firebaseAuth.signInWithCredential(credential).await().user
-            ?: throw AppException("Google sign-in failed")
+            ?: throw AppException(com.lambrk.android.core.common.UserMessages.SIGN_IN_FAILED)
         val firebaseIdToken = firebaseUser.getIdToken(true).await().token
-            ?: throw AppException("Couldn't get a Firebase token")
+            ?: throw AppException(com.lambrk.android.core.common.UserMessages.SIGN_IN_FAILED)
         val res = authApi.google(NodeGoogleRequest(firebaseIdToken)).require()
         signIn(res.toLegacy())
         // Google accounts have no recovery key or password to set up, so there is no setup screen.
@@ -212,6 +215,7 @@ class AuthRepositoryImpl @Inject constructor(
         firebaseAuth.signOut()
         _emailStatus.value = null
         session.clear()
+        if (id != null) offline.forget(id)
         withContext(Dispatchers.IO) { db.clearAllTables() }
     }
 

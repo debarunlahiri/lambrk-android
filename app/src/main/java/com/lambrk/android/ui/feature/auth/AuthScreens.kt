@@ -1,5 +1,6 @@
 package com.lambrk.android.ui.feature.auth
 
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import com.lambrk.android.ui.components.Fa
 import android.graphics.BitmapFactory
@@ -242,6 +243,7 @@ fun AuthBottomSheet(
                         PasswordField("Password", s.password, vm::onPassword, onDone = vm::login, error = s.fieldErrors["password"])
                     } else if (s.step == 0) {
                         AuthField("Your name", s.name, vm::onName, capitalization = KeyboardCapitalization.Words)
+                        com.lambrk.android.ui.components.BirthDateField(s.dateOfBirth, vm::onDateOfBirth)
                         AuthField(
                             label = "Bio (optional)",
                             capitalization = KeyboardCapitalization.Sentences,
@@ -270,6 +272,7 @@ fun AuthBottomSheet(
                         }
                         AuthField("Email", s.regEmail, vm::onRegEmail, keyboardType = KeyboardType.Email, supporting = "We'll send a code to confirm it")
                         PasswordField("Password", s.regPassword, vm::onRegPassword, onDone = vm::register, error = null)
+                        AgreeToRules()
                     }
                 }
             }
@@ -289,6 +292,21 @@ fun AuthBottomSheet(
             }
         }
     }
+}
+
+/** What creating an account agrees to, each a tap away. */
+@Composable
+private fun AgreeToRules() {
+    var open by remember { mutableStateOf<com.lambrk.android.ui.feature.safety.LegalPage?>(null) }
+    Text("By creating an account you agree to these:", style = MaterialTheme.typography.bodySmall)
+    com.lambrk.android.ui.feature.safety.LegalPage.entries.forEach { page ->
+        Text(
+            page.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold,
+            textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+            modifier = Modifier.clickable { open = page }.padding(vertical = 2.dp),
+        )
+    }
+    open?.let { page -> com.lambrk.android.ui.feature.safety.LegalDialog(page) { open = null } }
 }
 
 // ─── Email code step ───

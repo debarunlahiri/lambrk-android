@@ -1,5 +1,8 @@
 package com.lambrk.android.core.common
 
+import com.google.firebase.FirebaseException
+import com.google.firebase.FirebaseNetworkException
+import com.lambrk.android.core.crash.CrashReporter
 import com.lambrk.android.core.network.dto.ApiErrorDto
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
@@ -42,27 +45,27 @@ fun Throwable.toAppException(): AppException = when (this) {
         AppException(
             message = if (code() == 429) {
                 // Only uploads and failed sign-ins are limited; the gateway says which one.
-                raw?.let(::nodeErrorMessage) ?: when {
+                raw?.let(::nodeErrorMessage)?.let { UserMessages.forStatus(429, it) } ?: when {
                     retryAfter == null -> "You're going a bit fast. Please wait a moment and try again."
                     retryAfter < 60 -> "You're going a bit fast. Try again in $retryAfter seconds."
                     else -> "You're going a bit fast. Try again in ${(retryAfter + 59) / 60} minutes."
                 }
-            } else raw?.let(::nodeErrorMessage) ?: parsed?.detail ?: parsed?.message ?: when (code()) {
-                401 -> "Please sign in to continue."
-                403 -> "You don't have permission to do that."
-                404 -> "Not found."
-                429 -> "Too many requests. Please wait a moment."
-                503 -> "The server is starting up. Try again in a moment."
-                else -> "Request failed (HTTP ${code()})."
-            },
+            } else UserMessages.forStatus(code(), raw?.let(::nodeErrorMessage) ?: parsed?.detail ?: parsed?.message),
             status = code(),
             fieldErrors = parsed?.fieldErrors.orEmpty(),
             code = raw?.let(::nodeErrorCode),
             extras = raw?.let(::nodeErrorExtras).orEmpty(),
         )
     }
-    is IOException -> AppException("Cannot connect to server. Please check your connection or try again later.")
-    else -> AppException(message ?: "An unexpected error occurred. Please try again.")
+    is IOException -> AppException(UserMessages.forConnection(this))
+    // Sign-in by Google runs through Firebase, whose own errors are for developers.
+    is FirebaseNetworkException -> AppException(UserMessages.OFFLINE)
+    is FirebaseException -> AppException(UserMessages.SIGN_IN_FAILED)
+    else -> {
+        // Nobody planned for this one: record it, and say nothing about the insides.
+        CrashReporter.recordNonFatal(this)
+        AppException(UserMessages.GENERIC)
+    }
 }
 
 /** Node backend errors: `{ success: false, error: "msg" }` or `{ error: { message } }`. */

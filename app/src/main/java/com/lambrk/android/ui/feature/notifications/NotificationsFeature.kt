@@ -327,7 +327,7 @@ private fun NotificationRow(row: NotifRow, onClick: () -> Unit, onProfile: (Stri
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Faces(row)
+            Faces(row, onProfile)
             Spacer(Modifier.width(14.dp))
             Text(
                 rowText(row), style = MaterialTheme.typography.bodyMedium,
@@ -343,7 +343,7 @@ private fun NotificationRow(row: NotifRow, onClick: () -> Unit, onProfile: (Stri
 
 /** One face, or two overlapping when several people did it, with a badge for what they did. */
 @Composable
-private fun Faces(row: NotifRow) {
+private fun Faces(row: NotifRow, onProfile: (String) -> Unit) {
     val c = Lambrk.colors
     val n = row.head
     val actors = row.items.filter { it.actorUsername != null }.distinctBy { it.actorUsername }
@@ -352,12 +352,19 @@ private fun Faces(row: NotifRow) {
             actors.isEmpty() -> Box(Modifier.size(48.dp).align(Alignment.Center).clip(CircleShape).background(c.surface), contentAlignment = Alignment.Center) {
                 Icon(iconFor(n.type), null, tint = c.accent, modifier = Modifier.size(20.dp))
             }
-            actors.size == 1 -> Avatar(actors[0].actorAvatarUrl, actors[0].actorUsername!!.take(2).uppercase(), 52.dp, Modifier.align(Alignment.Center))
+            actors.size == 1 -> Avatar(
+                actors[0].actorAvatarUrl, actors[0].actorUsername!!.take(2).uppercase(), 52.dp,
+                Modifier.align(Alignment.Center).clip(CircleShape).clickable(onClickLabel = "View profile") { onProfile(actors[0].actorUsername!!) },
+            )
             else -> {
-                Avatar(actors[1].actorAvatarUrl, actors[1].actorUsername!!.take(2).uppercase(), 38.dp, Modifier.align(Alignment.TopStart))
+                Avatar(
+                    actors[1].actorAvatarUrl, actors[1].actorUsername!!.take(2).uppercase(), 38.dp,
+                    Modifier.align(Alignment.TopStart).clip(CircleShape).clickable(onClickLabel = "View profile") { onProfile(actors[1].actorUsername!!) },
+                )
                 Avatar(
                     actors[0].actorAvatarUrl, actors[0].actorUsername!!.take(2).uppercase(), 42.dp,
-                    Modifier.align(Alignment.BottomEnd).border(2.dp, c.background, CircleShape),
+                    Modifier.align(Alignment.BottomEnd).border(2.dp, c.background, CircleShape).clip(CircleShape)
+                        .clickable(onClickLabel = "View profile") { onProfile(actors[0].actorUsername!!) },
                 )
             }
         }

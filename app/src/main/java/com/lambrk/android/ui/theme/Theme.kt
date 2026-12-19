@@ -1,5 +1,8 @@
 package com.lambrk.android.ui.theme
 
+import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -14,6 +17,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
+import com.lambrk.android.core.datastore.DarkShade
 
 /** Web design tokens that Material3 doesn't have a slot for. */
 @Immutable
@@ -53,12 +57,19 @@ object Lambrk {
     val colors: LambrkColors @Composable get() = LocalLambrkColors.current
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LambrkTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    darkShade: DarkShade = DarkShade.BLACK,
     content: @Composable () -> Unit,
 ) {
-    val c = if (darkTheme) DarkLambrk else LightLambrk
+    val c = if (darkTheme) {
+        DarkLambrk.copy(
+            background = Color(darkShade.background), card = Color(darkShade.card), surface = Color(darkShade.surface),
+            border = Color(darkShade.border), muted = Color(darkShade.muted),
+        )
+    } else LightLambrk
     val scheme = if (darkTheme) {
         darkColorScheme(
             primary = c.accent, onPrimary = c.onAccent, secondary = c.accent2, onSecondary = c.onAccent,
@@ -77,6 +88,9 @@ fun LambrkTheme(
         )
     }
     CompositionLocalProvider(LocalLambrkColors provides c) {
-        MaterialTheme(colorScheme = scheme, typography = Typography, shapes = LambrkShapes, content = content)
+        // Expressive: components spring and overshoot a little instead of easing to a stop.
+        MaterialExpressiveTheme(
+            colorScheme = scheme, motionScheme = MotionScheme.expressive(), typography = Typography, shapes = LambrkShapes, content = content,
+        )
     }
 }

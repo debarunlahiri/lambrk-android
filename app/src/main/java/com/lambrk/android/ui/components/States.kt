@@ -1,5 +1,7 @@
 package com.lambrk.android.ui.components
 
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.Refresh
@@ -12,10 +14,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lambrk.android.ui.theme.Lambrk
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LoadingState(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(color = Lambrk.colors.accent)
+        // The shape-shifting loader of Material 3 Expressive.
+        LoadingIndicator(color = Lambrk.colors.accent)
     }
 }
 

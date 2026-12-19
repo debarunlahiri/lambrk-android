@@ -1,5 +1,8 @@
 package com.lambrk.android.ui.feature.messages
 
+import androidx.compose.ui.text.style.TextAlign
+import com.lambrk.android.domain.model.MessageType
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.background
@@ -42,6 +45,7 @@ import com.lambrk.android.ui.util.timeAgo
 @Composable
 fun MessagesScreen(nav: AppNavigator, vm: ConversationsViewModel = hiltViewModel()) {
     val list by vm.conversations.collectAsStateWithLifecycle()
+    val offline by vm.offline.collectAsStateWithLifecycle()
     val s by vm.state.collectAsStateWithLifecycle()
     val c = Lambrk.colors
     var newChat by rememberSaveable { mutableStateOf(false) }
@@ -111,6 +115,7 @@ fun MessagesScreen(nav: AppNavigator, vm: ConversationsViewModel = hiltViewModel
                         }
                     }
                 }
+                if (offline) item { OfflineNote() }
                 when {
                     s.loading && list.isEmpty() -> item { LoadingState() }
                     s.error != null && list.isEmpty() -> item { ErrorState(s.error!!, vm::refresh) }
@@ -138,30 +143,33 @@ fun MessagesScreen(nav: AppNavigator, vm: ConversationsViewModel = hiltViewModel
     }
 }
 
+/** Says that what follows is the copy on the phone. */
+@Composable
+internal fun OfflineNote() {
+    Text(
+        "Offline. Showing saved messages.", style = MaterialTheme.typography.labelMedium, color = Lambrk.colors.muted,
+        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+    )
+}
+
 private enum class InboxFilter(val label: String) { ALL("All"), UNREAD("Unread"), GROUPS("Groups") }
 
 @Composable
 private fun ConversationRow(conv: Conversation, typing: List<String>, onClick: () -> Unit) {
+    val openProfile = LocalOpenProfile.current
     val c = Lambrk.colors
     val unread = conv.unreadCount > 0
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (conv.isGroup && conv.iconUrl != null) {
-            Avatar(conv.iconUrl, conv.title.take(2).uppercase(), 56.dp)
-        } else if (conv.isGroup) {
-            // Two faces overlapping say "group" at a glance.
-            Box(Modifier.size(56.dp)) {
-                conv.members.getOrNull(1)?.let { UserAvatar(it, 38.dp, Modifier.align(Alignment.TopEnd)) }
-                conv.members.getOrNull(0)?.let {
-                    UserAvatar(it, 40.dp, Modifier.align(Alignment.BottomStart).border(2.dp, c.background, CircleShape))
-                }
-            }
+        if (conv.isGroup) {
+            GroupAvatar(conv.iconUrl, conv.members, conv.title, 56.dp)
         } else {
             Avatar(
                 conv.members.firstOrNull()?.avatarUrl, conv.title.take(2).uppercase(), 56.dp,
-                Modifier.onlineDot(conv.members.firstOrNull()?.online == true),
+                Modifier.onlineDot(conv.members.firstOrNull()?.online == true).clip(CircleShape)
+                    .clickable(onClickLabel = "View profile") { conv.members.firstOrNull()?.let { openProfile(it.username) } },
             )
         }
         Spacer(Modifier.width(14.dp))
@@ -183,10 +191,24 @@ private fun ConversationRow(conv: Conversation, typing: List<String>, onClick: (
                     else -> "${who[0]} and ${who.size - 1} others are typing…"
                 }
                 Text(line, style = MaterialTheme.typography.bodyMedium, color = c.success, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            } else Text(
-                preview, style = MaterialTheme.typography.bodyMedium, color = if (unread) c.foreground else c.muted,
-                fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            } else Row(verticalAlignment = Alignment.CenterVertically) {
+                val icon = when (conv.lastMessageType) {
+                    MessageType.IMAGE -> Fa.Images
+                    MessageType.GIF -> Fa.FileImage
+                    MessageType.VIDEO -> Fa.Video
+                    MessageType.FILE -> Fa.Folder
+                    MessageType.LOCATION, MessageType.LIVE_LOCATION -> Fa.MapPin
+                    MessageType.TEXT, null -> null
+                }
+                if (icon != null) {
+                    Icon(icon, null, tint = if (unread) c.foreground else c.muted, modifier = Modifier.size(13.dp))
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(
+                    preview, style = MaterialTheme.typography.bodyMedium, color = if (unread) c.foreground else c.muted,
+                    fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
             val other = conv.members.firstOrNull().takeUnless { conv.isGroup }
             presence(other?.online == true, other?.lastSeenAt)?.let {
                 Text(it, style = MaterialTheme.typography.labelSmall, color = if (other?.online == true) c.success else c.muted, maxLines = 1)

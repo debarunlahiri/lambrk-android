@@ -1,5 +1,9 @@
 package com.lambrk.android.ui.feature.messages
 
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.IconButton
+import com.lambrk.android.core.download.isDownloadable
+import androidx.navigation.toRoute
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -67,6 +71,8 @@ fun NavGraphBuilder.chatDetailScreens(nav: AppNavigator) {
     composable<ChatCommunityRoute> { ChatCommunityScreen(nav, chatViewModel(nav)) }
     composable<ChatReportRoute> { ChatReportScreen(nav, chatViewModel(nav)) }
     composable<ChatRequestsRoute> { ChatRequestsScreen(nav, chatViewModel(nav)) }
+    composable<ChatLocationRoute> { LocationScreen(nav, chatViewModel(nav), it.toRoute<ChatLocationRoute>().messageId) }
+    composable<com.lambrk.android.ui.navigation.ChatEncryptionRoute> { EncryptionScreen(nav) }
 }
 
 @Composable
@@ -135,13 +141,15 @@ private fun ChatDetailsScreen(nav: AppNavigator, vm: ChatViewModel) {
             Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(contentAlignment = Alignment.Center) {
                     // A tap shows the picture; a group with none offers to set one.
-                    Avatar(
+                    if (s.isGroup && picture == null) GroupAvatar(
+                        null, s.members, s.title, 112.dp,
+                        Modifier.clickable(enabled = !s.savingGroup, onClickLabel = "Change group icon") { chooseIcon() },
+                    ) else Avatar(
                         picture, s.title.take(2).uppercase(), 112.dp,
                         Modifier
                             .onlineDot(!s.isGroup && person?.online == true)
                             .then(
                                 if (picture != null) Modifier.clip(CircleShape).clickable(onClickLabel = "View picture") { viewingPicture = true }
-                                else if (s.isGroup) Modifier.clip(CircleShape).clickable(enabled = !s.savingGroup, onClickLabel = "Change group icon") { chooseIcon() }
                                 else Modifier,
                             ),
                     )
@@ -156,7 +164,10 @@ private fun ChatDetailsScreen(nav: AppNavigator, vm: ChatViewModel) {
                 Spacer(Modifier.height(14.dp))
                 Row(
                     Modifier.clip(RoundedCornerShape(12.dp))
-                        .then(if (s.isGroup) Modifier.clickable(onClickLabel = "Change group name") { nav.open(ChatRenameRoute) } else Modifier)
+                        .then(
+                            if (s.isGroup) Modifier.clickable(onClickLabel = "Change group name") { nav.open(ChatRenameRoute) }
+                            else Modifier.clickable(onClickLabel = "View profile") { nav.user(s.title) },
+                        )
                         .padding(horizontal = 8.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -174,6 +185,22 @@ private fun ChatDetailsScreen(nav: AppNavigator, vm: ChatViewModel) {
                 Text(if (s.isGroup) "Group · ${s.members.size + 1} members" else "@${s.title}", color = c.muted, style = MaterialTheme.typography.bodyMedium)
                 presence(!s.isGroup && person?.online == true, person?.lastSeenAt.takeUnless { s.isGroup })?.let {
                     Text(it, color = if (person?.online == true) c.success else c.muted, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+
+            s.conversationId?.let { id ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface)
+                        .clickable { nav.open(com.lambrk.android.ui.navigation.ChatEncryptionRoute(id)) }.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Fa.Lock, null, tint = if (s.encrypted) c.success else c.muted, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("End-to-end encryption", fontWeight = FontWeight.SemiBold)
+                        Text(if (s.encrypted) "On" else "Off", color = c.muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Icon(Fa.ChevronRight, null, tint = c.muted, modifier = Modifier.size(14.dp))
                 }
             }
 
@@ -462,6 +489,9 @@ private fun ChatMediaScreen(nav: AppNavigator, vm: ChatViewModel) {
     var viewing by rememberSaveable { mutableStateOf<Int?>(null) }
     CollectEvents(vm.events, nav)
     LaunchedEffect(Unit) { vm.loadShared() }
+    val saved by vm.savedFiles.collectAsStateWithLifecycle()
+    val saving by vm.savingFiles.collectAsStateWithLifecycle()
+    val download = rememberDownloader(vm::download)
     val gallery = s.shared.orEmpty().filter { it.type == MessageType.IMAGE || it.type == MessageType.GIF || it.type == MessageType.VIDEO }
     // A downloaded document goes to whatever can open it.
     LaunchedEffect(s.opened) {
@@ -479,28 +509,50 @@ private fun ChatMediaScreen(nav: AppNavigator, vm: ChatViewModel) {
             else if (shared.isEmpty()) item { Text("Nothing has been shared yet.", color = c.muted, modifier = Modifier.padding(16.dp)) }
             else {
                 val files = shared.filterNot { it in gallery }
+                // Only what other people sent: your own files are already yours.
+                val all = shared.filter { it.isDownloadable && it.senderUsername != vm.me }
+                if (all.isNotEmpty()) item { DownloadFooter(all, saved, saving, c.foreground, download) }
                 items(gallery.chunked(3)) { line ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 1.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         line.forEach { m ->
                             val tile = Modifier.weight(1f).aspectRatio(1f).clickable { viewing = gallery.indexOf(m) }
-                            if (m.type == MessageType.VIDEO) {
-                                // Chat videos have no cover picture.
-                                Box(tile.background(c.surface), contentAlignment = Alignment.Center) {
-                                    Icon(Fa.Play, "Video", tint = c.foreground, modifier = Modifier.size(28.dp))
+                            Box(tile, contentAlignment = Alignment.Center) {
+                                if (m.type == MessageType.VIDEO) {
+                                    // Chat videos have no cover picture.
+                                    Box(Modifier.fillMaxSize().background(c.surface), contentAlignment = Alignment.Center) {
+                                        Icon(Fa.Play, "Video", tint = c.foreground, modifier = Modifier.size(28.dp))
+                                    }
+                                } else {
+                                    AsyncImage(m.attachmentUrl, m.fileName, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                 }
-                            } else {
-                                AsyncImage(m.attachmentUrl, m.fileName, contentScale = ContentScale.Crop, modifier = tile)
+                                // Gone once the file is on the phone.
+                                if (m.senderUsername != vm.me && m.id !in saved) {
+                                    Box(
+                                        Modifier.align(Alignment.BottomEnd).padding(6.dp).size(32.dp).background(c.background.copy(alpha = 0.85f), CircleShape)
+                                            .clickable(onClickLabel = "Download") { download(listOf(m)) },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (m.id in saving) CircularProgressIndicator(Modifier.size(14.dp), color = c.foreground, strokeWidth = 2.dp)
+                                        else Icon(Fa.Download, "Download", tint = c.foreground, modifier = Modifier.size(14.dp))
+                                    }
+                                }
                             }
                         }
                         repeat(3 - line.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
                 items(files, key = { it.id }) { m ->
-                    SheetRow(
-                        Fa.Folder,
-                        m.fileName ?: "File",
-                        trailing = fileSize(m.fileSize),
-                    ) { vm.open(m) }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) {
+                            SheetRow(
+                                Fa.Folder,
+                                m.fileName ?: "File",
+                                trailing = fileSize(m.fileSize),
+                            ) { vm.open(m) }
+                        }
+                        if (m.id in saving) CircularProgressIndicator(Modifier.padding(12.dp).size(16.dp), color = c.foreground, strokeWidth = 2.dp)
+                        else if (m.senderUsername != vm.me && m.id !in saved) IconButton(onClick = { download(listOf(m)) }) { Icon(Fa.Download, "Download", Modifier.size(16.dp)) }
+                    }
                 }
             }
         }
@@ -576,7 +628,7 @@ private fun ChatReportScreen(nav: AppNavigator, vm: ChatViewModel) {
     Scaffold(topBar = { LambrkTopBar(if (s.isGroup) "Report group" else "Report chat", onBack = nav::back) }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
             Text(
-                "Why are you reporting this? Your report is anonymous. If someone is in immediate danger, call local emergency services.",
+                "Why are you reporting this? Your report is anonymous. A child safety report from an encrypted chat also sends us its latest messages so we can act. If someone is in immediate danger, call local emergency services.",
                 color = Lambrk.colors.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(8.dp),
             )
             ReportReasons.forEach { reason -> SheetRow(Fa.Shield, reason) { chosen = reason } }

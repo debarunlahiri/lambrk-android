@@ -97,6 +97,12 @@ import com.lambrk.android.domain.model.User
 import com.lambrk.android.domain.repository.AuthRepository
 import com.lambrk.android.ui.base.LocalSnackbar
 import com.lambrk.android.ui.components.LocalSharePost
+import com.lambrk.android.ui.components.LocalShareItem
+import com.lambrk.android.ui.components.LocalWatchVideo
+import com.lambrk.android.ui.feature.watch.MiniPlayer
+import com.lambrk.android.ui.feature.watch.VideoWatchScreen
+import com.lambrk.android.ui.feature.watch.miniVideo
+import com.lambrk.android.ui.navigation.VideoWatchRoute
 import com.lambrk.android.ui.components.LocalShareProfile
 import com.lambrk.android.ui.feature.share.ShareItem
 import com.lambrk.android.ui.feature.share.toShareItem
@@ -183,7 +189,15 @@ fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewMode
     val unreadMessages by vm.unreadMessages.collectAsStateWithLifecycle()
     val entry by controller.currentBackStackEntryAsState()
     val destination = entry?.destination
+    // A closing story is still on screen for a moment; the bottom bar coming back then would squash it.
+    val onScreen by controller.visibleEntries.collectAsStateWithLifecycle()
+    val storyOnScreen = onScreen.any { it.destination.hasRoute<com.lambrk.android.ui.navigation.StoryViewerRoute>() }
     var barsHidden by remember { mutableStateOf(false) }
+    // Which screen a crash report should name: the route, without its arguments.
+    LaunchedEffect(destination?.route) {
+        com.lambrk.android.core.crash.CrashReporter.screen =
+            destination?.route?.substringBefore('/')?.substringBefore('?')?.substringAfterLast('.')
+    }
     // Every screen starts with its bars showing.
     LaunchedEffect(destination?.id) { barsHidden = false }
     val snackbar = remember { SnackbarHostState() }
@@ -203,6 +217,16 @@ fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewMode
                 Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
             )
         }
+    }
+
+    // A lambrk.com link opened from outside. Signed out, it still shows what is public.
+    val linked by com.lambrk.android.core.links.WebLinks.target.collectAsStateWithLifecycle()
+    LaunchedEffect(linked) {
+        when (val target = linked ?: return@LaunchedEffect) {
+            is com.lambrk.android.core.links.WebTarget.Post -> nav.post(target.idOrCode)
+            is com.lambrk.android.core.links.WebTarget.Profile -> nav.user(target.username)
+        }
+        com.lambrk.android.core.links.WebLinks.done()
     }
 
     // A tapped notification, once its account is the one signed in.
@@ -261,11 +285,28 @@ fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewMode
     CompositionLocalProvider(
         LocalSnackbar provides snackbar,
         LocalSharePost provides { post -> sharing = post.toShareItem() },
+        LocalShareItem provides { item -> sharing = item },
+        com.lambrk.android.ui.components.LocalOpenProfile provides { username -> nav.user(username) },
+        LocalWatchVideo provides { postId, media -> nav.open(VideoWatchRoute(postId, media)) },
         LocalShareProfile provides { profile -> sharing = profile.toShareItem() },
+        // Lists don't start videos of their own over the one in the mini player.
+        com.lambrk.android.ui.components.LocalVideoAutoplay provides
+            (com.lambrk.android.ui.components.LocalVideoAutoplay.current && miniVideo == null),
     ) {
+        // The drawer belongs to Home. When the window changes size (picture-in-picture, rotation) it
+        // can be left showing, so anywhere else it is shut again.
+        val window = androidx.compose.ui.platform.LocalConfiguration.current
+        LaunchedEffect(destination?.id, window.screenWidthDp, window.screenHeightDp) {
+            if (destination == null || destination.hasRoute<HomeRoute>()) return@LaunchedEffect
+            // Once the new size has been laid out.
+            repeat(2) { androidx.compose.runtime.withFrameNanos {} }
+            drawer.snapTo(androidx.compose.material3.DrawerValue.Closed)
+        }
+        Box(Modifier.fillMaxSize()) {
         ModalNavigationDrawer(
             drawerState = drawer,
-            gesturesEnabled = destination?.hasRoute<HomeRoute>() == true || drawer.isOpen,
+            gesturesEnabled = destination?.hasRoute<HomeRoute>() == true ||
+                (drawer.isOpen && destination?.hasRoute<VideoWatchRoute>() != true),
             drawerContent = {
                 AppDrawer(user, unreadMessages) { route ->
                     scope.launch { drawer.close() }
@@ -280,14 +321,14 @@ fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewMode
                 snackbarHost = {
                     // With the bottom bar showing, the Scaffold already lifts the snackbar above it (and the system
                     // bar). Without it, nothing does, so keep it clear of the system navigation bar here.
-                    val barShown = destination.isTopLevel() && !barsHidden
+                    val barShown = destination.isTopLevel() && !barsHidden && !storyOnScreen
                     LambrkSnackbarHost(snackbar, if (barShown) Modifier else Modifier.navigationBarsPadding())
                 },
                 bottomBar = {
                     // Shown on top-level tabs only. No slide: up/down motion is reserved for bottom sheets.
                     // The bar is held by its top edge as its space closes, so all of it slides down and back.
                     AnimatedVisibility(
-                        destination.isTopLevel() && !barsHidden,
+                        destination.isTopLevel() && !barsHidden && !storyOnScreen,
                         enter = expandVertically(barMotion(), expandFrom = Alignment.Top),
                         exit = shrinkVertically(barMotion(), shrinkTowards = Alignment.Top),
                     ) {
@@ -344,11 +385,14 @@ fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewMode
                     composable<DiscoverRoute> { DiscoverScreen(nav) }
                     composable<SearchRoute> { SearchScreen(nav) }
                     composable<PostRoute> { PostDetailScreen(nav) }
+                    composable<com.lambrk.android.ui.navigation.AnalyticsRoute> { com.lambrk.android.ui.feature.analytics.AnalyticsScreen(nav) }
+                    composable<VideoWatchRoute> { entry -> entry.toRoute<VideoWatchRoute>().let { VideoWatchScreen(nav, it.media, it.fullScreen) } }
                     composable<ComposeRoute> { entry ->
                         // LoopMix gets its own Reels-style flow; posts and regular videos use the composer.
                         when (entry.toRoute<ComposeRoute>().kind) {
                             ComposeKind.LOOPMIX -> LoopMixUploadScreen(nav, user)
                             ComposeKind.STORY -> com.lambrk.android.ui.feature.stories.StoryCreateScreen(nav)
+                            ComposeKind.VIDEO -> com.lambrk.android.ui.feature.compose.VideoUploadScreen(nav)
                             else -> ComposeScreen(nav, user)
                         }
                     }
@@ -382,6 +426,14 @@ fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewMode
             }
             }
         }
+        MiniPlayer(
+            nav,
+            quiet = destination?.let {
+                it.hasRoute<LoopMixRoute>() || it.hasRoute<LoopMixPlayerRoute>() || it.hasRoute<ComposeRoute>() ||
+                    it.hasRoute<com.lambrk.android.ui.navigation.StoryViewerRoute>()
+            } == true,
+        )
+        }
 
         val savePrompt by accountsVm.savePrompt.collectAsStateWithLifecycle()
         savePrompt?.let { asking ->
@@ -392,6 +444,9 @@ fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewMode
         }
 
         sharing?.let { item -> ShareSheet(item, onDismiss = { sharing = null }) }
+
+        // No signed-in use until an adult's date of birth is on the account.
+        com.lambrk.android.ui.feature.safety.AgeGate()
 
         // Accounts from before email verification have a few days to confirm theirs.
         user?.let { com.lambrk.android.ui.feature.auth.VerifyEmailPrompt(it.id) }

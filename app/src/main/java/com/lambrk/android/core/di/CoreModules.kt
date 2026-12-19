@@ -62,9 +62,14 @@ object NetworkModule {
         tokenAuthenticator: TokenAuthenticator,
         chuckerInterceptor: ChuckerInterceptor,
         rateLimitInterceptor: com.lambrk.android.core.network.RateLimitInterceptor,
+        offlineStore: com.lambrk.android.core.offline.OfflineStore,
     ): OkHttpClient = OkHttpClient.Builder()
         .addInterceptor(rateLimitInterceptor)
         .addInterceptor(authInterceptor)
+        // Encrypted chat attachments are opened here, for pictures and downloads alike.
+        .addInterceptor(com.lambrk.android.core.crypto.E2eeFiles)
+        // After the line above, so saved attachments are the locked bytes.
+        .addInterceptor(offlineStore)
         // After auth so the final request is recorded. Only API calls: the same client loads every image and video
         // (Coil), and copying those bodies into the inspector's database made scrolling stutter in debug builds.
         .addInterceptor { chain ->
@@ -91,6 +96,11 @@ object NetworkModule {
         .build()
 
     @Provides @Singleton fun authApi(r: Retrofit): AuthApi = r.create(AuthApi::class.java)
+    @Provides @Singleton fun crashApi(r: Retrofit): com.lambrk.android.core.network.api.CrashApi = r.create(com.lambrk.android.core.network.api.CrashApi::class.java)
+    @Provides @Singleton fun e2eeApi(r: Retrofit): com.lambrk.android.core.network.api.E2eeApi = r.create(com.lambrk.android.core.network.api.E2eeApi::class.java)
+    @Provides @Singleton fun ageApi(r: Retrofit): com.lambrk.android.core.network.api.AgeApi = r.create(com.lambrk.android.core.network.api.AgeApi::class.java)
+    @Provides @Singleton fun videoApi(r: Retrofit): com.lambrk.android.core.network.api.VideoApi = r.create(com.lambrk.android.core.network.api.VideoApi::class.java)
+    @Provides @Singleton fun linkApi(r: Retrofit): com.lambrk.android.core.network.api.LinkApi = r.create(com.lambrk.android.core.network.api.LinkApi::class.java)
     @Provides @Singleton fun postApi(r: Retrofit): PostApi = r.create(PostApi::class.java)
     @Provides @Singleton fun voteApi(r: Retrofit): VoteApi = r.create(VoteApi::class.java)
     @Provides @Singleton fun commentApi(r: Retrofit): CommentApi = r.create(CommentApi::class.java)

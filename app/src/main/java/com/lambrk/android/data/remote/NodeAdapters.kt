@@ -80,6 +80,11 @@ fun NodeCommunityDto.toLegacy() = CommunityDto(
 
 fun NodePostDto.toLegacy() = PostDto(
     id = id,
+    shortCode = shortCode,
+    viewCount = viewCount,
+    title = title,
+    categoryName = category?.name,
+    tags = tags,
     content = caption.orEmpty(),
     thumbnailUrl = absoluteUrl(thumbnailUrl),
     score = netScore,

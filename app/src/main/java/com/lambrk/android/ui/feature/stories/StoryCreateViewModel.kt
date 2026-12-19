@@ -135,7 +135,7 @@ class StoryCreateViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(sharing = false, error = e.message ?: "Couldn't prepare your story") }
+                _state.update { it.copy(sharing = false, error = (e as? com.lambrk.android.core.common.AppException)?.message ?: "We couldn't prepare your story. Please try again.") }
             }
         }
     }

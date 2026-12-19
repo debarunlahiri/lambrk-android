@@ -70,7 +70,7 @@ class UriUploader @Inject constructor(
         override fun contentType(): MediaType? = mimeType(uri)?.toMediaTypeOrNull()
         override fun contentLength(): Long = size(uri)
         override fun writeTo(sink: BufferedSink) {
-            val input = context.contentResolver.openInputStream(uri) ?: throw java.io.IOException("Can't read $uri")
+            val input = context.contentResolver.openInputStream(uri) ?: throw com.lambrk.android.core.common.AppException("We couldn't read the selected file. Please choose it again.")
             input.use { stream ->
                 val source = stream.source()
                 val buffer = okio.Buffer()
