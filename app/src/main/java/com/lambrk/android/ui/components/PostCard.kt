@@ -1,5 +1,8 @@
 package com.lambrk.android.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -18,6 +21,7 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,6 +65,12 @@ fun PostCard(
     if (Dismissed.hides(currentUserId, post)) return
     val c = Lambrk.colors
     val share = LocalSharePost.current
+    val seen = LocalPostSeen.current
+    // On screen for a moment, not flicked past: that's a view.
+    LaunchedEffect(post.id) {
+        delay(1_000)
+        seen(post.id)
+    }
     val watch = LocalWatchVideo.current
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -85,7 +95,7 @@ fun PostCard(
     val community = @Composable {
         post.community?.let { comm ->
             Text(
-                "r/${comm.name}", color = c.muted, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
+                "c/${comm.name}", color = c.muted, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.clickable { actions.onCommunity(comm.name) },
             )
         }
@@ -187,18 +197,24 @@ fun PostCard(
 
 @Composable
 private fun ActionButton(icon: ImageVector, label: String?, tint: androidx.compose.ui.graphics.Color, description: String, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val color by animateColorAsState(tint, label = "action")
+    // The solid icons are the "on" ones.
+    val on = icon == Fa.ThumbsUpSolid || icon == Fa.ThumbsDownSolid || icon == Fa.BookmarkSolid
     Row(
-        Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 9.dp),
+        Modifier.pressScale(source, 0.88f).clip(RoundedCornerShape(50)).clickable(source, LocalIndication.current, onClick = onClick).padding(horizontal = 8.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, description, tint = tint, modifier = Modifier.size(17.dp))
+        Icon(icon, description, tint = color, modifier = Modifier.popWhen(on).size(17.dp))
         if (label != null) {
             Spacer(Modifier.width(6.dp))
-            Text(label, color = tint, style = MaterialTheme.typography.labelMedium)
+            RollingText(label) { Text(it, color = color, style = MaterialTheme.typography.labelMedium) }
         }
     }
 }
 
+/** Told when a post has been on screen; provided by the app root, which knows which screen that is. */
+val LocalPostSeen = staticCompositionLocalOf<(String) -> Unit> { {} }
 /** Opens the share sheet; provided by the app root, which hosts it. */
 val LocalSharePost = staticCompositionLocalOf<(Post) -> Unit> { {} }
 /** The share sheet for a link that has been prepared already. */

@@ -37,6 +37,9 @@ class LambrkMessagingService : FirebaseMessagingService() {
     @Inject
     lateinit var auth: AuthRepository
 
+    @Inject
+    lateinit var linkWords: com.lambrk.android.data.repository.LinkWords
+
     override fun onNewToken(token: String) = registrar.register(token)
 
     override fun onMessageReceived(message: RemoteMessage) {
@@ -52,7 +55,10 @@ class LambrkMessagingService : FirebaseMessagingService() {
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
 
-        Notifications.show(this, readable(data))
+        val words = readable(data)
+        val text = words["text"]
+        // Already off the main thread; a shared link is named rather than shown.
+        Notifications.show(this, if (text == null) words else words + ("text" to runBlocking { linkWords.describe(text) }))
     }
 
     /**
@@ -78,7 +84,7 @@ class LambrkMessagingService : FirebaseMessagingService() {
             MessageType.FILE -> message.fileName ?: "Document"
             MessageType.LOCATION -> "Location"
             MessageType.LIVE_LOCATION -> "Live location"
-            else -> message.content
+            else -> runBlocking { linkWords.describe(message.content) }
         }
         return data + ("text" to text)
     }

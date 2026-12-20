@@ -303,7 +303,7 @@ private fun ShareStep(
             ShareRow(
                 icon = Fa.Users,
                 title = "Share to community",
-                value = community?.let { "r/${it.name}" } ?: "None",
+                value = community?.let { "c/${it.name}" } ?: "None",
                 onClick = { communitySheet = true },
             )
             HorizontalDivider(color = c.border)
@@ -346,7 +346,7 @@ private fun ShareStep(
             Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                 CommunityOption("No community", state.communityId == null) { onCommunity(null); communitySheet = false }
                 state.communities.forEach { comm ->
-                    CommunityOption("r/${comm.name}", state.communityId == comm.id) { onCommunity(comm.id); communitySheet = false }
+                    CommunityOption("c/${comm.name}", state.communityId == comm.id) { onCommunity(comm.id); communitySheet = false }
                 }
             }
         }

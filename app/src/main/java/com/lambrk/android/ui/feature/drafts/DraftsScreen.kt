@@ -61,7 +61,7 @@ fun DraftsScreen(nav: AppNavigator, vm: DraftsViewModel = hiltViewModel()) {
                 items(drafts, key = { it.id }) { d ->
                     val running = active.firstOrNull { it.draftId == d.id }
                     Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).padding(14.dp),
+                        Modifier.animateItem().fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {

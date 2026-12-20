@@ -1,5 +1,9 @@
 package com.lambrk.android.ui.components
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -40,12 +44,14 @@ fun Avatar(url: String?, initials: String, size: Dp = 40.dp, modifier: Modifier 
 /** A green dot on an avatar's lower right while that person is online; [ring] matches what is behind it. */
 @Composable
 fun Modifier.onlineDot(online: Boolean, ring: Color = MaterialTheme.colorScheme.background): Modifier {
-    if (!online) return this
+    val grown by animateFloatAsState(if (online) 1f else 0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy), label = "online")
     val dot = Lambrk.colors.success
     return drawWithContent {
         drawContent()
-        val radius = size.minDimension * 0.13f
-        val center = Offset(size.width - radius * 1.2f, size.height - radius * 1.2f)
+        if (grown <= 0f) return@drawWithContent
+        val full = size.minDimension * 0.13f
+        val radius = full * grown
+        val center = Offset(size.width - full * 1.2f, size.height - full * 1.2f)
         drawCircle(ring, radius * 1.4f, center)
         drawCircle(dot, radius, center)
     }

@@ -40,6 +40,9 @@ data class User(
     /** Only on people from chats: whether they are around now, and when they last were. */
     val online: Boolean = false,
     val lastSeenAt: String? = null,
+    /** Only on profiles: they have a story this person may watch, and one not yet watched. */
+    val hasStory: Boolean = false,
+    val storyUnseen: Boolean = false,
 ) {
     val initials: String
         get() = displayName.split(" ").filter { it.isNotBlank() }.take(2)

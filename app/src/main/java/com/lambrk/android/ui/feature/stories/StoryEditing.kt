@@ -4,6 +4,10 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import android.net.Uri
+import android.util.Log
+import androidx.compose.ui.platform.LocalContext
+import coil3.request.ImageRequest
+import coil3.request.allowHardware
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -55,10 +59,7 @@ fun MediaFrame(
     val change by rememberUpdatedState(onCrop)
     Box(Modifier.aspectRatio(aspect.coerceIn(0.2f, 5f))) {
         if (isVideo) StoryVideoPreview(media, filter, Modifier.fillMaxSize(), startMs, endMs)
-        else AsyncImage(
-            media, null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize(),
-            colorFilter = ColorFilter.colorMatrix(ColorMatrix(filter.colorMatrix())),
-        )
+        else StoryPhotoPreview(media, filter, Modifier.fillMaxSize())
         Canvas(
             Modifier.fillMaxSize().then(
                 if (onCrop == null) Modifier
@@ -143,6 +144,30 @@ fun MediaFrame(
                 }
             }
         }
+    }
+}
+
+/**
+ * The picked photo. It is decoded the way the upload decodes it (in ordinary memory, not on the graphics chip), and
+ * left untouched unless a filter is chosen. A photo that can't be drawn says so instead of leaving the frame black.
+ */
+@Composable
+private fun StoryPhotoPreview(media: Uri, filter: StoryFilter, modifier: Modifier) {
+    val context = LocalContext.current
+    var failed by remember(media) { mutableStateOf(false) }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        AsyncImage(
+            model = remember(media) { ImageRequest.Builder(context).data(media).allowHardware(false).build() },
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.fillMaxSize(),
+            colorFilter = if (filter == StoryFilter.ORIGINAL) null else ColorFilter.colorMatrix(ColorMatrix(filter.colorMatrix())),
+            onError = {
+                failed = true
+                Log.w("StoryPreview", "Couldn't draw the picked photo", it.result.throwable)
+            },
+        )
+        if (failed) Text("Couldn't show a preview of this photo", color = Color.White)
     }
 }
 

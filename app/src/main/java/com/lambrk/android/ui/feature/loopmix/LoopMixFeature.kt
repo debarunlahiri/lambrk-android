@@ -277,6 +277,14 @@ fun LoopMixScreen(nav: AppNavigator, vm: LoopMixViewModel = hiltViewModel()) {
     var moreFor by remember { mutableStateOf<Post?>(null) }
     val me by vm.currentUserId.collectAsStateWithLifecycle()
     LaunchedEffect(pager.currentPage, s.posts.size) { vm.onPageShown(pager.currentPage) }
+    val seen = com.lambrk.android.ui.components.LocalPostSeen.current
+    val showing = s.posts.getOrNull(pager.currentPage)?.id
+    LaunchedEffect(showing) {
+        if (showing != null) {
+            kotlinx.coroutines.delay(1_000)
+            seen(showing)
+        }
+    }
     // Back to the first loop when the filter changes.
     LaunchedEffect(s.type) { if (s.posts.isNotEmpty()) pager.scrollToPage(0) }
     // And after a refresh, but not merely on coming back to this screen.
@@ -853,7 +861,7 @@ private fun ReelCaption(post: Post, nav: AppNavigator, modifier: Modifier = Modi
             post.community?.let { community ->
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    "r/${community.name}",
+                    "c/${community.name}",
                     color = Color.White,
                     style = MaterialTheme.typography.labelMedium,
                     maxLines = 1,

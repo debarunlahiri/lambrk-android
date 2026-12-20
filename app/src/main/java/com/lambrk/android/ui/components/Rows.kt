@@ -67,7 +67,7 @@ fun CommunityRow(community: Community, onClick: () -> Unit, trailing: @Composabl
         Avatar(community.iconUrl, community.name.take(1).uppercase(), 44.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("r/${community.name}", fontWeight = FontWeight.Bold, maxLines = 1)
+            Text("c/${community.name}", fontWeight = FontWeight.Bold, maxLines = 1)
             Text(
                 "${compact(community.memberCount)} members" + (community.description?.let { " · $it" } ?: ""),
                 color = Lambrk.colors.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,

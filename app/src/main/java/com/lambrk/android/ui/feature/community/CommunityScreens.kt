@@ -70,7 +70,7 @@ fun CommunityScreen(nav: AppNavigator, vm: CommunityViewModel = hiltViewModel())
     }
 
     Scaffold(
-        topBar = { LambrkTopBar(s.community?.let { "r/${it.name}" } ?: "Community", onBack = nav::back) },
+        topBar = { LambrkTopBar(s.community?.let { "c/${it.name}" } ?: "Community", onBack = nav::back) },
         floatingActionButton = {
             // Only for people who may post here: the admin, or members when posting isn't restricted.
             val target = s.community?.takeIf { isAdmin || (it.isSubscribed && !it.isRestricted) }
@@ -106,7 +106,7 @@ fun CommunityScreen(nav: AppNavigator, vm: CommunityViewModel = hiltViewModel())
                         }
                         Column(Modifier.padding(horizontal = 16.dp).offset(y = (-16).dp)) {
                             Text(community.title, style = MaterialTheme.typography.headlineMedium)
-                            Text(if (isAdmin) "r/${community.name} · You're the admin" else "r/${community.name}", color = c.muted)
+                            Text(if (isAdmin) "c/${community.name} · You're the admin" else "c/${community.name}", color = c.muted)
                             community.description?.let { Spacer(Modifier.height(8.dp)); Text(it) }
                             val labels = listOfNotNull("18+".takeIf { community.isOver18 }, "Only the admin can post".takeIf { community.isRestricted })
                             if (labels.isNotEmpty()) {
@@ -157,8 +157,8 @@ fun CommunityScreen(nav: AppNavigator, vm: CommunityViewModel = hiltViewModel())
                         HorizontalDivider(color = c.border)
                     }
                 }
-                if (s.posts.isEmpty() && !s.loadingMore) item { EmptyState("Fresh community vibes", "No posts yet. Be the first to post in r/${community.name}", EmptyArt.Posts) }
-                items(s.posts, key = { it.id }) { p -> PostCard(p, me, nav.postActions(vm)) }
+                if (s.posts.isEmpty() && !s.loadingMore) item { EmptyState("Fresh community vibes", "No posts yet. Be the first to post in c/${community.name}", EmptyArt.Posts) }
+                items(s.posts, key = { it.id }) { p -> PostCard(p, me, nav.postActions(vm), Modifier.animateItem()) }
                 if (s.loadingMore) item { LoadingState() }
             }
         }
@@ -271,7 +271,7 @@ private fun CommunityForm(
             if (showName) {
                 OutlinedTextField(
                     s.name, { v -> update { it.copy(name = v.filter { ch -> ch.isLetterOrDigit() || ch == '_' }.take(21).lowercase()) } },
-                    label = { Text("Name") }, prefix = { Text("r/") }, singleLine = true,
+                    label = { Text("Name") }, prefix = { Text("c/") }, singleLine = true,
                     supportingText = { Text("3-21 characters. Letters, numbers, underscores.") },
                     isError = s.name.isNotEmpty() && !s.nameValid, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
                 )

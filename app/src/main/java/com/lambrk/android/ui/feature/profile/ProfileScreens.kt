@@ -1,5 +1,6 @@
 package com.lambrk.android.ui.feature.profile
 
+import androidx.compose.ui.graphics.Brush
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
@@ -63,6 +64,7 @@ fun ProfileScreen(nav: AppNavigator, showBack: Boolean, vm: ProfileViewModel = h
     CollectEvents(vm.events, nav)
     val grid = rememberLazyGridState()
     var tab by rememberSaveable { mutableStateOf(ProfileTab.POSTS) }
+    var menu by remember { mutableStateOf(false) }
 
     LifecycleResumeEffect(vm) {
         vm.onResume()
@@ -105,6 +107,7 @@ fun ProfileScreen(nav: AppNavigator, showBack: Boolean, vm: ProfileViewModel = h
                 },
                 actions = {
                     if (s.isMe) IconButton(onClick = { nav.open(SettingsRoute) }) { Icon(Fa.Menu, "Settings") }
+                    else if (s.user != null) IconButton(onClick = { menu = true }) { Icon(Fa.More, "More options", Modifier.size(20.dp)) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
@@ -112,6 +115,12 @@ fun ProfileScreen(nav: AppNavigator, showBack: Boolean, vm: ProfileViewModel = h
         contentWindowInsets = WindowInsets(0),
     ) { padding ->
         val user = s.user
+        if (user != null && !s.isMe) {
+            ProfileMenu(
+                user, open = menu, signedIn = me != null,
+                onDismiss = { menu = false }, onSignIn = { nav.open(com.lambrk.android.ui.navigation.LoginRoute) }, onChanged = vm::load,
+            )
+        }
         when {
             s.loading -> LoadingState(Modifier.padding(padding))
             user == null -> ErrorState(s.error ?: "User not found", vm::load, Modifier.padding(padding))
@@ -204,8 +213,15 @@ private fun ProfileHeader(
                     .size(106.dp)
                     .background(c.background, CircleShape)
                     .padding(4.dp)
-                    .border(3.dp, c.fill, CircleShape)
-                    .padding(5.dp),
+                    // A coloured ring while there is a story to watch; a tap on the picture opens it.
+                    .then(
+                        if (!user.hasStory) Modifier.border(3.dp, c.fill, CircleShape)
+                        else if (user.storyUnseen) Modifier.border(3.dp, Brush.linearGradient(listOf(Color(0xFF7C3AED), Color(0xFFDB2777))), CircleShape)
+                        else Modifier.border(3.dp, c.muted, CircleShape),
+                    )
+                    .padding(5.dp)
+                    .clip(CircleShape)
+                    .clickable(enabled = user.hasStory, onClickLabel = "View story") { nav.open(com.lambrk.android.ui.navigation.StoryViewerRoute(user.id)) },
                 contentAlignment = Alignment.Center,
             ) { UserAvatar(user, 82.dp) }
             Spacer(Modifier.width(14.dp))
@@ -315,7 +331,7 @@ private fun ProfileHeader(
         // Their own numbers, so only on their own profile.
         if (isMe) {
             Spacer(Modifier.height(8.dp))
-            ProfileButton("Video analytics", Modifier.fillMaxWidth()) { nav.open(com.lambrk.android.ui.navigation.AnalyticsRoute()) }
+            ProfileButton("Analytics", Modifier.fillMaxWidth()) { nav.open(com.lambrk.android.ui.navigation.AnalyticsRoute()) }
         }
         Spacer(Modifier.height(8.dp))
     }
@@ -464,7 +480,7 @@ fun SocialScreen(nav: AppNavigator, vm: SocialViewModel = hiltViewModel()) {
                         s.loading -> item { LoadingState() }
                         s.error != null && s.users.isEmpty() -> item { ErrorState(s.error!!, { vm.load(reset = true) }) }
                         s.users.isEmpty() -> item { EmptyState("It's a little lonely here", "No one to show yet. Connections will pop up here", EmptyArt.People) }
-                        else -> items(s.users, key = { it.id }) { u -> UserRow(u, { nav.user(u.username) }) }
+                        else -> items(s.users, key = { it.id }) { u -> Box(Modifier.animateItem()) { UserRow(u, { nav.user(u.username) }) } }
                     }
                 }
             }
@@ -550,33 +566,11 @@ fun EditProfileScreen(nav: AppNavigator, vm: EditProfileViewModel = hiltViewMode
                 OutlinedTextField(s.displayName, { v -> vm.update { it.copy(displayName = v.take(50)) } }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words), label = { Text("Display name") }, singleLine = true, shape = shape, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(s.bio, { v -> vm.update { it.copy(bio = v.take(160)) } }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), label = { Text("Bio") }, minLines = 3, shape = shape, modifier = Modifier.fillMaxWidth(),
                     supportingText = { Text("${s.bio.length}/160") })
-                OutlinedTextField(s.location, vm::onLocationChange, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words), label = { Text("Location") }, singleLine = true, shape = shape, modifier = Modifier.fillMaxWidth(),
-                    supportingText = s.placesError?.let { { Text(it) } })
-                if (s.places.isNotEmpty()) PlaceSuggestions(s.places, vm::onPlacePicked)
+                PlaceField("Location", s.location, vm::onPlacePicked)
                 OutlinedTextField(s.website, { v -> vm.update { it.copy(website = v.take(100)) } }, label = { Text("Website") }, singleLine = true, shape = shape, modifier = Modifier.fillMaxWidth())
                 s.error?.let { Text(it, color = c.error) }
             }
         }
-    }
-}
-
-/** Places matching what's typed in the location field. */
-@Composable
-private fun PlaceSuggestions(places: List<String>, onPick: (String) -> Unit) {
-    val c = Lambrk.colors
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface)) {
-        places.forEach { place ->
-            Row(
-                Modifier.fillMaxWidth().clickable { onPick(place) }.padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Fa.MapPin, null, tint = c.muted, modifier = Modifier.size(14.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(place, style = MaterialTheme.typography.bodyMedium, color = c.foreground)
-            }
-        }
-        // Google requires its name beside suggestions shown without a map.
-        Text("Google Maps", style = MaterialTheme.typography.labelSmall, color = c.muted, modifier = Modifier.align(Alignment.End).padding(end = 16.dp, bottom = 8.dp))
     }
 }
 

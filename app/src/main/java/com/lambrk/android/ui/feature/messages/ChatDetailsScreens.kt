@@ -1,5 +1,7 @@
 package com.lambrk.android.ui.feature.messages
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import com.lambrk.android.core.download.isDownloadable
@@ -125,6 +127,8 @@ private fun ChatDetailsScreen(nav: AppNavigator, vm: ChatViewModel) {
     var confirmClear by remember { mutableStateOf(false) }
     var confirmUnlink by remember { mutableStateOf(false) }
     var confirmLeave by remember { mutableStateOf(false) }
+    var confirmBlock by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { vm.loadBlocked() }
     val person = s.members.firstOrNull()
     val me = vm.myUser
     val iAmAdmin = me != null && me.id in s.adminIds
@@ -256,7 +260,7 @@ private fun ChatDetailsScreen(nav: AppNavigator, vm: ChatViewModel) {
             if (s.isGroup && (community != null || iAmAdmin)) Section {
                 Box(Modifier.padding(horizontal = 4.dp)) {
                     if (community == null) SheetRow(Fa.Hashtag, "Add to a community") { nav.open(ChatCommunityRoute) }
-                    else SheetRow(Fa.Hashtag, "r/${community.name}", trailing = "Community") { nav.community(community.name) }
+                    else SheetRow(Fa.Hashtag, "c/${community.name}", trailing = "Community") { nav.community(community.name) }
                 }
                 if (community != null && iAmAdmin) {
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = c.border)
@@ -267,6 +271,15 @@ private fun ChatDetailsScreen(nav: AppNavigator, vm: ChatViewModel) {
             Section {
                 Box(Modifier.padding(horizontal = 4.dp)) { SheetRow(Fa.Trash, "Clear chat", tint = c.error) { confirmClear = true } }
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = c.border)
+                if (!s.isGroup && person != null) {
+                    val blocked = person.id in s.blocked
+                    Box(Modifier.padding(horizontal = 4.dp)) {
+                        SheetRow(Fa.Lock, if (blocked) "Unblock @${person.username}" else "Block @${person.username}", tint = c.error) {
+                            if (blocked) vm.block(person, false) else confirmBlock = true
+                        }
+                    }
+                    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = c.border)
+                }
                 Box(Modifier.padding(horizontal = 4.dp)) {
                     SheetRow(Fa.Shield, if (s.isGroup) "Report group" else "Report @${s.title}", tint = c.error) { nav.open(ChatReportRoute) }
                 }
@@ -280,6 +293,10 @@ private fun ChatDetailsScreen(nav: AppNavigator, vm: ChatViewModel) {
     if (viewingPicture && picture != null) MediaViewer(listOf(Media(picture, null, false, false)), 0) { viewingPicture = false }
     if (confirmClear) ConfirmDialog("Clear this chat?", "The messages disappear for you. Other people still have them.", "Clear", { vm.clearHistory() }, { confirmClear = false })
     if (confirmUnlink) ConfirmDialog("Remove from community?", "It stops being listed there. Members stay in the group.", "Remove", { vm.setCommunity(null) }, { confirmUnlink = false })
+    if (confirmBlock && person != null) ConfirmDialog(
+        "Block @${person.username}?", "They won't be able to message you, and neither of you will see the other's posts. They aren't told.",
+        "Block", { vm.block(person, true) }, { confirmBlock = false },
+    )
     if (confirmLeave) ConfirmDialog("Leave group?", "You won't get its messages any more.", "Leave", { vm.leave() }, { confirmLeave = false })
 }
 
@@ -318,6 +335,9 @@ private fun ChatMembersScreen(nav: AppNavigator, vm: ChatViewModel) {
     var adminChange by remember { mutableStateOf<User?>(null) }
     var removing by remember { mutableStateOf<User?>(null) }
     var confirmVote by remember { mutableStateOf(false) }
+    var blocking by remember { mutableStateOf<User?>(null) }
+    var reporting by remember { mutableStateOf<User?>(null) }
+    LaunchedEffect(Unit) { vm.loadBlocked() }
 
     Scaffold(topBar = { LambrkTopBar("Members", onBack = nav::back) }) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -345,30 +365,62 @@ private fun ChatMembersScreen(nav: AppNavigator, vm: ChatViewModel) {
                 val isCreator = user.id == s.createdById
                 UserRow(user.copy(bio = null), onClick = { nav.user(user.username) }, status = recentPresence(user), online = user.online) {
                     RoleLabel(creator = isCreator, admin = admin)
-                    // Nobody can demote or remove the creator from here; that takes the vote above.
-                    if (iAmAdmin && !isCreator) {
+                    run {
                         var menu by remember { mutableStateOf(false) }
                         Box {
                             IconButton(onClick = { menu = true }, enabled = !s.savingGroup) {
-                                Icon(Fa.More, "Manage ${user.displayName}", Modifier.size(16.dp))
+                                Icon(Fa.More, "Options for ${user.displayName}", Modifier.size(16.dp))
                             }
                             DropdownMenu(menu, { menu = false }) {
+                                val blocked = user.id in s.blocked
                                 DropdownMenuItem(
-                                    text = { Text(if (admin) "Remove as admin" else "Make admin") },
+                                    text = { Text(if (blocked) "Unblock" else "Block") },
+                                    leadingIcon = { Icon(Fa.Lock, null, Modifier.size(16.dp)) },
+                                    onClick = { menu = false; if (blocked) vm.block(user, false) else blocking = user },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Report") },
                                     leadingIcon = { Icon(Fa.Shield, null, Modifier.size(16.dp)) },
-                                    onClick = { menu = false; adminChange = user },
+                                    onClick = { menu = false; reporting = user },
                                 )
-                                DropdownMenuItem(
-                                    text = { Text("Remove from group", color = Lambrk.colors.error) },
-                                    leadingIcon = { Icon(Fa.Trash, null, Modifier.size(16.dp), tint = Lambrk.colors.error) },
-                                    onClick = { menu = false; removing = user },
-                                )
+                                // Nobody can demote or remove the creator from here; that takes the vote above.
+                                if (iAmAdmin && !isCreator) {
+                                    DropdownMenuItem(
+                                        text = { Text(if (admin) "Remove as admin" else "Make admin") },
+                                        leadingIcon = { Icon(Fa.Shield, null, Modifier.size(16.dp)) },
+                                        onClick = { menu = false; adminChange = user },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Remove from group", color = Lambrk.colors.error) },
+                                        leadingIcon = { Icon(Fa.Trash, null, Modifier.size(16.dp), tint = Lambrk.colors.error) },
+                                        onClick = { menu = false; removing = user },
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
+    blocking?.let { user ->
+        ConfirmDialog(
+            "Block @${user.username}?", "They won't be able to message you, and neither of you will see the other's posts. You both stay in this group.",
+            "Block", { vm.block(user, true) }, { blocking = null },
+        )
+    }
+    reporting?.let { user ->
+        AlertDialog(
+            onDismissRequest = { reporting = null },
+            title = { Text("Report @${user.username}") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    ReportReasons.forEach { reason -> SheetRow(Fa.Shield, reason) { vm.reportPerson(user, reason); reporting = null } }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { reporting = null }) { Text("Cancel") } },
+        )
     }
     adminChange?.let { user ->
         val admin = user.id in s.adminIds
@@ -491,6 +543,7 @@ private fun ChatMediaScreen(nav: AppNavigator, vm: ChatViewModel) {
     LaunchedEffect(Unit) { vm.loadShared() }
     val saved by vm.savedFiles.collectAsStateWithLifecycle()
     val saving by vm.savingFiles.collectAsStateWithLifecycle()
+    val progress by vm.downloadProgress.collectAsStateWithLifecycle()
     val download = rememberDownloader(vm::download)
     val gallery = s.shared.orEmpty().filter { it.type == MessageType.IMAGE || it.type == MessageType.GIF || it.type == MessageType.VIDEO }
     // A downloaded document goes to whatever can open it.
@@ -511,7 +564,7 @@ private fun ChatMediaScreen(nav: AppNavigator, vm: ChatViewModel) {
                 val files = shared.filterNot { it in gallery }
                 // Only what other people sent: your own files are already yours.
                 val all = shared.filter { it.isDownloadable && it.senderUsername != vm.me }
-                if (all.isNotEmpty()) item { DownloadFooter(all, saved, saving, c.foreground, download) }
+                if (all.isNotEmpty()) item { DownloadFooter(all, saved, saving, c.foreground, download, progress) }
                 items(gallery.chunked(3)) { line ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 1.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         line.forEach { m ->
@@ -611,8 +664,8 @@ private fun ChatCommunityScreen(nav: AppNavigator, vm: ChatViewModel, picker: Gr
     }
     chosen?.let { community ->
         ConfirmDialog(
-            "Add to r/${community.name}?",
-            "Everyone who has joined r/${community.name} will see this group there and can ask to join it.",
+            "Add to c/${community.name}?",
+            "Everyone who has joined c/${community.name} will see this group there and can ask to join it.",
             "Add",
             // Any problem is reported on the page we go back to.
             { vm.setCommunity(community.id); nav.back() }, { chosen = null }, destructive = false,
@@ -624,6 +677,11 @@ private fun ChatCommunityScreen(nav: AppNavigator, vm: ChatViewModel, picker: Gr
 private fun ChatReportScreen(nav: AppNavigator, vm: ChatViewModel) {
     val s by vm.state.collectAsStateWithLifecycle()
     var chosen by remember { mutableStateOf<String?>(null) }
+    var exit by remember { mutableStateOf(false) }
+    var blockGroup by remember { mutableStateOf(false) }
+    CollectEvents(vm.events, nav)
+    // Leaving along with the report closes the chat too.
+    LaunchedEffect(s.left) { if (s.left) nav.controller.popBackStack<ChatRoute>(inclusive = true) }
 
     Scaffold(topBar = { LambrkTopBar(if (s.isGroup) "Report group" else "Report chat", onBack = nav::back) }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
@@ -635,11 +693,47 @@ private fun ChatReportScreen(nav: AppNavigator, vm: ChatViewModel) {
         }
     }
     chosen?.let { reason ->
-        ConfirmDialog(
-            "Send report?", reason, "Report",
-            // The outcome is announced on the page we go back to.
-            { vm.report(reason); nav.back() }, { chosen = null },
+        val group = s.isGroup
+        AlertDialog(
+            onDismissRequest = { chosen = null },
+            title = { Text(if (group) "Report this group?" else "Report @${s.title}?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(if (group) "The latest messages from this group are sent to Lambrk for review. No one in the group is told." else "The latest messages are sent to Lambrk for review. They aren't told.")
+                    if (group) {
+                        CheckRow("Block group", "Nobody can add you to it again", blockGroup) { blockGroup = it }
+                        // Blocking a group means leaving it.
+                        CheckRow("Leave group and delete chat", null, exit || blockGroup, enabled = !blockGroup) { exit = it }
+                    } else CheckRow("Block and delete chat", null, exit) { exit = it }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    chosen = null
+                    val block = if (group) blockGroup else exit
+                    vm.report(reason, exit = group && exit, block = block)
+                    // Leaving or blocking closes this page itself, once the report has gone through.
+                    if (!exit && !block) nav.back()
+                }) { Text(if (if (group) blockGroup else exit) "Report and block" else "Report", color = Lambrk.colors.error) }
+            },
+            dismissButton = { TextButton(onClick = { chosen = null }) { Text("Cancel") } },
         )
+    }
+}
+
+/** A tick box with its words; a tap anywhere on the line ticks it. */
+@Composable
+private fun CheckRow(label: String, detail: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(label)
+            if (detail != null) Text(detail, color = Lambrk.colors.muted, style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 

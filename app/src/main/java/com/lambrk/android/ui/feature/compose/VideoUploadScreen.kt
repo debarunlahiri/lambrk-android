@@ -131,7 +131,7 @@ fun VideoUploadScreen(nav: AppNavigator, vm: ComposeViewModel = hiltViewModel())
                 )
             }
             PickRow(Fa.Hashtag, "Category", category?.name ?: "Choose") { choosing = Choosing.CATEGORY; vm.loadCategories() }
-            PickRow(Fa.Globe, "Community", community?.let { "r/${it.name}" } ?: "None") { choosing = Choosing.COMMUNITY }
+            PickRow(Fa.Globe, "Community", community?.let { "c/${it.name}" } ?: "None") { choosing = Choosing.COMMUNITY }
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 WordsField("Tags", s.tags, s.tagDraft, vm::onTagDraft, vm::addTags, vm::removeTag)
             }
@@ -146,7 +146,7 @@ fun VideoUploadScreen(nav: AppNavigator, vm: ComposeViewModel = hiltViewModel())
             onPick = { vm.selectCategory(it); choosing = null },
         ) { choosing = null }
         Choosing.COMMUNITY -> ChoiceSheet(
-            "Community", listOf<Pair<String?, String>>(null to "No community") + s.communities.map { it.id to "r/${it.name}" }, s.communityId,
+            "Community", listOf<Pair<String?, String>>(null to "No community") + s.communities.map { it.id to "c/${it.name}" }, s.communityId,
             empty = "", onPick = { vm.selectCommunity(it); choosing = null },
         ) { choosing = null }
         null -> Unit

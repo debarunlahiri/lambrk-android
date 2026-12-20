@@ -123,8 +123,12 @@ data class ChatState(
     val deliveredAt: Map<String, String> = emptyMap(),
     /** A new group name or icon is being saved. */
     val savingGroup: Boolean = false,
-    /** 0..1 while an attachment is uploading. */
-    val uploading: Float? = null,
+    /** Ids of the accounts I have blocked. */
+    val blocked: Set<String> = emptySet(),
+    /** Attachments still uploading, shown at the bottom of the chat. */
+    val outgoing: List<Outgoing> = emptyList(),
+    /** 0..1 while the attachment being opened is fetched. */
+    val openingProgress: Float = 0f,
     val locating: Boolean = false,
     /** A downloaded attachment the screen should now show or open. */
     val opened: Pair<ChatMessage, File>? = null,
@@ -157,6 +161,7 @@ class ChatViewModel @Inject constructor(
 
     val savedFiles = downloads.saved
     val savingFiles = downloads.active
+    val downloadProgress = downloads.progress
 
     fun download(files: List<ChatMessage>) = downloads.add(files)
 
@@ -243,8 +248,10 @@ class ChatViewModel @Inject constructor(
                 else new.copy(latitude = old.latitude, longitude = old.longitude, speed = old.speed, locationAge = old.locationAge, locationUpdatedAt = old.locationUpdatedAt)
             }
             val known = _state.value.messages.mapTo(HashSet()) { it.id }
+            val arrived = if (_state.value.outgoing.isEmpty()) latest
+            else latest.filterNot { it.id !in known && it.senderUsername == me && it.attachmentUrl != null }
             _state.update { s ->
-                s.copy(messages = (latest + s.messages).distinctBy { it.id }.sortedByDescending { it.createdAt }, typing = update.typing, members = update.members.ifEmpty { s.members }, adminIds = if (update.members.isEmpty()) s.adminIds else update.adminIds, readAt = update.readAt.ifEmpty { s.readAt }, deliveredAt = update.deliveredAt.ifEmpty { s.deliveredAt })
+                s.copy(messages = (arrived + s.messages).distinctBy { it.id }.sortedByDescending { it.createdAt }, typing = update.typing, members = update.members.ifEmpty { s.members }, adminIds = if (update.members.isEmpty()) s.adminIds else update.adminIds, readAt = update.readAt.ifEmpty { s.readAt }, deliveredAt = update.deliveredAt.ifEmpty { s.deliveredAt })
             }
             if (latest.any { it.id !in known && it.senderUsername != me }) repo.markRead(id)
             // A share still running further up isn't in the newest page, so it is asked for by itself.
@@ -521,42 +528,52 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    /** Sends a photo, GIF, video or document picked by the user. */
-    fun sendFile(uri: Uri) {
+    /**
+     * Sends photos, videos, GIFs or documents, each with its caption (which may be empty), one after another in the
+     * order picked. Still photos sent together stay one group until all are up, and then show as one album.
+     */
+    fun sendFiles(files: List<Attachment>) {
         val id = _state.value.conversationId ?: return
-        if (_state.value.uploading != null) {
+        if (files.isEmpty()) return
+        if (_state.value.outgoing.isNotEmpty()) {
             message("Wait for the current upload to finish")
             return
         }
-        _state.update { it.copy(uploading = 0f) }
-        viewModelScope.launch {
-            repo.sendFile(id, uri) { p -> _state.update { it.copy(uploading = p) } }
-                .onSuccess(::added)
-                .onFailure { message(it.message ?: "Couldn't send that file") }
-            _state.update { it.copy(uploading = null) }
+        val album = files.size > 1 && files.all { it.isAlbumPhoto }
+        _state.update { it.copy(outgoing = files.mapIndexed { key, file -> Outgoing(key, file) }) }
+        fun progress(key: Int, p: Float) = _state.update { s ->
+            s.copy(outgoing = s.outgoing.map { if (it.key == key) it.copy(progress = p.coerceIn(0f, 1f)) else it })
         }
-    }
-
-    /** Several photos or videos picked at once, sent one after another in the order picked (photos then show as one album). */
-    fun sendFiles(uris: List<Uri>) {
-        if (uris.size == 1) return sendFile(uris.first())
-        val id = _state.value.conversationId ?: return
-        if (uris.isEmpty()) return
-        if (_state.value.uploading != null) {
-            message("Wait for the current upload to finish")
-            return
-        }
-        _state.update { it.copy(uploading = 0f) }
         viewModelScope.launch {
             var failed = 0
-            uris.forEachIndexed { index, uri ->
-                // One bar for the whole batch: finished files plus the share of the current one.
-                repo.sendFile(id, uri) { p -> _state.update { it.copy(uploading = (index + p) / uris.size) } }
-                    .onSuccess(::added)
-                    .onFailure { failed++ }
+            var reason: String? = null
+            val sent = mutableListOf<ChatMessage>()
+            files.forEachIndexed { key, file ->
+                var percent = -1
+                repo.sendFile(id, file.uri, file.caption.trim()) { p ->
+                    val now = (p * 100).toInt()
+                    if (now != percent) { percent = now; progress(key, p) }
+                }
+                    .onSuccess { m ->
+                        if (album) {
+                            sent += m
+                            progress(key, 1f)
+                        } else {
+                            added(m)
+                            _state.update { s -> s.copy(outgoing = s.outgoing.filterNot { it.key == key }) }
+                        }
+                    }
+                    .onFailure {
+                        failed++
+                        reason = it.message
+                        _state.update { s -> s.copy(outgoing = s.outgoing.filterNot { item -> item.key == key }) }
+                    }
             }
-            if (failed > 0) message(if (failed == uris.size) "Couldn't send those files" else "$failed of ${uris.size} files couldn't be sent")
-            _state.update { it.copy(uploading = null) }
+            sent.forEach(::added)
+            _state.update { it.copy(outgoing = emptyList()) }
+            if (failed > 0) {
+                message(if (files.size == 1) reason ?: "Couldn't send that file" else "$failed of ${files.size} files couldn't be sent")
+            }
         }
     }
 
@@ -601,9 +618,9 @@ class ChatViewModel @Inject constructor(
     /** Videos and documents are downloaded before they can be played or opened. */
     fun open(m: ChatMessage) {
         if (_state.value.openingId != null) return
-        _state.update { it.copy(openingId = m.id) }
+        _state.update { it.copy(openingId = m.id, openingProgress = 0f) }
         viewModelScope.launch {
-            repo.download(m)
+            repo.download(m) { p -> _state.update { it.copy(openingProgress = p) } }
                 .onSuccess { file -> _state.update { it.copy(opened = m to file) } }
                 .onFailure { message(it.message ?: "Couldn't open that") }
             _state.update { it.copy(openingId = null) }
@@ -641,11 +658,57 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    fun report(reason: String) {
+    /**
+     * Reports this chat. [exit] then leaves the group; [block] blocks the person in a one-to-one chat and clears it,
+     * or blocks the group, which also leaves it, so that nobody can add this account back.
+     * Neither happens unless the report has gone through.
+     */
+    fun report(reason: String, exit: Boolean = false, block: Boolean = false) {
         val id = _state.value.conversationId ?: return
+        val group = _state.value.isGroup
+        val person = _state.value.members.firstOrNull()?.takeUnless { group }
         viewModelScope.launch {
-            repo.reportChat(id, reason)
-                .onSuccess { message("Thanks, we'll review this chat") }
+            repo.reportChat(id, reason, withMessages = group || block, blockGroup = group && block)
+                .onSuccess {
+                    message("Thanks, we'll review this ${if (group) "group" else "chat"}")
+                    if (exit || (group && block)) leave()
+                    if (block && person != null) {
+                        users.restrict(person.id, "block", true)
+                            .onSuccess {
+                                repo.clearHistory(id)
+                                _state.update { it.copy(blocked = it.blocked + person.id, left = true) }
+                            }
+                            .onFailure { e -> message(e.message ?: "Couldn't block them") }
+                    }
+                }
+                .onFailure { message(it.message ?: "Couldn't send report") }
+        }
+    }
+
+    fun loadBlocked() {
+        viewModelScope.launch {
+            users.restrictions().onSuccess { list ->
+                _state.update { s -> s.copy(blocked = list.filter { it.kind == "block" }.map { it.user.id }.toSet()) }
+            }
+        }
+    }
+
+    fun block(person: User, on: Boolean) {
+        viewModelScope.launch {
+            users.restrict(person.id, "block", on)
+                .onSuccess {
+                    _state.update { it.copy(blocked = if (on) it.blocked + person.id else it.blocked - person.id) }
+                    message(if (on) "@${person.username} is blocked" else "@${person.username} is unblocked")
+                }
+                .onFailure { message(it.message ?: "That didn't work. Please try again.") }
+        }
+    }
+
+    /** Reports one person, such as a member of a group. */
+    fun reportPerson(person: User, reason: String) {
+        viewModelScope.launch {
+            users.report(person.id, reason)
+                .onSuccess { message("Thanks, we'll review @${person.username}") }
                 .onFailure { message(it.message ?: "Couldn't send report") }
         }
     }

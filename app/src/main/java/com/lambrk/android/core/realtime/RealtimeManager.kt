@@ -44,7 +44,10 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** "Look again" nudge from the server: [type] is "chat" (something changed) or "typing", for conversation [conversationId]. */
+/**
+ * "Look again" nudge from the server: [type] is "chat" (something changed) or "typing", for conversation
+ * [conversationId], or "presence" (someone came online or left).
+ */
 data class RealtimeEvent(val type: String, val conversationId: String?)
 
 /** A live location that just moved: the spot itself, or for an encrypted share the locked [content] holding it. */
@@ -77,6 +80,9 @@ class RealtimeManager @Inject constructor(
     @Volatile
     private var socket: WebSocket? = null
     private var reconnectJob: Job? = null
+    /** The socket is only held while the app is on screen: holding it is what shows this account as online. */
+    @Volatile
+    private var foreground = false
 
     private val _connected = MutableStateFlow(false)
     val connected: StateFlow<Boolean> = _connected.asStateFlow()
@@ -119,10 +125,16 @@ class RealtimeManager @Inject constructor(
         scope.launch(Dispatchers.Main) {
             ProcessLifecycleOwner.get().lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 // Coming back to the app: the socket may have died in the background.
+                foreground = true
                 if (sessionManager.session.value != null && !_connected.value) connect()
-                while (true) {
-                    if (sessionManager.session.value != null) refreshCounts()
-                    delay(if (_connected.value) CONNECTED_POLL_MS else UNREAD_POLL_MS)
+                try {
+                    while (true) {
+                        if (sessionManager.session.value != null) refreshCounts()
+                        delay(if (_connected.value) CONNECTED_POLL_MS else UNREAD_POLL_MS)
+                    }
+                } finally {
+                    foreground = false
+                    disconnect()
                 }
             }
         }
@@ -164,7 +176,7 @@ class RealtimeManager @Inject constructor(
 
     @Synchronized
     private fun connect() {
-        if (socket != null) return
+        if (!foreground || socket != null) return
         val token = sessionManager.accessToken ?: return
         val request = Request.Builder().url(AppConfig.wsUrl).header("Authorization", "Bearer $token").build()
         var self: WebSocket? = null
@@ -191,6 +203,7 @@ class RealtimeManager @Inject constructor(
                     "loc-ack" -> obj["m"]?.jsonPrimitive?.contentOrNull?.let {
                         unanswered[it]?.complete(obj["ok"]?.jsonPrimitive?.booleanOrNull == true)
                     }
+                    "presence" -> _chatEvents.tryEmit(RealtimeEvent("presence", null))
                     "notif" -> refreshCounts()
                 }
             }
@@ -232,6 +245,7 @@ class RealtimeManager @Inject constructor(
         }
     }
 
+    @Synchronized
     private fun disconnect() {
         reconnectJob?.cancel()
         val old = socket

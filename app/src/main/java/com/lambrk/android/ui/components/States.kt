@@ -17,7 +17,7 @@ import com.lambrk.android.ui.theme.Lambrk
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LoadingState(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.fillMaxWidth().appear().padding(48.dp), contentAlignment = Alignment.Center) {
         // The shape-shifting loader of Material 3 Expressive.
         LoadingIndicator(color = Lambrk.colors.accent)
     }
@@ -25,7 +25,7 @@ fun LoadingState(modifier: Modifier = Modifier) {
 
 @Composable
 fun ErrorState(message: String, onRetry: (() -> Unit)? = null, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.fillMaxWidth().appear().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(message, color = Lambrk.colors.error, textAlign = TextAlign.Center)
         if (onRetry != null) {
             Spacer(Modifier.height(12.dp))
@@ -47,7 +47,7 @@ fun EmptyState(
 ) {
     val c = Lambrk.colors
     Column(
-        modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 36.dp),
+        modifier.fillMaxWidth().appear().padding(horizontal = 32.dp, vertical = 36.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         EmptyIllustration(art)

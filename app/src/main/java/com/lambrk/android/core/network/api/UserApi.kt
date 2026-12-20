@@ -27,6 +27,9 @@ interface UserApi {
     @PUT("api/users/{id}/restriction")
     suspend fun restrict(@Path("id") userId: String, @Body body: NodeRestrictRequest): Envelope<kotlinx.serialization.json.JsonElement>
 
+    @POST("api/users/{id}/report")
+    suspend fun report(@Path("id") userId: String, @Body body: Map<String, String>): Envelope<kotlinx.serialization.json.JsonElement>
+
     @GET("api/users/me/restrictions")
     suspend fun restrictions(): Envelope<NodeRestrictionsDto>
 

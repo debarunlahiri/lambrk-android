@@ -55,6 +55,10 @@ class ChatDownloads @Inject constructor(
     /** Ids waiting or being saved. */
     val active = _active.asStateFlow()
 
+    private val _progress = MutableStateFlow(emptyMap<String, Float>())
+    /** How far each file being saved has got, 0 to 1. */
+    val progress = _progress.asStateFlow()
+
     private val queue = ArrayDeque<ChatMessage>()
     private var running = false
     private var total = 0
@@ -78,7 +82,7 @@ class ChatDownloads @Inject constructor(
         while (true) {
             val next = take() ?: return
             progress(next)
-            val ok = runCatching { keep(next, messages.download(next).getOrThrow()) }.isSuccess
+            val ok = runCatching { keep(next, messages.download(next) { p -> _progress.update { it + (next.id to p) } }.getOrThrow()) }.isSuccess
             finished(next, ok)
         }
     }
@@ -105,6 +109,7 @@ class ChatDownloads @Inject constructor(
             failed++
         }
         _active.update { it - message.id }
+        _progress.update { it - message.id }
     }
 
     /** Copies [file] where other apps can see it. */

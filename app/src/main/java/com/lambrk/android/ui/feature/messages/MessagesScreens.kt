@@ -127,7 +127,7 @@ fun MessagesScreen(nav: AppNavigator, vm: ConversationsViewModel = hiltViewModel
                     }
                     shown.isEmpty() -> item { Text("No chats match.", color = c.muted, modifier = Modifier.padding(24.dp)) }
                     else -> items(shown, key = { it.conversationId }) { conv ->
-                        ConversationRow(conv, typing[conv.conversationId].orEmpty()) { nav.conversation(conv.conversationId) }
+                        Box(Modifier.animateItem()) { ConversationRow(conv, typing[conv.conversationId].orEmpty()) { nav.conversation(conv.conversationId) } }
                     }
                 }
             }

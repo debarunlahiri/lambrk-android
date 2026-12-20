@@ -1,5 +1,14 @@
 package com.lambrk.android.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -23,27 +32,35 @@ import com.lambrk.android.ui.theme.Lambrk
 @Composable
 fun AccentButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, loading: Boolean = false) {
     val c = Lambrk.colors
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier
+            .pressScale(source, 0.97f)
             .height(48.dp)
             .clip(RoundedCornerShape(24.dp))
             .background(if (enabled) c.fill else androidx.compose.ui.graphics.SolidColor(c.muted.copy(alpha = 0.4f)))
-            .clickable(enabled = enabled && !loading, onClick = onClick),
+            .clickable(source, LocalIndication.current, enabled = enabled && !loading, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        if (loading) CircularProgressIndicator(color = c.onAccent, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-        else Text(text, color = c.onAccent, fontWeight = FontWeight.Bold)
+        Crossfade(loading, label = "loading") { busy ->
+            if (busy) CircularProgressIndicator(color = c.onAccent, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+            else Text(text, color = c.onAccent, fontWeight = FontWeight.Bold)
+        }
     }
 }
 
 @Composable
 fun PillChip(text: String, selected: Boolean, onClick: () -> Unit, icon: ImageVector? = null) {
     val c = Lambrk.colors
+    val source = remember { MutableInteractionSource() }
+    val fill by animateColorAsState(if (selected) c.foreground else c.surface, label = "chip")
+    val ink by animateColorAsState(if (selected) c.background else c.foreground, label = "chipText")
     Row(
         Modifier
+            .pressScale(source)
             .clip(RoundedCornerShape(50))
-            .background(if (selected) c.foreground else c.surface)
-            .clickable(onClick = onClick)
+            .background(fill)
+            .clickable(source, LocalIndication.current, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -51,7 +68,7 @@ fun PillChip(text: String, selected: Boolean, onClick: () -> Unit, icon: ImageVe
             Icon(icon, null, tint = if (selected) c.background else c.muted, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
         }
-        Text(text, color = if (selected) c.background else c.foreground, style = MaterialTheme.typography.labelLarge)
+        Text(text, color = ink, style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -59,9 +76,11 @@ fun PillChip(text: String, selected: Boolean, onClick: () -> Unit, icon: ImageVe
 @Composable
 fun LambrkFab(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val c = Lambrk.colors
+    val source = remember { MutableInteractionSource() }
     FloatingActionButton(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.appear().pressScale(source),
+        interactionSource = source,
         shape = CircleShape,
         containerColor = c.accent,
         contentColor = c.onAccent,
@@ -74,9 +93,11 @@ fun LambrkFab(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Comp
 @Composable
 fun LambrkExtendedFab(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: @Composable () -> Unit) {
     val c = Lambrk.colors
+    val source = remember { MutableInteractionSource() }
     ExtendedFloatingActionButton(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.appear().pressScale(source),
+        interactionSource = source,
         shape = CircleShape,
         containerColor = c.accent,
         contentColor = c.onAccent,
@@ -117,14 +138,20 @@ fun CommunityButton(
         }
     }
 
-    when {
-        isAdmin -> Soft(adminLabel, Fa.Pen, onAdmin)
-        joined -> Soft("Joined", Fa.Check) { confirmLeave = true }
-        else -> Button(onClick = onToggle, modifier = size, enabled = enabled, contentPadding = padding) {
-            Text("Join", fontWeight = FontWeight.Bold, maxLines = 1)
+    AnimatedContent(
+        targetState = if (isAdmin) 2 else if (joined) 1 else 0,
+        transitionSpec = { (scaleIn(initialScale = 0.8f) + fadeIn()) togetherWith fadeOut() },
+        label = "membership",
+    ) { state ->
+        when (state) {
+            2 -> Soft(adminLabel, Fa.Pen, onAdmin)
+            1 -> Soft("Joined", Fa.Check) { confirmLeave = true }
+            else -> Button(onClick = onToggle, modifier = size, enabled = enabled, contentPadding = padding) {
+                Text("Join", fontWeight = FontWeight.Bold, maxLines = 1)
+            }
         }
     }
     if (confirmLeave) {
-        ConfirmDialog("Leave r/$name?", "You can join again any time.", "Leave", onToggle, { confirmLeave = false })
+        ConfirmDialog("Leave c/$name?", "You can join again any time.", "Leave", onToggle, { confirmLeave = false })
     }
 }

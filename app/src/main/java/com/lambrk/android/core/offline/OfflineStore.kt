@@ -58,7 +58,10 @@ class OfflineStore @Inject constructor(
         }
     }
 
-    suspend fun chats(): List<NodeConversationDto>? = locked { mine()?.let { read(chatsFile(it), chatList) } }
+    suspend fun chats(): List<NodeConversationDto>? = locked {
+        // Who was online when this was saved says nothing about now.
+        mine()?.let { read(chatsFile(it), chatList) }?.map { chat -> chat.copy(members = chat.members.map { it.copy(online = false) }) }
+    }
 
     /** [owner] is who asked: an answer that arrives after switching or signing out is dropped. */
     suspend fun saveChats(owner: String?, chats: List<NodeConversationDto>) = locked {

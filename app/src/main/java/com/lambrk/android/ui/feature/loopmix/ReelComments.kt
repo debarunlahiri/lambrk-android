@@ -208,7 +208,7 @@ fun ReelCommentsSheet(
                     }
                     else -> LazyColumn(state = list, contentPadding = PaddingValues(vertical = 8.dp)) {
                         items(s.comments, key = { it.id }) { comment ->
-                            ReelComment(comment, depth = 0, nav = nav, onReply = vm::replyTo, onVote = vm::vote)
+                            Box(Modifier.animateItem()) { ReelComment(comment, depth = 0, nav = nav, onReply = vm::replyTo, onVote = vm::vote) }
                         }
                         if (s.loading) item {
                             Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {

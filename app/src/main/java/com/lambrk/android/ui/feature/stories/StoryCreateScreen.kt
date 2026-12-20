@@ -1,5 +1,22 @@
 package com.lambrk.android.ui.feature.stories
 
+import android.media.MediaMetadataRetriever
+import android.os.Build
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.Role
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -102,7 +119,7 @@ fun StoryCreateScreen(nav: AppNavigator, vm: StoryCreateViewModel = hiltViewMode
             s.error?.let {
                 Text(it, color = Color.White, modifier = Modifier.fillMaxWidth().background(c.error.copy(alpha = 0.85f), RoundedCornerShape(14.dp)).padding(12.dp))
             }
-            if (s.canFilter) FilterRow(s.filter, enabled = !s.sharing, onSelect = vm::filter)
+            if (s.canFilter) FilterRow(rememberThumbnail(media, s.isVideo, s.trimStartMs), s.filter, enabled = !s.sharing, onSelect = vm::filter)
             OutlinedTextField(
                 value = s.caption,
                 onValueChange = vm::caption,
@@ -138,20 +155,69 @@ private fun EditButton(label: String, enabled: Boolean, onClick: () -> Unit) {
     TextButton(onClick = onClick, enabled = enabled) { Text(label, color = Color.White, fontWeight = FontWeight.SemiBold) }
 }
 
+/** A small copy of the picked photo, or of the video's first kept frame, for the filter choices; null until read. */
 @Composable
-private fun FilterRow(selected: StoryFilter, enabled: Boolean, onSelect: (StoryFilter) -> Unit) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun rememberThumbnail(media: Uri, isVideo: Boolean, startMs: Long): ImageBitmap? {
+    val context = LocalContext.current
+    return produceState<ImageBitmap?>(null, media, isVideo, startMs) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val bitmap = if (isVideo) {
+                    val reader = MediaMetadataRetriever()
+                    try {
+                        reader.setDataSource(context, media)
+                        val at = startMs * 1_000
+                        if (Build.VERSION.SDK_INT >= 27) {
+                            reader.getScaledFrameAtTime(at, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, THUMBNAIL_PX, THUMBNAIL_PX)
+                        } else {
+                            reader.getFrameAtTime(at)
+                        }
+                    } finally {
+                        reader.release()
+                    }
+                } else {
+                    val request = ImageRequest.Builder(context).data(media).size(THUMBNAIL_PX).allowHardware(false).build()
+                    (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()
+                }
+                bitmap?.asImageBitmap()
+            }.getOrNull()
+        }
+    }.value
+}
+
+private const val THUMBNAIL_PX = 256
+
+/** Each filter shown on the picture itself, with its name under it. */
+@Composable
+private fun FilterRow(thumbnail: ImageBitmap?, selected: StoryFilter, enabled: Boolean, onSelect: (StoryFilter) -> Unit) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         items(StoryFilter.entries) { filter ->
-            FilterChip(
-                selected = filter == selected,
-                onClick = { onSelect(filter) },
-                enabled = enabled,
-                label = { Text(filter.label) },
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = Color.Black.copy(alpha = 0.5f), labelColor = Color.White,
-                    selectedContainerColor = Color.White, selectedLabelColor = Color.Black,
-                ),
-            )
+            val chosen = filter == selected
+            val source = remember { MutableInteractionSource() }
+            val shape = RoundedCornerShape(14.dp)
+            Column(
+                Modifier.pressScale(source).clip(shape)
+                    .selectable(chosen, source, indication = null, enabled = enabled, role = Role.RadioButton) { onSelect(filter) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Box(
+                    Modifier.size(width = 62.dp, height = 78.dp).clip(shape).background(Color.White.copy(alpha = 0.15f))
+                        .border(if (chosen) 2.5.dp else 1.dp, if (chosen) Color.White else Color.White.copy(alpha = 0.35f), shape),
+                ) {
+                    if (thumbnail != null) {
+                        Image(
+                            thumbnail, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop,
+                            colorFilter = ColorFilter.colorMatrix(ColorMatrix(filter.colorMatrix())),
+                        )
+                    }
+                }
+                Text(
+                    filter.label, color = Color.White, style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal,
+                    modifier = Modifier.background(Color.Black.copy(alpha = 0.5f), CircleShape).padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
         }
     }
 }

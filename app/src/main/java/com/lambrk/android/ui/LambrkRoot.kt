@@ -1,5 +1,8 @@
 package com.lambrk.android.ui
 
+import androidx.compose.animation.Crossfade
+import com.lambrk.android.ui.components.appear
+import com.lambrk.android.ui.components.popWhen
 import com.lambrk.android.ui.navigation.barMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -171,6 +174,7 @@ import javax.inject.Inject
 class RootViewModel @Inject constructor(
     authRepository: AuthRepository,
     realtime: RealtimeManager,
+    val views: com.lambrk.android.core.analytics.ViewTracker,
     val uploads: com.lambrk.android.core.upload.UploadManager,
 ) : ViewModel() {
     val user: StateFlow<User?> = authRepository.currentUser
@@ -189,6 +193,8 @@ fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewMode
     val unreadMessages by vm.unreadMessages.collectAsStateWithLifecycle()
     val entry by controller.currentBackStackEntryAsState()
     val destination = entry?.destination
+    // What one account has seen says nothing about the next.
+    LaunchedEffect(user?.id) { vm.views.forget() }
     // A closing story is still on screen for a moment; the bottom bar coming back then would squash it.
     val onScreen by controller.visibleEntries.collectAsStateWithLifecycle()
     val storyOnScreen = onScreen.any { it.destination.hasRoute<com.lambrk.android.ui.navigation.StoryViewerRoute>() }
@@ -285,6 +291,9 @@ fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewMode
     CompositionLocalProvider(
         LocalSnackbar provides snackbar,
         LocalSharePost provides { post -> sharing = post.toShareItem() },
+        com.lambrk.android.ui.components.LocalPostSeen provides { postId ->
+            if (user != null) vm.views.seen(postId, viewSource(destination))
+        },
         LocalShareItem provides { item -> sharing = item },
         com.lambrk.android.ui.components.LocalOpenProfile provides { username -> nav.user(username) },
         LocalWatchVideo provides { postId, media -> nav.open(VideoWatchRoute(postId, media)) },
@@ -525,8 +534,14 @@ private fun androidx.compose.foundation.layout.RowScope.BarNavItem(
         selected = item.selected,
         onClick = { onNavigate(item.route) },
         icon = {
-            BadgedBox(badge = { if (item.badge > 0) Badge { Text(if (item.badge > 99) "99+" else "${item.badge}") } }) {
-                Icon(if (item.selected) item.selectedIcon else item.icon, contentDescription = item.label)
+            BadgedBox(badge = {
+                if (item.badge > 0) Badge(Modifier.appear()) {
+                    com.lambrk.android.ui.components.RollingText(if (item.badge > 99) "99+" else "${item.badge}") { Text(it) }
+                }
+            }) {
+                Crossfade(if (item.selected) item.selectedIcon else item.icon, Modifier.popWhen(item.selected), label = "tab") {
+                    Icon(it, contentDescription = item.label)
+                }
             }
         },
         label = {
@@ -592,4 +607,18 @@ private fun AppDrawer(user: User?, unreadMessages: Int, onNavigate: (Any) -> Uni
             )
         }
     }
+}
+
+/** Where a post was seen, as analytics names it. */
+private fun viewSource(destination: NavDestination?): String = when {
+    destination == null -> "OTHER"
+    destination.hasRoute<HomeRoute>() || destination.hasRoute<HotRoute>() -> "HOME"
+    destination.hasRoute<ProfileRoute>() || destination.hasRoute<UserRoute>() -> "PROFILE"
+    destination.hasRoute<SearchRoute>() -> "SEARCH"
+    destination.hasRoute<ExploreRoute>() || destination.hasRoute<DiscoverRoute>() -> "EXPLORE"
+    destination.hasRoute<CommunityRoute>() -> "COMMUNITY"
+    destination.hasRoute<LoopMixRoute>() || destination.hasRoute<LoopMixPlayerRoute>() -> "LOOPMIX"
+    destination.hasRoute<PostRoute>() -> "POST"
+    destination.hasRoute<BookmarksRoute>() -> "BOOKMARKS"
+    else -> "OTHER"
 }

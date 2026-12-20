@@ -195,6 +195,7 @@ class StoryViewerViewModel @Inject constructor(
                 .onSuccess { list ->
                     val author = tray.firstOrNull { it.author.id == userId }?.author
                         ?: me?.takeIf { it.id == userId }?.let { StoryAuthor(it.id, it.username, it.displayName) }
+                        ?: stories.authorOf(userId)
                     _state.update { it.copy(loading = false, stories = list, author = author, isMe = me?.id == userId, nextUserId = next) }
                 }
                 .onFailure { e -> _state.update { it.copy(loading = false, error = e.message) } }

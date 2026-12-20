@@ -192,17 +192,17 @@ fun LazyListScope.searchResults(
     }
     if (r.users.isNotEmpty()) {
         item { SectionTitle("People") }
-        items(r.users, key = { "u" + it.id }) { u -> UserRow(u, { nav.user(u.username) }) }
+        items(r.users, key = { "u" + it.id }) { u -> Box(Modifier.animateItem()) { UserRow(u, { nav.user(u.username) }) } }
     }
     if (r.communities.isNotEmpty()) {
         item { SectionTitle("Communities") }
-        items(r.communities, key = { "c" + it.id }) { cm -> CommunityRow(cm, { nav.community(cm.name) }) }
+        items(r.communities, key = { "c" + it.id }) { cm -> Box(Modifier.animateItem()) { CommunityRow(cm, { nav.community(cm.name) }) } }
     }
     val (loops, posts) = r.posts.partition { it.isLoopMix }
     listOf("LoopMix" to loops, "Posts" to posts).forEach { (title, list) ->
         if (list.isNotEmpty()) {
             item { SectionTitle(title) }
-            items(list, key = { "p" + it.id }) { p -> PostCard(p, me, actions) }
+            items(list, key = { "p" + it.id }) { p -> PostCard(p, me, actions, Modifier.animateItem()) }
         }
     }
     if (r.comments.isNotEmpty()) {

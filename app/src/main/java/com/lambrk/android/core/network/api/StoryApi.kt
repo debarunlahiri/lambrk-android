@@ -28,6 +28,15 @@ interface StoryApi {
     @GET("api/stories/{id}/viewers")
     suspend fun viewers(@Path("id") id: String): Envelope<NodeStoryViewersDto>
 
+    @GET("api/stories/settings")
+    suspend fun settings(): Envelope<NodeStorySettingsDto>
+
+    @PUT("api/stories/settings")
+    suspend fun setAudience(@Body body: NodeStoryAudienceDto): Envelope<NodeStoryAudienceDto>
+
+    @PUT("api/stories/close-friends/{userId}")
+    suspend fun setCloseFriend(@Path("userId") userId: String, @Body body: NodeCloseFriendDto): Envelope<NodeEmptyDto>
+
     @DELETE("api/stories/{id}")
     suspend fun delete(@Path("id") id: String): Envelope<NodeEmptyDto>
 }

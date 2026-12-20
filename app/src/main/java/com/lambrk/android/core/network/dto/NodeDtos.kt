@@ -45,6 +45,9 @@ data class NodeUserDto(
     val canViewFollowerList: Boolean = true,
     val canViewFollowingList: Boolean = true,
     val messageButtonEnabled: Boolean = true,
+    /** Only on profile responses. */
+    val hasStory: Boolean = false,
+    val storyUnseen: Boolean = false,
     /** Only on people from chats. */
     val online: Boolean = false,
     val lastSeenAt: String? = null,
@@ -460,7 +463,7 @@ data class NodePersonDto(
     val forwardCount: Int? = null,
 )
 @Serializable data class NodeMuteRequest(val muted: Boolean, val hours: Int? = null)
-@Serializable data class NodeChatReportRequest(val reason: String, val evidence: String? = null)
+@Serializable data class NodeChatReportRequest(val reason: String, val evidence: String? = null, val block: Boolean? = null)
 @Serializable data class NodeRenameRequest(val title: String)
 @Serializable data class NodeAdminRequest(val userId: String, val admin: Boolean)
 @Serializable data class NodeAddMembersRequest(val usernames: List<String>)

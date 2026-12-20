@@ -92,7 +92,7 @@ fun ExploreScreen(nav: AppNavigator, vm: ExploreViewModel = hiltViewModel()) {
                         s.loading && s.trending.isEmpty() -> item { LoadingState() }
                         s.error != null && s.trending.isEmpty() -> item { ErrorState(s.error!!, vm::load) }
                         s.visibleTrending.isEmpty() -> item { EmptyState("Nothing trending yet", "The next big thing could start with you. Check back soon", EmptyArt.Explore) }
-                        else -> items(s.visibleTrending, key = { it.id }) { c -> CommunityRow(c, onClick = { nav.community(c.name) }) }
+                        else -> items(s.visibleTrending, key = { it.id }) { c -> Box(Modifier.animateItem()) { CommunityRow(c, onClick = { nav.community(c.name) }) } }
                     }
                 }
             }
@@ -106,7 +106,7 @@ private fun CommunityTile(c: Community, onClick: () -> Unit) {
         Column(Modifier.padding(14.dp).fillMaxWidth()) {
             Avatar(c.iconUrl, c.name.take(1).uppercase(), 44.dp)
             Spacer(Modifier.height(8.dp))
-            Text("r/${c.name}", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("c/${c.name}", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("${compact(c.memberCount)} members", color = Lambrk.colors.muted, style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(8.dp))
             TextButton(onClick = onClick, contentPadding = PaddingValues(0.dp)) { Text("View") }
@@ -132,7 +132,7 @@ fun DiscoverScreen(nav: AppNavigator, vm: DiscoverViewModel = hiltViewModel()) {
                 }
                 if (s.communities.isNotEmpty()) item {
                     LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(s.communities, key = { it.id }) { c -> PillChip("r/${c.name}", false, { nav.community(c.name) }) }
+                        items(s.communities, key = { it.id }) { c -> PillChip("c/${c.name}", false, { nav.community(c.name) }) }
                     }
                 }
                 val posts = if (s.tab == 0) s.forYou else s.trending
@@ -140,7 +140,7 @@ fun DiscoverScreen(nav: AppNavigator, vm: DiscoverViewModel = hiltViewModel()) {
                     s.loading && posts.isEmpty() -> item { LoadingState() }
                     s.error != null && posts.isEmpty() -> item { ErrorState(s.error!!, vm::load) }
                     posts.isEmpty() -> item { EmptyState("Uncharted territory", "Nothing to discover just yet. Fresh finds are on their way", EmptyArt.Explore) }
-                    else -> items(posts, key = { it.id }) { p -> PostCard(p, me, nav.postActions(vm)) }
+                    else -> items(posts, key = { it.id }) { p -> PostCard(p, me, nav.postActions(vm), Modifier.animateItem()) }
                 }
             }
         }

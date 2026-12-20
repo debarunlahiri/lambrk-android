@@ -1,5 +1,7 @@
 package com.lambrk.android.ui.navigation
 
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -49,7 +51,7 @@ private val Scope.to get() = targetState.destination
 /** True when switching between two bottom-bar tabs (the "fragments" of the main screen). */
 private fun Scope.betweenTabs() = from.isTab() && to.isTab()
 
-// Bottom-tab switches are instant (no animation). Stories rise and drop away like a sheet, because they
+// Bottom-tab switches fade through quickly (instantly to and from LoopMix, which is full-screen video). Stories rise and drop away like a sheet, because they
 // are closed by swiping down. Everything else is a horizontal slide, with no fades.
 
 private val horizontal = tween<IntOffset>(LambrkMotion.LONG, easing = LambrkMotion.Emphasized)
@@ -66,10 +68,18 @@ object StoryDismissal {
 private val Scope.fromStory get() = from.hasRoute<StoryViewerRoute>()
 private val Scope.toStory get() = to.hasRoute<StoryViewerRoute>()
 
+private val Scope.videoTab get() = from.hasRoute<LoopMixRoute>() || to.hasRoute<LoopMixRoute>()
+
+private fun Scope.tabEnter() =
+    if (videoTab) EnterTransition.None
+    else fadeIn(tween(LambrkMotion.SHORT, delayMillis = 60)) + scaleIn(tween(LambrkMotion.SHORT, delayMillis = 60), initialScale = 0.97f)
+
+private fun Scope.tabExit() = if (videoTab) ExitTransition.None else fadeOut(tween(90))
+
 /** Push: new screen slides in from the right, the old one shifts a third to the left. */
 val lambrkEnter: Scope.() -> EnterTransition = {
     when {
-        betweenTabs() -> EnterTransition.None
+        betweenTabs() -> tabEnter()
         // Opening stories comes up from below; moving on to the next person's goes sideways.
         toStory && !fromStory -> slideInVertically(vertical) { it }
         else -> slideInHorizontally(horizontal) { it }
@@ -78,7 +88,7 @@ val lambrkEnter: Scope.() -> EnterTransition = {
 
 val lambrkExit: Scope.() -> ExitTransition = {
     when {
-        betweenTabs() -> ExitTransition.None
+        betweenTabs() -> tabExit()
         // The screen under a story stays put until the story covers it.
         toStory && !fromStory -> ExitTransition.KeepUntilTransitionsFinished
         else -> slideOutHorizontally(horizontal) { -it / 3 }
@@ -88,12 +98,16 @@ val lambrkExit: Scope.() -> ExitTransition = {
 /** Back: reverse of push. */
 val lambrkPopEnter: Scope.() -> EnterTransition = {
     // Nothing to do under a closing story: it is already there.
-    if (betweenTabs() || fromStory) EnterTransition.None else slideInHorizontally(horizontal) { -it / 3 }
+    when {
+        betweenTabs() -> tabEnter()
+        fromStory -> EnterTransition.None
+        else -> slideInHorizontally(horizontal) { -it / 3 }
+    }
 }
 
 val lambrkPopExit: Scope.() -> ExitTransition = {
     when {
-        betweenTabs() -> ExitTransition.None
+        betweenTabs() -> tabExit()
         // Carries on in the direction of the swipe that closed it.
         fromStory -> if (StoryDismissal.byGesture) fadeOut(tween(LambrkMotion.SHORT)) else slideOutVertically(vertical) { it }
         else -> slideOutHorizontally(horizontal) { it }

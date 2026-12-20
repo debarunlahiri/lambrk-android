@@ -39,9 +39,17 @@ Behaviour of chats in the Android app. Encryption has its own page: [ENCRYPTION.
 
 The sharing phone sends its speed: **Idle** below 0.7 m/s, **Walking** below 7 km/h, **Moving** below 30 km/h, then **Moving fast**. After a minute without a position, viewers see how long it has been. In encrypted chats the speed is sealed with the coordinates.
 
+## Sending attachments
+
+Picked photos, videos, GIFs and documents open in a preview first, each with its own caption box; nothing is uploaded until Send. While uploading they show at the bottom of the chat with a percentage, and several photos sent together share one. Captions of encrypted files are encrypted with the message.
+
 ## Downloads
 
 Photos and GIFs go to `Pictures/Lambrk`, videos to `Movies/Lambrk`, documents to `Download/Lambrk`. Each attachment someone else sent (never your own) has a **Download** button in the chat and on **Media and documents**; albums and that screen offer **Download all**. Files save one at a time with a progress notification, and the button is replaced by **Saved**. Saved files are ordinary unencrypted files that other apps can read.
+
+## Online and last seen
+
+You show as **Online** while the app is on screen: it holds the WebSocket then, and closes it when you leave. About 5 seconds later others see "Last seen", and their open screens update by themselves. Push handling and live location updates sent from the background don't mark you online. Saved offline chats never show anyone as online.
 
 ## Offline reading
 
@@ -54,3 +62,7 @@ Code: `core/offline/OfflineStore.kt` and `MessageRepositoryImpl`.
 - Without a connection the app shows what was saved and says so. Sending needs a connection.
 - Messages deleted or hidden are removed from the saved copy when the phone next learns of it.
 - Signing out deletes that account's saved data.
+
+## Reporting a group
+
+**Report group** in the group's details asks for a reason. The latest messages are sent for review (for an encrypted group, your phone opens the last five and sends them), no one in the group is told, and you can leave the group and delete the chat at the same time.

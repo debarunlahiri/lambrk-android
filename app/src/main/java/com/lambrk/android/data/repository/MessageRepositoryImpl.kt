@@ -1,5 +1,8 @@
 package com.lambrk.android.data.repository
 
+import com.lambrk.android.core.network.DownloadProgress
+import okhttp3.RequestBody
+import okio.BufferedSink
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapNotNull
 import com.lambrk.android.domain.model.LiveMove
@@ -100,6 +103,7 @@ class MessageRepositoryImpl @Inject constructor(
     private val e2ee: E2eeManager,
     private val store: OfflineStore,
     private val realtime: RealtimeManager,
+    private val linkWords: LinkWords,
 ) : MessageRepository {
 
     private val _offline = MutableStateFlow(false)
@@ -201,7 +205,8 @@ class MessageRepositoryImpl @Inject constructor(
         val chats = orSaved({ store.chats() }) {
             api.conversations().require().conversations.also { store.saveChats(owner, it) }
         }
-        val list = chats.map { it.domain() }
+        // A shared post, video, LoopMix or profile is named, not shown as an address.
+        val list = chats.map { it.domain() }.map { chat -> chat.copy(lastMessage = chat.lastMessage?.let { linkWords.describe(it) }) }
         inbox.value = owner to list
         if (!_offline.value) sync(owner, chats)
         list
@@ -405,19 +410,19 @@ class MessageRepositoryImpl @Inject constructor(
                 if (chat.encrypted) {
                     if (file.length() > MAX_ENCRYPTED_FILE_BYTES) throw AppException("Files in encrypted chats can be up to 25 MB.")
                     val prepared = withContext(Dispatchers.IO) { PreparedFile.read(context, Uri.fromFile(file), mime, name) }
-                    sendSealedFile(conversationId, chat, prepared, hops)
+                    sendSealedFile(conversationId, chat, prepared, hops, message.content)
                 } else {
                     val part = MultipartBody.Part.createFormData("file", name, file.asRequestBody(mime.toMediaType()))
-                    api.sendFile(conversationId, part, countPart(hops)).require()
+                    api.sendFile(conversationId, part, countPart(hops), captionPart(message.content)).require()
                 }
             }
         }
     }
 
-    override suspend fun sendFile(conversationId: String, uri: Uri, onProgress: (Float) -> Unit) = safeCall {
+    override suspend fun sendFile(conversationId: String, uri: Uri, caption: String, onProgress: (Float) -> Unit) = safeCall {
         val chat = e2ee.chat(conversationId)
         if (chat.encrypted) {
-            val message = sendEncrypted(conversationId, chat, uri)
+            val message = sendEncrypted(conversationId, chat, uri, caption, onProgress)
             onProgress(1f)
             return@safeCall message
         }
@@ -428,24 +433,43 @@ class MessageRepositoryImpl @Inject constructor(
             sent += n
             if (total > 0) onProgress((sent.toFloat() / total).coerceIn(0f, 1f))
         }
-        api.sendFile(conversationId, part).require().message.domain()
+        api.sendFile(conversationId, part, content = captionPart(caption)).require().message.domain()
     }
 
-    private suspend fun sendEncrypted(conversationId: String, chat: E2eeChatDto, uri: Uri): ChatMessage = withContext(Dispatchers.IO) {
+    /** An upload that says how far it has got. */
+    private fun counted(bytes: ByteArray, onProgress: (Float) -> Unit) = object : RequestBody() {
+        override fun contentType() = "application/octet-stream".toMediaType()
+        override fun contentLength() = bytes.size.toLong()
+        override fun writeTo(sink: BufferedSink) {
+            var at = 0
+            while (at < bytes.size) {
+                val n = minOf(64 * 1024, bytes.size - at)
+                sink.write(bytes, at, n)
+                sink.flush()
+                at += n
+                onProgress(at.toFloat() / bytes.size)
+            }
+        }
+    }
+
+    private fun captionPart(caption: String) = caption.takeIf { it.isNotBlank() }?.toRequestBody("text/plain".toMediaType())
+
+    private suspend fun sendEncrypted(conversationId: String, chat: E2eeChatDto, uri: Uri, caption: String, onProgress: (Float) -> Unit): ChatMessage = withContext(Dispatchers.IO) {
         if (uploader.size(uri) > MAX_ENCRYPTED_FILE_BYTES) throw AppException("Files in encrypted chats can be up to 25 MB.")
         val file = PreparedFile.read(context, uri, uploader.mimeType(uri) ?: "application/octet-stream", uploader.displayName(uri))
-        sendSealedFile(conversationId, chat, file)
+        sendSealedFile(conversationId, chat, file, caption = caption, onProgress = onProgress)
     }
 
-    private suspend fun sendSealedFile(conversationId: String, chat: E2eeChatDto, file: PreparedFile, hops: Int = 0): ChatMessage = withContext(Dispatchers.IO) {
+    private suspend fun sendSealedFile(conversationId: String, chat: E2eeChatDto, file: PreparedFile, hops: Int = 0, caption: String = "", onProgress: (Float) -> Unit = {}): ChatMessage = withContext(Dispatchers.IO) {
         val key = E2eeCrypto.randomBytes(32)
         val iv = E2eeCrypto.randomBytes(12)
         val payload = Payload(
+            t = caption,
             f = FilePayload(file.name, file.mime, E2eeCrypto.encode(key), E2eeCrypto.encode(iv), file.bytes.size.toLong(), file.width, file.height),
         )
         // Locked first, so nothing is uploaded if a key is missing or has changed.
         val content = e2ee.seal(conversationId, chat, payload)
-        val body = E2eeCrypto.encrypt(key, iv, file.bytes).toRequestBody("application/octet-stream".toMediaType())
+        val body = counted(E2eeCrypto.encrypt(key, iv, file.bytes), onProgress)
         api.sendEncryptedFile(
             conversationId, MultipartBody.Part.createFormData("file", "encrypted", body),
             content.toRequestBody("text/plain".toMediaType()),
@@ -507,7 +531,7 @@ class MessageRepositoryImpl @Inject constructor(
         Unit
     }
 
-    override suspend fun download(message: ChatMessage) = safeCall {
+    override suspend fun download(message: ChatMessage, onProgress: (Float) -> Unit) = safeCall {
         val url = message.attachmentUrl ?: throw AppException("There is nothing to open")
         withContext(Dispatchers.IO) {
             val name = (message.fileName ?: "file").replace(Regex("[/\\\\]"), "_").takeLast(100).trimStart('.').ifBlank { "file" }
@@ -516,7 +540,8 @@ class MessageRepositoryImpl @Inject constructor(
             target.parentFile?.mkdirs()
             // Written beside the target first, so a broken download is never mistaken for the file.
             val partial = File(target.parentFile, "$name.part")
-            client.newCall(Request.Builder().url(url).build()).execute().use { res ->
+            val request = Request.Builder().url(url).tag(DownloadProgress::class.java, DownloadProgress(onProgress)).build()
+            client.newCall(request).execute().use { res ->
                 if (!res.isSuccessful) throw AppException("Couldn't download the file", res.code)
                 partial.outputStream().use { out -> res.body.byteStream().copyTo(out) }
             }
@@ -529,13 +554,14 @@ class MessageRepositoryImpl @Inject constructor(
         api.media(conversationId).require().messages.map { it.domain() }
     }
 
-    override suspend fun reportChat(conversationId: String, reason: String) = safeCall {
-        val evidence = if (reason == "Child safety" && e2ee.chat(conversationId).encrypted) {
-            api.messages(conversationId).require().messages.map { it.domain() }.take(20)
+    override suspend fun reportChat(conversationId: String, reason: String, withMessages: Boolean, blockGroup: Boolean) = safeCall {
+        val childSafety = reason == "Child safety"
+        val evidence = if ((childSafety || withMessages) && e2ee.chat(conversationId).encrypted) {
+            api.messages(conversationId).require().messages.map { it.domain() }.take(if (childSafety) 20 else 5)
                 .joinToString("\n") { "${it.createdAt} ${it.senderUsername}: ${it.content.ifBlank { it.fileName.orEmpty() }}" }
                 .take(8_000)
         } else null
-        api.report(conversationId, NodeChatReportRequest(reason, evidence))
+        api.report(conversationId, NodeChatReportRequest(reason, evidence, blockGroup.takeIf { it }))
         Unit
     }
 
@@ -668,7 +694,7 @@ class MessageRepositoryImpl @Inject constructor(
             forwardCount = forwardCount,
             replyTo = replyTo?.let {
                 val kind = runCatching { MessageType.valueOf(it.type) }.getOrDefault(MessageType.TEXT)
-                ReplyPreview(it.id, it.senderUsername, it.sealed?.let { sealed -> words(conversationId, sealed) } ?: it.text, kind, absoluteUrl(it.imageUrl))
+                ReplyPreview(it.id, it.senderUsername, linkWords.known(it.sealed?.let { sealed -> words(conversationId, sealed) } ?: it.text), kind, absoluteUrl(it.imageUrl))
             },
             reactions = reactions.map { Reaction(it.emoji, it.count, it.mine) },
         )

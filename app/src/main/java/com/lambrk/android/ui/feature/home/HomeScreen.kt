@@ -325,7 +325,7 @@ fun LazyListScope.feedBody(
                 }
             }
             items(page.posts, key = { it.id }) { post ->
-                PostCard(post, me, actions)
+                PostCard(post, me, actions, Modifier.animateItem())
             }
         }
     }

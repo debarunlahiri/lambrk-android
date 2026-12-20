@@ -32,8 +32,27 @@ class StoryRepository @Inject constructor(
             .also { lastTray = it }
     }
 
+    /** Whose stories were last read, for someone who isn't in the tray. */
+    private val authors = java.util.concurrent.ConcurrentHashMap<String, StoryAuthor>()
+
+    fun authorOf(userId: String) = authors[userId]
+
+    /** Who can watch my stories, and my close friends. */
+    suspend fun privacy() = safeCall {
+        api.settings().require().let { it.audience to it.closeFriends.map { friend -> friend.toAuthor() } }
+    }
+
+    suspend fun setAudience(audience: String) = safeCall { api.setAudience(NodeStoryAudienceDto(audience)).require().audience }
+
+    suspend fun setCloseFriend(userId: String, on: Boolean) = safeCall {
+        api.setCloseFriend(userId, NodeCloseFriendDto(on))
+        Unit
+    }
+
     suspend fun userStories(userId: String) = safeCall {
-        api.userStories(userId).require().stories.map {
+        api.userStories(userId).require().stories.also { list ->
+            list.firstOrNull()?.user?.let { authors[userId] = it.toAuthor() }
+        }.map {
             Story(it.id, absoluteUrl(it.mediaUrl).orEmpty(), it.mediaType == "VIDEO", it.caption, it.durationMs, it.createdAt, it.seen, it.viewCount)
         }
     }

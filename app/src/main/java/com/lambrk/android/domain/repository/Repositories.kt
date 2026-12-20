@@ -112,7 +112,9 @@ interface UserRepository {
     suspend fun friends(userId: String, page: Int): Result<PagedList<User>>
     suspend fun privacy(): Result<PrivacySettings>
     suspend fun updatePrivacy(field: String, value: Boolean): Result<PrivacySettings>
-    /** [kind] is "hide", "mute" or "block". */
+    /** Queues the account itself for a moderator. */
+    suspend fun report(userId: String, reason: String): Result<Unit>
+    /** [kind] is "hide", "mute", "restrict" or "block". */
     suspend fun restrict(userId: String, kind: String, on: Boolean): Result<Unit>
     suspend fun restrictions(): Result<List<com.lambrk.android.domain.model.Restriction>>
     /** [kind] is "hidden", "not_interested" or "fewer". */
@@ -197,7 +199,7 @@ interface MessageRepository {
     suspend fun react(messageId: String, emoji: String?): Result<Unit>
     suspend fun forward(messages: List<ChatMessage>, conversationIds: List<String>): Result<Unit>
     /** Sends a photo, GIF, video or document; [onProgress] goes from 0 to 1. */
-    suspend fun sendFile(conversationId: String, uri: Uri, onProgress: (Float) -> Unit): Result<ChatMessage>
+    suspend fun sendFile(conversationId: String, uri: Uri, caption: String, onProgress: (Float) -> Unit): Result<ChatMessage>
     /** [liveMinutes] null sends the spot as it is now. */
     suspend fun sendLocation(conversationId: String, latitude: Double, longitude: Double, liveMinutes: Int?): Result<ChatMessage>
     /** Fails with status 410 once the share has ended. */
@@ -208,12 +210,13 @@ interface MessageRepository {
     /** One message as it is now. */
     suspend fun message(messageId: String): Result<ChatMessage>
     /** Downloads an attachment into the app's cache. */
-    suspend fun download(message: ChatMessage): Result<java.io.File>
+    suspend fun download(message: ChatMessage, onProgress: (Float) -> Unit = {}): Result<java.io.File>
     /** Recent photos, GIFs, videos and documents. */
     suspend fun sharedMedia(conversationId: String): Result<List<ChatMessage>>
     /** A null [hours] mutes until it is turned back on. */
     suspend fun setMuted(conversationId: String, muted: Boolean, hours: Int? = null): Result<Unit>
-    suspend fun reportChat(conversationId: String, reason: String): Result<Unit>
+    /** [withMessages] sends the latest messages of an encrypted chat, which the server can't read, to the moderators. */
+    suspend fun reportChat(conversationId: String, reason: String, withMessages: Boolean = false, blockGroup: Boolean = false): Result<Unit>
     /** Hides the history for the signed-in user only. */
     suspend fun clearHistory(conversationId: String): Result<Unit>
     suspend fun markRead(conversationId: String)

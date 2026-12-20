@@ -301,6 +301,8 @@ fun MediaViewer(
     startIndex: Int,
     /** For videos the player can't stream: where to play one from once fetched, null if that failed. */
     videoSource: (suspend (Media) -> String?)? = null,
+    /** Buttons for the page on show, at the top left. */
+    actions: @Composable (page: Int) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -348,6 +350,7 @@ fun MediaViewer(
                 }
             }
             if (showChrome && dragAway == 0f) {
+                Box(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp)) { actions(pager.currentPage) }
                 IconButton(onClick = onDismiss, modifier = Modifier.statusBarsPadding().padding(8.dp).align(Alignment.TopEnd)) {
                     Icon(Fa.Close, "Close", tint = Color.White)
                 }

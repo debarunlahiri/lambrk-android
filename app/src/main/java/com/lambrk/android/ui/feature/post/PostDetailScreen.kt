@@ -67,7 +67,7 @@ fun PostDetailScreen(nav: AppNavigator, vm: PostDetailViewModel = hiltViewModel(
                     item { EmptyState("Be the first to chime in", "No comments yet. Say something nice, smart or funny", EmptyArt.Comments) }
                 }
                 items(s.comments, key = { it.id }) { c ->
-                    CommentItem(c, depth = 0, me = me, nav = nav, onReply = vm::replyTo, onVote = vm::voteComment, onDelete = vm::deleteComment)
+                    Box(Modifier.animateItem()) { CommentItem(c, depth = 0, me = me, nav = nav, onReply = vm::replyTo, onVote = vm::voteComment, onDelete = vm::deleteComment) }
                 }
                 if (s.commentsLoading) item { LoadingState() }
                 if (s.related.isNotEmpty()) {
@@ -77,7 +77,7 @@ fun PostDetailScreen(nav: AppNavigator, vm: PostDetailViewModel = hiltViewModel(
                         SectionTitle("More like this", Modifier.padding(top = 8.dp))
                     }
                     items(s.related, key = { "rel-" + it.id }) { p ->
-                        PostCard(p, me, nav.postActions(vm))
+                        PostCard(p, me, nav.postActions(vm), Modifier.animateItem())
                     }
                 }
             }

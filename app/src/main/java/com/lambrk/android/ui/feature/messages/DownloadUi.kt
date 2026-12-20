@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -44,9 +45,14 @@ internal fun rememberDownloader(download: (List<ChatMessage>) -> Unit): (List<Ch
 
 /** Under an attachment: the download button, then progress, then just a note that it is saved. */
 @Composable
-internal fun DownloadFooter(files: List<ChatMessage>, saved: Set<String>, active: Set<String>, tint: Color, onDownload: (List<ChatMessage>) -> Unit) {
+internal fun DownloadFooter(
+    files: List<ChatMessage>, saved: Set<String>, active: Set<String>, tint: Color, onDownload: (List<ChatMessage>) -> Unit,
+    progress: Map<String, Float> = emptyMap(),
+) {
     val left = files.filterNot { it.id in saved }
     val busy = files.any { it.id in active }
+    // One figure for the whole group: the saved ones count as done.
+    val overall = files.sumOf { (if (it.id in saved) 1f else progress[it.id] ?: 0f).toDouble() }.toFloat() / files.size.coerceAtLeast(1)
     Row(
         Modifier
             .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -56,14 +62,14 @@ internal fun DownloadFooter(files: List<ChatMessage>, saved: Set<String>, active
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when {
-            busy -> CircularProgressIndicator(Modifier.size(12.dp), color = tint, strokeWidth = 2.dp)
+            busy -> CircularProgressIndicator(progress = { overall }, modifier = Modifier.size(14.dp), color = tint, trackColor = tint.copy(alpha = 0.25f), strokeWidth = 2.dp)
             left.isEmpty() -> Icon(Fa.Check, null, tint = tint.copy(alpha = 0.6f), modifier = Modifier.size(12.dp))
             else -> Icon(Fa.Download, null, tint = tint, modifier = Modifier.size(12.dp))
         }
         Spacer(Modifier.width(6.dp))
         Text(
             when {
-                busy -> "Downloading"
+                busy -> "Downloading ${(overall * 100).toInt()}%"
                 left.isEmpty() -> "Saved"
                 files.size > 1 -> "Download all (${left.size})"
                 else -> "Download"
@@ -71,5 +77,26 @@ internal fun DownloadFooter(files: List<ChatMessage>, saved: Set<String>, active
             color = if (left.isEmpty()) tint.copy(alpha = 0.6f) else tint,
             style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
         )
+    }
+}
+
+/** The round button on one photo of a group: saves just that one, shows how far it has got, then a tick. */
+@Composable
+internal fun PhotoDownload(
+    message: ChatMessage, saved: Set<String>, active: Set<String>, progress: Map<String, Float>,
+    onDownload: (List<ChatMessage>) -> Unit, modifier: Modifier = Modifier,
+) {
+    val done = message.id in saved
+    val busy = message.id in active
+    Box(
+        modifier.padding(6.dp).size(30.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f))
+            .then(if (!done && !busy) Modifier.clickable(onClickLabel = "Download") { onDownload(listOf(message)) } else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            busy -> CircularProgressIndicator(progress = { progress[message.id] ?: 0f }, modifier = Modifier.size(22.dp), color = Color.White, trackColor = Color.White.copy(alpha = 0.25f), strokeWidth = 2.5.dp)
+            done -> Icon(Fa.Check, "Saved", tint = Color.White, modifier = Modifier.size(12.dp))
+            else -> Icon(Fa.Download, "Download", tint = Color.White, modifier = Modifier.size(13.dp))
+        }
     }
 }

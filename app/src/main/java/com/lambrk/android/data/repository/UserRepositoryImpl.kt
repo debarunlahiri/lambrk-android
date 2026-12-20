@@ -35,9 +35,10 @@ class UserRepositoryImpl @Inject constructor(
     private val pager = CursorPager()
 
     override suspend fun byUsername(username: String) = safeCall {
-        val dto = userApi.profile(username).require().user.toLegacy()
+        val profile = userApi.profile(username).require().user
+        val dto = profile.toLegacy()
         if (session.currentUser?.id == dto.id) session.updateUser(dto)
-        dto.toDomain()
+        dto.toDomain().copy(hasStory = profile.hasStory, storyUnseen = profile.storyUnseen)
     }
 
     override suspend fun places(query: String) = safeCall {
@@ -95,6 +96,11 @@ class UserRepositoryImpl @Inject constructor(
 
     override suspend fun restrict(userId: String, kind: String, on: Boolean): Result<Unit> = safeCall {
         userApi.restrict(userId, NodeRestrictRequest(kind, on))
+        Unit
+    }
+
+    override suspend fun report(userId: String, reason: String): Result<Unit> = safeCall {
+        userApi.report(userId, mapOf("reason" to reason))
         Unit
     }
 

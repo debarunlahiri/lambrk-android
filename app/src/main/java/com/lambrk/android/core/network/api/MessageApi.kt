@@ -41,6 +41,8 @@ interface MessageApi {
         @Path("id") id: String,
         @Part file: okhttp3.MultipartBody.Part,
         @retrofit2.http.Part("forwardCount") forwardCount: okhttp3.RequestBody? = null,
+        /** The caption. */
+        @retrofit2.http.Part("content") content: okhttp3.RequestBody? = null,
     ): Envelope<NodeMessageWrapperDto>
 
     /** A file that is already encrypted, with the encrypted message that says how to open it. */

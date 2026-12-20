@@ -56,14 +56,14 @@ class RestrictionsViewModel @Inject constructor(
     }
 }
 
-/** Everyone hidden, muted or blocked, each with a way back. */
+/** Everyone hidden, muted, restricted or blocked, each with a way back. */
 @Composable
 fun RestrictionsScreen(nav: AppNavigator, vm: RestrictionsViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val c = Lambrk.colors
     LaunchedEffect(Unit) { vm.load() }
 
-    Scaffold(topBar = { LambrkTopBar("Hidden, muted and blocked", onBack = nav::back) }) { padding ->
+    Scaffold(topBar = { LambrkTopBar("Limited accounts", onBack = nav::back) }) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
             s.error?.let { error -> item { Text(error, color = c.error, modifier = Modifier.padding(16.dp)) } }
             val rows = s.rows
@@ -74,6 +74,7 @@ fun RestrictionsScreen(nav: AppNavigator, vm: RestrictionsViewModel = hiltViewMo
                     val (now, undo) = when (row.kind) {
                         "block" -> "Blocked" to "Unblock"
                         "mute" -> "Muted" to "Unmute"
+                        "restrict" -> "Restricted" to "Unrestrict"
                         else -> "Posts hidden" to "Show"
                     }
                     UserRow(row.user.copy(bio = null), onClick = { nav.user(row.user.username) }, status = now) {

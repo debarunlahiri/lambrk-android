@@ -81,24 +81,25 @@ fun ComposeScreen(nav: AppNavigator, me: User?, vm: ComposeViewModel = hiltViewM
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(12.dp)) {
             LambrkCard {
-                Row(Modifier.padding(16.dp)) {
+                Row(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (me != null) UserAvatar(me, 44.dp) else Avatar(null, "YO", 44.dp)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(me?.displayName ?: "You", fontWeight = FontWeight.Bold)
                         Text("@${me?.username ?: "username"}", color = c.muted, style = MaterialTheme.typography.bodySmall)
-                        TextField(
-                            value = s.content, onValueChange = vm::onContent,
-                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), placeholder = { Text(s.placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Light),
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp),
-                            colors = TextFieldDefaults.colors(
-                                focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
-                                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-                            ),
-                        )
                     }
                 }
+                // Under the header at full width: its own inset puts the words in line with the picture.
+                TextField(
+                    value = s.content, onValueChange = vm::onContent,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), placeholder = { Text(s.placeholder, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                    textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Light),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                    ),
+                )
                 if (s.media.isNotEmpty()) {
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         itemsIndexed(s.media) { i, m ->
@@ -129,13 +130,13 @@ fun ComposeScreen(nav: AppNavigator, me: User?, vm: ComposeViewModel = hiltViewM
                         TextButton(onClick = { communityMenu = true }, enabled = !s.publishing) {
                             Icon(if (selected != null) Fa.Hashtag else Fa.Globe, null, Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(selected?.let { "r/${it.name}" } ?: "No community", maxLines = 1)
+                            Text(selected?.let { "c/${it.name}" } ?: "No community", maxLines = 1)
                         }
                         DropdownMenu(expanded = communityMenu, onDismissRequest = { communityMenu = false }) {
                             DropdownMenuItem(text = { Text("No community") }, onClick = { vm.selectCommunity(null); communityMenu = false })
                             if (s.communities.isEmpty()) DropdownMenuItem(text = { Text("No subscriptions yet", color = c.muted) }, onClick = {}, enabled = false)
                             s.communities.forEach { comm ->
-                                DropdownMenuItem(text = { Text("r/${comm.name}") }, onClick = { vm.selectCommunity(comm.id); communityMenu = false })
+                                DropdownMenuItem(text = { Text("c/${comm.name}") }, onClick = { vm.selectCommunity(comm.id); communityMenu = false })
                             }
                         }
                     }

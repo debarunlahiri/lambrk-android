@@ -35,7 +35,7 @@ fun AccountSettingsScreen(nav: AppNavigator) {
                 SettingsRow(Fa.User, "Edit profile", "Name, bio, photos", onClick = { nav.open(EditProfileRoute) })
                 SettingsRow(Fa.Folder, "My files", "Uploaded images and videos", onClick = { nav.open(FilesRoute) })
                 SettingsRow(Fa.Bookmark, "Bookmarks", "Saved posts", onClick = { nav.open(BookmarksRoute) })
-                SettingsRow(Fa.EyeSlash, "Hidden, muted and blocked", "Accounts you've limited", onClick = { nav.open(RestrictionsRoute) })
+                SettingsRow(Fa.EyeSlash, "Limited accounts", "Hidden, muted, restricted and blocked", onClick = { nav.open(RestrictionsRoute) })
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -97,7 +97,12 @@ fun PrivacySettingsScreen(nav: AppNavigator, vm: PrivacySettingsViewModel = hilt
                         SettingsSwitch(Fa.Lock, "Private account", "Only approved followers see your activity", p.privateAccount, on) { v -> vm.set("privateAccount", v) { it.copy(privateAccount = v) } }
                         SettingsSwitch(Fa.Message, "Message button", "Show it on your profile", p.messageButtonEnabled, on) { v -> vm.set("messageButtonEnabled", v) { it.copy(messageButtonEnabled = v) } }
                         SettingsRow(Fa.Users, "Followers and following", "Requests, counts, lists and the follow button", onClick = { nav.open(FollowSettingsRoute) })
+                        SettingsRow(Fa.Lock, "Restricted and blocked", "Accounts you've limited", onClick = { nav.open(RestrictionsRoute) })
                     }
+                    Spacer(Modifier.height(20.dp))
+                    com.lambrk.android.ui.feature.analytics.AboutYouSettings()
+                    Spacer(Modifier.height(20.dp))
+                    com.lambrk.android.ui.feature.stories.StoryPrivacySettings()
                 }
             }
             Spacer(Modifier.height(24.dp))

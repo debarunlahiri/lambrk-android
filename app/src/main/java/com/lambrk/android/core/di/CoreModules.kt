@@ -66,14 +66,24 @@ object NetworkModule {
     ): OkHttpClient = OkHttpClient.Builder()
         .addInterceptor(rateLimitInterceptor)
         .addInterceptor(authInterceptor)
+        // So that work done with the app off screen doesn't show this account as online.
+        .addInterceptor { chain ->
+            val request = chain.request()
+            val onScreen = androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+            if (onScreen || !request.url.encodedPath.contains("/api/")) chain.proceed(request)
+            else chain.proceed(request.newBuilder().header("X-Background", "1").build())
+        }
         // Encrypted chat attachments are opened here, for pictures and downloads alike.
         .addInterceptor(com.lambrk.android.core.crypto.E2eeFiles)
         // After the line above, so saved attachments are the locked bytes.
         .addInterceptor(offlineStore)
+        // Below the two above, which only pass a file on once they have all of it.
+        .addInterceptor(com.lambrk.android.core.network.ProgressInterceptor)
         // After auth so the final request is recorded. Only API calls: the same client loads every image and video
         // (Coil), and copying those bodies into the inspector's database made scrolling stutter in debug builds.
         .addInterceptor { chain ->
-            if (chain.request().url.encodedPath.contains("/api/")) chuckerInterceptor.intercept(chain) else chain.proceed(chain.request())
+            val path = chain.request().url.encodedPath
+            if (path.contains("/api/") && !path.endsWith("/attachments")) chuckerInterceptor.intercept(chain) else chain.proceed(chain.request())
         }
         .authenticator(tokenAuthenticator)
         .addInterceptor(
@@ -99,6 +109,7 @@ object NetworkModule {
     @Provides @Singleton fun crashApi(r: Retrofit): com.lambrk.android.core.network.api.CrashApi = r.create(com.lambrk.android.core.network.api.CrashApi::class.java)
     @Provides @Singleton fun e2eeApi(r: Retrofit): com.lambrk.android.core.network.api.E2eeApi = r.create(com.lambrk.android.core.network.api.E2eeApi::class.java)
     @Provides @Singleton fun ageApi(r: Retrofit): com.lambrk.android.core.network.api.AgeApi = r.create(com.lambrk.android.core.network.api.AgeApi::class.java)
+    @Provides @Singleton fun analyticsApi(r: Retrofit): com.lambrk.android.core.network.api.AnalyticsApi = r.create(com.lambrk.android.core.network.api.AnalyticsApi::class.java)
     @Provides @Singleton fun videoApi(r: Retrofit): com.lambrk.android.core.network.api.VideoApi = r.create(com.lambrk.android.core.network.api.VideoApi::class.java)
     @Provides @Singleton fun linkApi(r: Retrofit): com.lambrk.android.core.network.api.LinkApi = r.create(com.lambrk.android.core.network.api.LinkApi::class.java)
     @Provides @Singleton fun postApi(r: Retrofit): PostApi = r.create(PostApi::class.java)

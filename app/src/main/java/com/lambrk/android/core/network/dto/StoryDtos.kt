@@ -30,3 +30,6 @@ import kotlinx.serialization.Serializable
 @Serializable data class NodeStoryViewerDto(val id: String, val username: String, val displayName: String? = null, val viewedAt: String? = null, val avatarUrl: String? = null)
 @Serializable data class NodeStoryViewersDto(val viewers: List<NodeStoryViewerDto> = emptyList())
 @Serializable class NodeEmptyDto
+@Serializable data class NodeStorySettingsDto(val audience: String = "EVERYONE", val closeFriends: List<NodeStoryUserDto> = emptyList())
+@Serializable data class NodeStoryAudienceDto(val audience: String)
+@Serializable data class NodeCloseFriendDto(val on: Boolean)

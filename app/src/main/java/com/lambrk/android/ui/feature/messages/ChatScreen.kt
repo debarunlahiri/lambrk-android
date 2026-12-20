@@ -165,6 +165,7 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
     // Keep pinned to the newest message when one arrives.
     LaunchedEffect(s.messages.firstOrNull()?.id, s.typing.isNotEmpty()) { if (list.firstVisibleItemIndex <= 2) list.animateScrollToItem(0) }
     // Its notification has been answered by opening it.
+    LaunchedEffect(s.outgoing.isNotEmpty()) { if (s.outgoing.isNotEmpty()) list.animateScrollToItem(0) }
     LaunchedEffect(s.conversationId) {
         s.conversationId?.let { NotificationManagerCompat.from(context).cancel(Notifications.chatId(it)) }
     }
@@ -190,6 +191,7 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
     val offline by vm.offline.collectAsStateWithLifecycle()
     val savedFiles by vm.savedFiles.collectAsStateWithLifecycle()
     val savingFiles by vm.savingFiles.collectAsStateWithLifecycle()
+    val downloadProgress by vm.downloadProgress.collectAsStateWithLifecycle()
     val download = rememberDownloader(vm::download)
     val aiFeatures by vm.aiFeatures.collectAsStateWithLifecycle()
     LaunchedEffect(owner) {
@@ -209,9 +211,12 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
         }
     }
 
-    val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_PICKED)) { uris -> if (uris.isNotEmpty()) vm.sendFiles(uris) }
-    val gifs = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> uri?.let(vm::sendFile) }
-    val documents = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::sendFile) }
+    // Picked and waiting on the preview for captions; nothing is uploaded until Send.
+    var picked by rememberSaveable { mutableStateOf(ArrayList<String>()) }
+    fun preview(uris: List<Uri>) { picked = ArrayList(uris.map { it.toString() }) }
+    val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_PICKED)) { uris -> preview(uris) }
+    val gifs = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> uri?.let { preview(listOf(it)) } }
+    val documents = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { preview(listOf(it)) } }
     Scaffold(
         topBar = {
             Column(Modifier.background(c.background).statusBarsPadding()) {
@@ -234,13 +239,13 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
                         else Avatar(other?.avatarUrl, s.title.take(2).uppercase(), 40.dp, Modifier.onlineDot(other?.online == true))
                         Spacer(Modifier.width(10.dp))
                         Column {
-                            // A person's name on top and their handle underneath.
+                            // A person's name on top and when they were around underneath.
                             val displayName = if (s.isGroup) "" else s.members.firstOrNull()?.displayName.orEmpty()
                             Text(displayName.ifBlank { name }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             val subtitle = when {
                                 s.typing.isNotEmpty() -> if (s.isGroup) typingLine(s) else "typing…"
                                 s.isGroup -> "${s.members.size + 1} members"
-                                else -> listOfNotNull(name.takeIf { displayName.isNotBlank() }, presence(other?.online == true, other?.lastSeenAt)).joinToString(" · ")
+                                else -> presence(other?.online == true, other?.lastSeenAt).orEmpty()
                             }
                             if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -265,13 +270,6 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
             }
             else Column(Modifier.background(c.background).navigationBarsPadding().imePadding()) {
                 if (offline) OfflineNote()
-                s.uploading?.let { progress ->
-                    Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Sending ${(progress * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = c.muted)
-                        Spacer(Modifier.width(10.dp))
-                        LinearProgressIndicator(progress = { progress }, modifier = Modifier.weight(1f), color = c.foreground, trackColor = c.border, drawStopIndicator = {})
-                    }
-                }
                 if (s.locating) Text("Finding your location…", style = MaterialTheme.typography.labelMedium, color = c.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
                 if (aiFeatures.catchup && s.unreadAtOpen >= CATCH_UP_FROM && !s.catchUpDismissed) {
                     CatchUpCard(s.unreadAtOpen, s.catchUp, s.catchUpLoading, onAsk = vm::loadCatchUp, onDismiss = vm::dismissCatchUp)
@@ -280,7 +278,7 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
                     val picture = if (it.type == MessageType.IMAGE || it.type == MessageType.GIF) it.attachmentUrl else linkPicture(s.messages, s.previews, it.id)
                     // Answering an album: it says how many photos, the newest one stands in as the picture.
                     val photos = albums.first[it.id]?.size
-                    ContextBanner("Replying to @${it.senderUsername}", if (photos != null) "$photos photos" else summary(it), vm::cancelReplyOrEdit, picture)
+                    ContextBanner("Replying to @${it.senderUsername}", if (photos != null) "$photos photos" else summary(it, s.previews), vm::cancelReplyOrEdit, picture)
                 }
                 s.editing?.let { ContextBanner("Editing message", it.content, vm::cancelReplyOrEdit) }
                 // Replies to the newest message, one-to-one only: hidden while typing or when answering/editing.
@@ -315,7 +313,7 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
         when {
             s.loading -> LoadingState(Modifier.padding(padding))
             s.error != null && s.messages.isEmpty() -> ErrorState(s.error!!, null, Modifier.padding(padding))
-            s.messages.isEmpty() && s.typing.isEmpty() -> Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
+            s.messages.isEmpty() && s.typing.isEmpty() && s.outgoing.isEmpty() -> Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
                 EmptyState("Say hi to $name", "Every great conversation starts with a hello.", EmptyArt.Messages)
             }
             else -> LazyColumn(
@@ -330,6 +328,7 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
                     val typists = s.typing.map { username -> username to s.members.firstOrNull { it.username == username }?.avatarUrl }
                     TypingBubble(typists, onProfile = nav::user)
                 }
+                if (s.outgoing.isNotEmpty()) item(key = "outgoing") { OutgoingBubbles(s.outgoing) }
                 // Newest first, so the older neighbour of index i is i + 1.
                 itemsIndexed(s.messages, key = { _, m -> m.id }) { i, m ->
                     // Photos sent together are one album, drawn by its newest message; the rest take no room.
@@ -343,7 +342,7 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
                     val endsRun = newer == null || pauseBetween(m, newer) || newer.senderUsername != m.senderUsername
                     val flash by animateColorAsState(if (highlighted == m.id) c.foreground.copy(alpha = 0.12f) else Color.Transparent, label = "found")
                     val ticked = m.id in selected
-                    Box(Modifier.fillMaxWidth()) {
+                    Box(Modifier.animateItem().fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth().background(flash, RoundedCornerShape(16.dp))) {
                         if (newTime) TimeLabel(m.createdAt)
                         Spacer(Modifier.height(if (startsRun) 10.dp else 2.dp))
@@ -405,6 +404,8 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
                                 onLongPress = { actionsFor = m },
                                 saved = savedFiles,
                                 saving = savingFiles,
+                                downloading = downloadProgress,
+                                openingProgress = s.openingProgress,
                                 onDownload = download,
                                 onReact = { vm.react(m, it) },
                                 // If the answered message is on this phone and was a shared link, its card gives the picture.
@@ -443,6 +444,16 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
         }
     }
 
+    if (picked.isNotEmpty()) {
+        val other = s.members.firstOrNull().takeUnless { s.isGroup }
+        AttachmentPreview(
+            uris = remember(picked) { picked.map { Uri.parse(it) } },
+            sendingTo = other?.displayName?.ifBlank { null } ?: s.title,
+            busy = s.outgoing.isNotEmpty(),
+            onDismiss = { picked = ArrayList() },
+            onSend = { files -> picked = ArrayList(); vm.sendFiles(files) },
+        )
+    }
     if (showAttach) {
         AttachSheet(
             onDismiss = { showAttach = false },
@@ -452,8 +463,14 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
             onLocation = { showAttach = false; nav.open(ChatLocationRoute()) },
         )
     }
-    viewing?.let { media -> MediaViewer(listOf(media), 0) { viewing = null } }
-    viewingAlbum?.let { (items, start) -> MediaViewer(items, start) { viewingAlbum = null } }
+    // In the full-screen view too, so that photos behind a "+N" can be saved one at a time.
+    fun saveButton(media: Media): @Composable () -> Unit = {
+        s.messages.firstOrNull { it.attachmentUrl == media.url && it.senderUsername != me && it.isDownloadable }?.let {
+            PhotoDownload(it, savedFiles, savingFiles, downloadProgress, download)
+        }
+    }
+    viewing?.let { media -> MediaViewer(listOf(media), 0, actions = { saveButton(media)() }) { viewing = null } }
+    viewingAlbum?.let { (items, start) -> MediaViewer(items, start, actions = { page -> items.getOrNull(page)?.let { saveButton(it)() } }) { viewingAlbum = null } }
     actionsFor?.let { m ->
         MessageActions(
             m = m,
@@ -791,6 +808,8 @@ private fun Bubble(
     onLongPress: () -> Unit,
     saved: Set<String>,
     saving: Set<String>,
+    downloading: Map<String, Float>,
+    openingProgress: Float,
     onDownload: (List<ChatMessage>) -> Unit,
     onReact: (String) -> Unit,
     quotedImage: String?,
@@ -878,13 +897,16 @@ private fun Bubble(
             when (m.type) {
                 // GIFs animate on their own: the app's image loader decodes them.
                 MessageType.IMAGE, MessageType.GIF -> if (album != null) {
-                    PhotoGrid(album, onAlbum, onLongPress)
+                    PhotoGrid(album, onAlbum, onLongPress) { photo, modifier ->
+                        // What you sent yourself is already yours.
+                        if (!mine && photo.isDownloadable) PhotoDownload(photo, saved, saving, downloading, onDownload, modifier)
+                    }
                 } else {
                     val ratio = if (m.width > 0 && m.height > 0) (m.width.toFloat() / m.height).coerceIn(0.6f, 1.8f) else 1f
                     AsyncImage(m.attachmentUrl, m.fileName, contentScale = ContentScale.Crop, modifier = Modifier.width(250.dp).aspectRatio(ratio))
                 }
                 MessageType.VIDEO -> Box(Modifier.width(250.dp).aspectRatio(16f / 10f).background(Color.Black), contentAlignment = Alignment.Center) {
-                    if (opening) CircularProgressIndicator(Modifier.size(32.dp), color = Color.White)
+                    if (opening) ProgressRing(openingProgress)
                     else Box(Modifier.size(52.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
                         Icon(Fa.Play, "Play video", tint = Color.White, modifier = Modifier.size(20.dp))
                     }
@@ -892,7 +914,7 @@ private fun Bubble(
                 }
                 MessageType.FILE -> Row(Modifier.padding(12.dp).width(240.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(content.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                        if (opening) CircularProgressIndicator(Modifier.size(20.dp), color = content, strokeWidth = 2.dp)
+                        if (opening) ProgressRing(openingProgress, Modifier.size(42.dp))
                         else Icon(Fa.Folder, null, tint = content, modifier = Modifier.size(20.dp))
                     }
                     Spacer(Modifier.width(10.dp))
@@ -931,9 +953,20 @@ private fun Bubble(
                     }
                 }
             }
+            // Captions; an album shows those of all its photos, oldest first.
+            if (!m.isDeleted && (picture || m.type == MessageType.VIDEO || m.type == MessageType.FILE)) {
+                val captions = (album ?: listOf(m)).map { it.content.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
+                if (captions.isNotEmpty()) {
+                    ExpandableText(
+                        boldMentions(captions, onMention), color = onBubble, style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.widthIn(max = 250.dp).padding(horizontal = 14.dp, vertical = 9.dp),
+                        collapsedLines = 10, collapsible = true, linkColor = onBubble,
+                    )
+                }
+            }
             // An album is saved as one. What you sent yourself is already yours, so it isn't offered.
             val files = if (mine) emptyList() else (album ?: listOf(m)).filter { it.isDownloadable }
-            if (files.isNotEmpty()) DownloadFooter(files, saved, saving, onBubble, onDownload)
+            if (files.isNotEmpty()) DownloadFooter(files, saved, saving, onBubble, onDownload, downloading)
         }
         if (showTime || m.edited) {
             Text(
@@ -977,8 +1010,17 @@ private fun linkPicture(messages: List<ChatMessage>, previews: Map<String, LinkP
 }
 
 /** The words that stand for a message in a reply or on the clipboard. */
-private fun summary(m: ChatMessage): String = when (m.type) {
-    MessageType.TEXT -> LambrkLink.find(m.content)?.let { if (it.isProfile) "Shared a profile" else "Shared a post" } ?: m.content
+private fun summary(m: ChatMessage, previews: Map<String, LinkPreview>): String = when (m.type) {
+    // Lambrk's own links are named; the card under the message has already said what kind of post it is.
+    MessageType.TEXT -> LambrkLink.find(m.content)?.let { link ->
+        val post = (previews[link.url] as? LinkPreview.OfPost)?.post
+        when {
+            link.isProfile -> "Sent a profile"
+            post?.isLoopMix == true -> "Sent a LoopMix"
+            post?.media?.any { it.isVideo } == true -> "Sent a video"
+            else -> "Sent a post"
+        }
+    } ?: m.content
     MessageType.IMAGE -> "Photo"
     MessageType.GIF -> "GIF"
     MessageType.VIDEO -> "Video"
@@ -1279,7 +1321,10 @@ private fun groupAlbums(messages: List<ChatMessage>): Pair<Map<String, List<Chat
 /** 2 photos side by side, 3 with one wide on top, 4 or more as a square of four ("+N" on the last). */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PhotoGrid(photos: List<ChatMessage>, onOpen: (Int) -> Unit, onLongPress: () -> Unit) {
+private fun PhotoGrid(
+    photos: List<ChatMessage>, onOpen: (Int) -> Unit, onLongPress: () -> Unit,
+    corner: @Composable (ChatMessage, Modifier) -> Unit,
+) {
     val gap = 2.dp
     @Composable
     fun Tile(index: Int, modifier: Modifier, extra: Int = 0) {
@@ -1290,6 +1335,7 @@ private fun PhotoGrid(photos: List<ChatMessage>, onOpen: (Int) -> Unit, onLongPr
                     Text("+$extra", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 }
             }
+            corner(photos[index], Modifier.align(Alignment.BottomEnd))
         }
     }
     when (photos.size) {

@@ -261,8 +261,6 @@ data class EditProfileState(
     val displayName: String = "",
     val bio: String = "",
     val location: String = "",
-    val places: List<String> = emptyList(),
-    val placesError: String? = null,
     val website: String = "",
     val avatarUrl: String? = null,
     val headerUrl: String? = null,
@@ -297,7 +295,6 @@ class EditProfileViewModel @Inject constructor(
 
     fun update(t: (EditProfileState) -> EditProfileState) = _state.update { t(it).copy(error = null) }
 
-    private var placesJob: Job? = null
     private var usernameJob: Job? = null
 
     /** Typing a new username: checked against the rules, then with the server once the typing pauses. */
@@ -324,25 +321,8 @@ class EditProfileViewModel @Inject constructor(
         }
     }
 
-    /** Typing in the location field: suggestions follow once the typing pauses. */
-    fun onLocationChange(value: String) {
-        val location = value.take(MAX_LOCATION)
-        placesJob?.cancel()
-        _state.update { it.copy(location = location, places = emptyList(), placesError = null, error = null) }
-        val query = location.trim()
-        if (query.length < 2) return
-        placesJob = viewModelScope.launch {
-            delay(300)
-            userRepository.places(query)
-                .onSuccess { found -> _state.update { it.copy(places = found) } }
-                .onFailure { _state.update { it.copy(placesError = "Suggestions unavailable. You can still type your location.") } }
-        }
-    }
-
-    fun onPlacePicked(place: String) {
-        placesJob?.cancel()
-        _state.update { it.copy(location = place.take(MAX_LOCATION), places = emptyList(), placesError = null) }
-    }
+    /** The location only ever comes from the place picker; empty removes it. */
+    fun onPlacePicked(place: String) = update { it.copy(location = place.take(MAX_LOCATION)) }
 
     fun save() {
         val s = _state.value
