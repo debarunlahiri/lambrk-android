@@ -27,6 +27,7 @@ class LambrkApp : Application(), SingletonImageLoader.Factory {
 
     @Inject lateinit var realtimeManager: RealtimeManager
     @Inject lateinit var pushRegistrar: PushRegistrar
+    @Inject lateinit var appUpdates: com.lambrk.android.core.update.AppUpdates
     @Inject lateinit var okHttpClient: OkHttpClient
     @Inject lateinit var crashUploader: CrashUploader
     @Inject lateinit var encryption: com.lambrk.android.core.crypto.E2eeManager
@@ -49,6 +50,7 @@ class LambrkApp : Application(), SingletonImageLoader.Factory {
         }
         realtimeManager.start()
         pushRegistrar.start()
+        appUpdates.subscribe()
     }
 
     /** Coil shares the authenticated OkHttp client so protected media URLs load too. */

@@ -40,10 +40,20 @@ class LambrkMessagingService : FirebaseMessagingService() {
     @Inject
     lateinit var linkWords: com.lambrk.android.data.repository.LinkWords
 
+    @Inject
+    lateinit var updates: com.lambrk.android.core.update.AppUpdates
+
     override fun onNewToken(token: String) = registrar.register(token)
 
     override fun onMessageReceived(message: RemoteMessage) {
         val data = message.data
+        // A release is out. It is for every install, so it names no account.
+        if (data["type"] == "app_update") {
+            // Already off the main thread.
+            val update = runBlocking { withTimeoutOrNull(8_000) { updates.check() } }
+            if (update != null && canNotify()) Notifications.update(this, update.versionName, update.url)
+            return
+        }
         // A push can arrive just after switching or signing out: never show one account's news to another.
         if (data["userId"] == null || data["userId"] != session.storedUserId()) return
         realtime.refreshCounts()
@@ -51,15 +61,16 @@ class LambrkMessagingService : FirebaseMessagingService() {
         val conversationId = data["conversationId"]?.ifBlank { null }
         val onScreen = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         if (onScreen && conversationId != null && conversationId == realtime.activeConversationId) return
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) return
+        if (!canNotify()) return
 
         val words = readable(data)
         val text = words["text"]
         // Already off the main thread; a shared link is named rather than shown.
         Notifications.show(this, if (text == null) words else words + ("text" to runBlocking { linkWords.describe(text) }))
     }
+
+    private fun canNotify() = Build.VERSION.SDK_INT < 33 ||
+        ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     /**
      * The server can only say that an encrypted message arrived. This phone fetches it and opens it, so the

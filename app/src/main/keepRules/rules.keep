@@ -10,3 +10,8 @@
 #-keepclassmembers class fqcn.of.javascript.interface.for.webview {
 #   public *;
 #}
+
+# Only androidx, kotlin and kotlinx are optimized (packageScope in build.gradle.kts). R8 moved some of
+# those classes to the root package, away from package-private parents, and release builds crashed at
+# launch with IllegalAccessError. Keep every class in its own package.
+-dontrepackage

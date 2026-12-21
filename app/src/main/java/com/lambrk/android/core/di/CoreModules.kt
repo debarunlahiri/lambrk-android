@@ -105,6 +105,7 @@ object NetworkModule {
         .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
         .build()
 
+    @Provides @Singleton fun updateApi(r: Retrofit): com.lambrk.android.core.network.api.UpdateApi = r.create(com.lambrk.android.core.network.api.UpdateApi::class.java)
     @Provides @Singleton fun authApi(r: Retrofit): AuthApi = r.create(AuthApi::class.java)
     @Provides @Singleton fun crashApi(r: Retrofit): com.lambrk.android.core.network.api.CrashApi = r.create(com.lambrk.android.core.network.api.CrashApi::class.java)
     @Provides @Singleton fun e2eeApi(r: Retrofit): com.lambrk.android.core.network.api.E2eeApi = r.create(com.lambrk.android.core.network.api.E2eeApi::class.java)

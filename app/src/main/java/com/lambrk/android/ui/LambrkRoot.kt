@@ -1,5 +1,6 @@
 package com.lambrk.android.ui
 
+import androidx.lifecycle.viewModelScope
 import androidx.compose.animation.Crossfade
 import com.lambrk.android.ui.components.appear
 import com.lambrk.android.ui.components.popWhen
@@ -176,7 +177,15 @@ class RootViewModel @Inject constructor(
     realtime: RealtimeManager,
     val views: com.lambrk.android.core.analytics.ViewTracker,
     val uploads: com.lambrk.android.core.upload.UploadManager,
+    private val updates: com.lambrk.android.core.update.AppUpdates,
 ) : ViewModel() {
+    val update = updates.available
+    /** "Later" holds until the app is next started. */
+    var updatePutOff by mutableStateOf(false)
+    fun checkForUpdate() {
+        viewModelScope.launch { updates.check() }
+    }
+
     val user: StateFlow<User?> = authRepository.currentUser
     val unreadNotifications: StateFlow<Int> = realtime.unreadNotifications
     val unreadMessages: StateFlow<Int> = realtime.unreadMessages
@@ -454,6 +463,11 @@ fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewMode
 
         sharing?.let { item -> ShareSheet(item, onDismiss = { sharing = null }) }
 
+        // Asked again each time the app comes back, so one left open still hears of a release.
+        androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+            vm.checkForUpdate()
+            onPauseOrDispose { }
+        }
         // No signed-in use until an adult's date of birth is on the account.
         com.lambrk.android.ui.feature.safety.AgeGate()
 
@@ -467,6 +481,11 @@ fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewMode
                 onDismiss = nav::dismissAuth,
                 onDone = nav::afterAuth,
             )
+        }
+
+        val update by vm.update.collectAsStateWithLifecycle()
+        update?.takeIf { it.required || !vm.updatePutOff }?.let {
+            com.lambrk.android.ui.components.UpdateDialog(it, onLater = { vm.updatePutOff = true })
         }
     }
 }

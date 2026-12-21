@@ -67,6 +67,26 @@ object Notifications {
         }
     }
 
+    // ─── Updates ───
+
+    /** Tapping it opens the download page. */
+    fun update(context: Context, versionName: String, url: String) {
+        channel(context, "updates", "App updates", NotificationManager.IMPORTANCE_DEFAULT)
+        val open = android.app.PendingIntent.getActivity(
+            context, 0, android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)),
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val notification = androidx.core.app.NotificationCompat.Builder(context, "updates")
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("Update available")
+            .setContentText("Lambrk $versionName is ready. Tap to update.")
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        // The permission is checked by the caller.
+        runCatching { androidx.core.app.NotificationManagerCompat.from(context).notify("app-update".hashCode(), notification) }
+    }
+
     // ─── Chats ───
 
     private fun chat(context: Context, conversationId: String, data: Map<String, String>) {
