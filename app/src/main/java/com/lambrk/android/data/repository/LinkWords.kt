@@ -3,11 +3,11 @@ package com.lambrk.android.data.repository
 import android.content.Context
 import com.lambrk.android.domain.model.Post
 import com.lambrk.android.domain.repository.PostRepository
-import com.lambrk.android.ui.feature.messages.LambrkLink
+import com.lambrk.android.ui.components.messages.LambrkLink
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * One line for a message that shares something from Lambrk ("Sent a LoopMix") where its address would be.

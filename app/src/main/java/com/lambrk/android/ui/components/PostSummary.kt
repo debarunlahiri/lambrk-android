@@ -16,44 +16,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
-import com.lambrk.android.core.ai.AiFeatureStore
-import com.lambrk.android.domain.repository.PostRepository
 import com.lambrk.android.ui.theme.Lambrk
-import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import javax.inject.Inject
-
-/** A post's summary: asked for once, then kept while the screen lives. */
-sealed interface SummaryState {
-    data object Loading : SummaryState
-    data class Done(val text: String) : SummaryState
-    data object Unavailable : SummaryState
-}
-
-@HiltViewModel
-class PostSummaryViewModel @Inject constructor(private val posts: PostRepository, aiFeatures: AiFeatureStore) : ViewModel() {
-    /** Summaries can be switched off in Settings > AI features. */
-    val enabled: StateFlow<com.lambrk.android.domain.model.AiFeatures> = aiFeatures.flags
-
-    private val _states = MutableStateFlow<Map<String, SummaryState>>(emptyMap())
-    val states: StateFlow<Map<String, SummaryState>> = _states.asStateFlow()
-
-    fun ask(postId: String) {
-        if (_states.value[postId] is SummaryState.Loading) return
-        _states.update { it + (postId to SummaryState.Loading) }
-        viewModelScope.launch {
-            val line = posts.summary(postId).getOrNull()
-            _states.update { it + (postId to (line?.let(SummaryState::Done) ?: SummaryState.Unavailable)) }
-        }
-    }
-}
+import com.lambrk.android.ui.viewmodels.shared.PostSummaryViewModel
+import com.lambrk.android.ui.viewmodels.shared.SummaryState
 
 /** Posts with at least this much text offer a summary. Matches the server's minimum. */
 const val SUMMARY_MIN_CHARS = 280

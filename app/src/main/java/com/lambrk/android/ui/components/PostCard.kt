@@ -2,9 +2,9 @@ package com.lambrk.android.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,7 +21,6 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +34,8 @@ import com.lambrk.android.domain.model.Vote
 import com.lambrk.android.ui.theme.Lambrk
 import com.lambrk.android.ui.util.compact
 import com.lambrk.android.ui.util.timeAgo
+import com.lambrk.android.ui.viewmodels.shared.Dismissed
+import kotlinx.coroutines.delay
 
 /** Callbacks shared by every list that shows posts. */
 data class PostActions(
@@ -218,7 +219,7 @@ val LocalPostSeen = staticCompositionLocalOf<(String) -> Unit> { {} }
 /** Opens the share sheet; provided by the app root, which hosts it. */
 val LocalSharePost = staticCompositionLocalOf<(Post) -> Unit> { {} }
 /** The share sheet for a link that has been prepared already. */
-val LocalShareItem = staticCompositionLocalOf<(com.lambrk.android.ui.feature.share.ShareItem) -> Unit> { {} }
+val LocalShareItem = staticCompositionLocalOf<(com.lambrk.android.ui.components.share.ShareItem) -> Unit> { {} }
 /** Opens someone's profile, from their picture or name. */
 val LocalOpenProfile = staticCompositionLocalOf<(String) -> Unit> { {} }
 /** Opens a post's video page, at the tapped video. */

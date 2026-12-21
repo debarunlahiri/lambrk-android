@@ -18,7 +18,10 @@ Kotlin, Jetpack Compose (Material 3 Expressive), Hilt, Retrofit with kotlinx.ser
 | `core/media`, `core/upload` | Playback caches and background uploads |
 | `domain` | Models and repository interfaces |
 | `data` | Repository implementations and DTO mapping |
-| `ui` | Screens (`ui/feature/*`), components, navigation, theme |
+| `ui/screens/<area>` | Screen composables only |
+| `ui/viewmodels/<area>` | ViewModels and their UI state; `shared` for those used by shared components |
+| `ui/components` | Shared composables; `ui/components/<area>` for the pieces of one area |
+| `ui/navigation`, `ui/theme`, `ui/base`, `ui/util` | Routes and transitions, theme, base classes and helpers |
 
 ## Data flow
 
@@ -32,4 +35,4 @@ Rate limit, authentication, attachment decryption (`E2eeFiles`), offline attachm
 
 ## Theme
 
-`ThemeStore` holds System, Light or Dark and a dark shade. Screens use `LambrkTheme`. The XML activity theme is always light, so a WebView must be given its own themed context (see `ui/feature/safety/Legal.kt`).
+`ThemeStore` holds System, Light or Dark and a dark shade. Screens use `LambrkTheme`. The XML activity theme is always light, so a WebView must be given its own themed context (see `ui/components/safety/Legal.kt`).
