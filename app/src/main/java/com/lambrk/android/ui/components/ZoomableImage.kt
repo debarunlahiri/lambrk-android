@@ -191,7 +191,10 @@ fun ZoomableBox(
                                 event.changes.forEach { if (it.positionChanged()) it.consume() }
                             }
                         } else if (!pinched && fingers == 1) {
-                            if (swipe != null && !closing && !sideways && abs(travelled.x) > viewConfiguration.touchSlop * 2 && abs(travelled.x) > abs(travelled.y) * 1.5f) {
+                            if (swipe != null && !closing && !sideways && abs(travelled.x) > viewConfiguration.touchSlop * 2 && abs(
+                                    travelled.x
+                                ) > abs(travelled.y) * 1.5f
+                            ) {
                                 sideways = true
                             }
                             if (sideways) event.changes.forEach { if (it.positionChanged()) it.consume() }

@@ -59,7 +59,15 @@ class DraftStore @Inject constructor(
     fun get(id: String): Draft? = _drafts.value.firstOrNull { it.id == id }
 
     /** Copies the picked files next to the draft so they stay readable (picker permissions expire). */
-    fun create(kind: String, caption: String, communityId: String?, communityName: String?, uris: List<Uri>, ownerId: String?, video: VideoDetails? = null): Draft {
+    fun create(
+        kind: String,
+        caption: String,
+        communityId: String?,
+        communityName: String?,
+        uris: List<Uri>,
+        ownerId: String?,
+        video: VideoDetails? = null
+    ): Draft {
         val id = UUID.randomUUID().toString()
         val d = dir(id).apply { mkdirs() }
         val media = uris.mapIndexed { i, uri ->

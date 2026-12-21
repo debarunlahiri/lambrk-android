@@ -52,8 +52,23 @@ class PlacePickerViewModel @Inject constructor(private val users: UserRepository
         job = viewModelScope.launch {
             delay(300)
             users.places(query.trim())
-                .onSuccess { found -> _state.update { it.copy(places = found, searching = false, note = if (found.isEmpty()) "No places match" else null) } }
-                .onFailure { _state.update { it.copy(searching = false, note = "Search is unavailable. You can use your current location.") } }
+                .onSuccess { found ->
+                    _state.update {
+                        it.copy(
+                            places = found,
+                            searching = false,
+                            note = if (found.isEmpty()) "No places match" else null
+                        )
+                    }
+                }
+                .onFailure {
+                    _state.update {
+                        it.copy(
+                            searching = false,
+                            note = "Search is unavailable. You can use your current location."
+                        )
+                    }
+                }
         }
     }
 
@@ -76,7 +91,12 @@ class PlacePickerViewModel @Inject constructor(private val users: UserRepository
                     }.getOrNull()
                 }
             }
-            _state.update { it.copy(locating = false, note = if (name.isNullOrBlank()) "Couldn't find your location. Check that location is turned on." else null) }
+            _state.update {
+                it.copy(
+                    locating = false,
+                    note = if (name.isNullOrBlank()) "Couldn't find your location. Check that location is turned on." else null
+                )
+            }
             if (!name.isNullOrBlank()) found(name)
         }
     }

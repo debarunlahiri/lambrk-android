@@ -51,7 +51,12 @@ fun CommunityScreen(nav: AppNavigator, vm: CommunityViewModel = hiltViewModel())
         )
     }
     unlisting?.let { group ->
-        ConfirmDialog("Remove ${group.title}?", "It stops being listed in this community. Its members stay in it.", "Remove", { vm.removeGroup(group.id) }, { unlisting = null })
+        ConfirmDialog(
+            "Remove ${group.title}?",
+            "It stops being listed in this community. Its members stay in it.",
+            "Remove",
+            { vm.removeGroup(group.id) },
+            { unlisting = null })
     }
 
     Scaffold(
@@ -74,7 +79,12 @@ fun CommunityScreen(nav: AppNavigator, vm: CommunityViewModel = hiltViewModel())
                 item {
                     Column {
                         Box(Modifier.fillMaxWidth().height(130.dp).background(c.fill)) {
-                            if (community.headerUrl != null) AsyncImage(community.headerUrl, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+                            if (community.headerUrl != null) AsyncImage(
+                                community.headerUrl,
+                                null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.matchParentSize()
+                            )
                         }
                         Row(Modifier.padding(horizontal = 16.dp).offset(y = (-28).dp), verticalAlignment = Alignment.Top) {
                             Avatar(community.iconUrl, community.name.take(1).uppercase(), 72.dp)
@@ -93,7 +103,9 @@ fun CommunityScreen(nav: AppNavigator, vm: CommunityViewModel = hiltViewModel())
                             Text(community.title, style = MaterialTheme.typography.headlineMedium)
                             Text(if (isAdmin) "c/${community.name} · You're the admin" else "c/${community.name}", color = c.muted)
                             community.description?.let { Spacer(Modifier.height(8.dp)); Text(it) }
-                            val labels = listOfNotNull("18+".takeIf { community.isOver18 }, "Only the admin can post".takeIf { community.isRestricted })
+                            val labels = listOfNotNull(
+                                "18+".takeIf { community.isOver18 },
+                                "Only the admin can post".takeIf { community.isRestricted })
                             if (labels.isNotEmpty()) {
                                 Spacer(Modifier.height(8.dp))
                                 Text(labels.joinToString(" · "), color = c.muted, style = MaterialTheme.typography.labelMedium)
@@ -133,7 +145,12 @@ fun CommunityScreen(nav: AppNavigator, vm: CommunityViewModel = hiltViewModel())
                                     Text(group.title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text("${group.memberCount} members", color = c.muted, style = MaterialTheme.typography.bodySmall)
                                 }
-                                TextButton(onClick = { vm.openGroup(group) }) { Text(if (group.isMember) "Open" else if (group.requested) "Requested" else "Ask to join", fontWeight = FontWeight.Bold) }
+                                TextButton(onClick = { vm.openGroup(group) }) {
+                                    Text(
+                                        if (group.isMember) "Open" else if (group.requested) "Requested" else "Ask to join",
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                                 IconButton(onClick = { optionsFor = group }) {
                                     Icon(Fa.More, "Options for ${group.title}", Modifier.size(16.dp), tint = c.muted)
                                 }
@@ -142,7 +159,13 @@ fun CommunityScreen(nav: AppNavigator, vm: CommunityViewModel = hiltViewModel())
                         HorizontalDivider(color = c.border)
                     }
                 }
-                if (s.posts.isEmpty() && !s.loadingMore) item { EmptyState("Fresh community vibes", "No posts yet. Be the first to post in c/${community.name}", EmptyArt.Posts) }
+                if (s.posts.isEmpty() && !s.loadingMore) item {
+                    EmptyState(
+                        "Fresh community vibes",
+                        "No posts yet. Be the first to post in c/${community.name}",
+                        EmptyArt.Posts
+                    )
+                }
                 items(s.posts, key = { it.id }) { p -> PostCard(p, me, nav.postActions(vm), Modifier.animateItem()) }
                 if (s.loadingMore) item { LoadingState() }
             }

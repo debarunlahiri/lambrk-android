@@ -5,7 +5,8 @@ import kotlinx.serialization.Serializable
 import retrofit2.http.Body
 import retrofit2.http.POST
 
-@Serializable data class LinkEventRequest(val kind: String, val link: String, val channel: String?, val source: String)
+@Serializable
+data class LinkEventRequest(val kind: String, val link: String, val channel: String?, val source: String)
 
 interface LinkApi {
     @POST("api/links/events")

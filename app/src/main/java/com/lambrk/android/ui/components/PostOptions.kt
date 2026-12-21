@@ -44,7 +44,10 @@ fun PostOptionsSheet(
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 20.dp)) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()
+                .padding(start = 12.dp, end = 12.dp, bottom = 20.dp)
+        ) {
             if (reporting) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { reporting = false }) { Icon(Fa.Back, "Back") }

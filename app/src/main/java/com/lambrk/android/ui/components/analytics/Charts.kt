@@ -52,7 +52,11 @@ fun DailyBars(values: List<Float>, labels: List<String>, format: (Float) -> Stri
         Modifier.fillMaxWidth().height(140.dp)
             .semantics { contentDescription = "$description. " + labels.zip(values).joinToString { "${it.first} ${format(it.second)}" } }
             .pointerInput(values) { detectTapGestures { picked = slot(it.x, size.width, values.size) } }
-            .pointerInput(values) { detectHorizontalDragGestures { change, _ -> picked = slot(change.position.x, size.width, values.size) } },
+            .pointerInput(values) {
+                detectHorizontalDragGestures { change, _ ->
+                    picked = slot(change.position.x, size.width, values.size)
+                }
+            },
     ) {
         val grid = c.border
         for (i in 0..2) drawLine(grid, Offset(0f, size.height * i / 2), Offset(size.width, size.height * i / 2), 1.dp.toPx())
@@ -67,8 +71,12 @@ fun DailyBars(values: List<Float>, labels: List<String>, format: (Float) -> Stri
                 // Rounded at the data end only; square on the baseline.
                 addRoundRect(
                     RoundRect(
-                        left = step * i + (step - width) / 2, top = size.height - height, right = step * i + (step + width) / 2, bottom = size.height,
-                        topLeftCornerRadius = radius, topRightCornerRadius = radius,
+                        left = step * i + (step - width) / 2,
+                        top = size.height - height,
+                        right = step * i + (step + width) / 2,
+                        bottom = size.height,
+                        topLeftCornerRadius = radius,
+                        topRightCornerRadius = radius,
                     ),
                 )
             }
@@ -90,13 +98,21 @@ fun RetentionCurve(shares: List<Float>, timeAt: (Float) -> String) {
     var picked by remember(shares) { mutableIntStateOf(shares.lastIndex) }
     fun nearest(x: Float, width: Int) = ((x / width) * shares.lastIndex).roundToInt().coerceIn(0, shares.lastIndex)
     Row(Modifier.fillMaxWidth()) {
-        Text("At ${timeAt(picked.toFloat() / shares.lastIndex)}", color = c.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+        Text(
+            "At ${timeAt(picked.toFloat() / shares.lastIndex)}",
+            color = c.muted,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.weight(1f)
+        )
         Text("${(shares[picked] * 100).roundToInt()}% watching", fontWeight = FontWeight.Bold)
     }
     Spacer(Modifier.height(10.dp))
     Canvas(
         Modifier.fillMaxWidth().height(130.dp)
-            .semantics { contentDescription = "Share of viewers still watching, from " + "${(shares.first() * 100).roundToInt()}% at the start to ${(shares.last() * 100).roundToInt()}% at the end" }
+            .semantics {
+                contentDescription =
+                    "Share of viewers still watching, from " + "${(shares.first() * 100).roundToInt()}% at the start to ${(shares.last() * 100).roundToInt()}% at the end"
+            }
             .pointerInput(shares) { detectTapGestures { picked = nearest(it.x, size.width) } }
             .pointerInput(shares) { detectHorizontalDragGestures { change, _ -> picked = nearest(change.position.x, size.width) } },
     ) {

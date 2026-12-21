@@ -24,7 +24,8 @@ import javax.inject.Inject
  */
 @AndroidEntryPoint
 class UploadService : Service() {
-    @Inject lateinit var manager: UploadManager
+    @Inject
+    lateinit var manager: UploadManager
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var started = false
@@ -84,5 +85,7 @@ class UploadService : Service() {
         super.onDestroy()
     }
 
-    private companion object { const val NOTIFICATION_ID = 4101 }
+    private companion object {
+        const val NOTIFICATION_ID = 4101
+    }
 }

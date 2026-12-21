@@ -190,7 +190,12 @@ fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewMode
                 when (event) {
                     is com.lambrk.android.core.upload.UploadEvent.Published -> {
                         val result = snackbar.showSnackbar(
-                            MediaSnackbarVisuals(event.message, event.thumbnail, isError = false, actionLabel = if (event.postId != null || event.storyUserId != null) "View" else null),
+                            MediaSnackbarVisuals(
+                                event.message,
+                                event.thumbnail,
+                                isError = false,
+                                actionLabel = if (event.postId != null || event.storyUserId != null) "View" else null
+                            ),
                         )
                         if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
                             val postId = event.postId
@@ -203,9 +208,15 @@ fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewMode
                             }
                         }
                     }
+
                     is com.lambrk.android.core.upload.UploadEvent.Failed -> {
                         val result = snackbar.showSnackbar(
-                            MediaSnackbarVisuals("Upload failed: ${event.message}. Saved to drafts.", event.thumbnail, isError = true, actionLabel = "Drafts"),
+                            MediaSnackbarVisuals(
+                                "Upload failed: ${event.message}. Saved to drafts.",
+                                event.thumbnail,
+                                isError = true,
+                                actionLabel = "Drafts"
+                            ),
                         )
                         if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) nav.open(com.lambrk.android.ui.navigation.DraftsRoute)
                     }
@@ -242,136 +253,175 @@ fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewMode
             drawer.snapTo(androidx.compose.material3.DrawerValue.Closed)
         }
         Box(Modifier.fillMaxSize()) {
-        ModalNavigationDrawer(
-            drawerState = drawer,
-            gesturesEnabled = destination?.hasRoute<HomeRoute>() == true ||
-                (drawer.isOpen && destination?.hasRoute<VideoWatchRoute>() != true),
-            drawerContent = {
-                AppDrawer(user, unreadMessages) { route ->
-                    scope.launch { drawer.close() }
-                    when (route) {
-                        is BookmarksRoute, is MessagesRoute, is FilesRoute, is SettingsRoute -> guarded(route)
-                        else -> nav.open(route)
+            ModalNavigationDrawer(
+                drawerState = drawer,
+                gesturesEnabled = destination?.hasRoute<HomeRoute>() == true ||
+                    (drawer.isOpen && destination?.hasRoute<VideoWatchRoute>() != true),
+                drawerContent = {
+                    AppDrawer(user, unreadMessages) { route ->
+                        scope.launch { drawer.close() }
+                        when (route) {
+                            is BookmarksRoute, is MessagesRoute, is FilesRoute, is SettingsRoute -> guarded(route)
+                            else -> nav.open(route)
+                        }
                     }
-                }
-            },
-        ) {
-            Scaffold(
-                snackbarHost = {
-                    // With the bottom bar showing, the Scaffold already lifts the snackbar above it (and the system
-                    // bar). Without it, nothing does, so keep it clear of the system navigation bar here.
-                    val barShown = destination.isTopLevel() && !barsHidden && !storyOnScreen
-                    LambrkSnackbarHost(snackbar, if (barShown) Modifier else Modifier.navigationBarsPadding())
                 },
-                bottomBar = {
-                    // Shown on top-level tabs only. No slide: up/down motion is reserved for bottom sheets.
-                    // The bar is held by its top edge as its space closes, so all of it slides down and back.
-                    AnimatedVisibility(
-                        destination.isTopLevel() && !barsHidden && !storyOnScreen,
-                        enter = expandVertically(barMotion(), expandFrom = Alignment.Top),
-                        exit = shrinkVertically(barMotion(), shrinkTowards = Alignment.Top),
-                    ) {
-                        BottomBar(destination, loggedIn, unreadMessages) { route ->
-                            when (route) {
-                                is ComposeRoute -> guarded(route)
-                                is LoginRoute, is RegisterRoute -> nav.open(route)
-                                // Home is the start destination: popping back to it is enough. Navigating to it with
-                                // restoreState would restore the stack just saved *under* Home (e.g. LoopMix).
-                                // Already on Home: navigating again would only re-run the screen transition.
-                                is HomeRoute -> if (destination?.hasRoute<HomeRoute>() != true &&
-                                    !controller.popBackStack<HomeRoute>(inclusive = false, saveState = true)
-                                ) {
-                                    controller.navigate(HomeRoute) { launchSingleTop = true }
-                                }
-                                else -> controller.navigate(route) {
-                                    popUpTo(HomeRoute) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
+            ) {
+                Scaffold(
+                    snackbarHost = {
+                        // With the bottom bar showing, the Scaffold already lifts the snackbar above it (and the system
+                        // bar). Without it, nothing does, so keep it clear of the system navigation bar here.
+                        val barShown = destination.isTopLevel() && !barsHidden && !storyOnScreen
+                        LambrkSnackbarHost(snackbar, if (barShown) Modifier else Modifier.navigationBarsPadding())
+                    },
+                    bottomBar = {
+                        // Shown on top-level tabs only. No slide: up/down motion is reserved for bottom sheets.
+                        // The bar is held by its top edge as its space closes, so all of it slides down and back.
+                        AnimatedVisibility(
+                            destination.isTopLevel() && !barsHidden && !storyOnScreen,
+                            enter = expandVertically(barMotion(), expandFrom = Alignment.Top),
+                            exit = shrinkVertically(barMotion(), shrinkTowards = Alignment.Top),
+                        ) {
+                            BottomBar(destination, loggedIn, unreadMessages) { route ->
+                                when (route) {
+                                    is ComposeRoute -> guarded(route)
+                                    is LoginRoute, is RegisterRoute -> nav.open(route)
+                                    // Home is the start destination: popping back to it is enough. Navigating to it with
+                                    // restoreState would restore the stack just saved *under* Home (e.g. LoopMix).
+                                    // Already on Home: navigating again would only re-run the screen transition.
+                                    is HomeRoute -> if (destination?.hasRoute<HomeRoute>() != true &&
+                                        !controller.popBackStack<HomeRoute>(inclusive = false, saveState = true)
+                                    ) {
+                                        controller.navigate(HomeRoute) { launchSingleTop = true }
+                                    }
+
+                                    else -> controller.navigate(route) {
+                                        popUpTo(HomeRoute) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
                                 }
                             }
                         }
-                    }
-                },
-                contentWindowInsets = WindowInsets(0),
-            ) { padding ->
-                Box(Modifier.fillMaxSize()) {
-                NavHost(
-                    navController = controller,
-                    startDestination = HomeRoute,
-                    enterTransition = lambrkEnter,
-                    exitTransition = lambrkExit,
-                    popEnterTransition = lambrkPopEnter,
-                    popExitTransition = lambrkPopExit,
-                    modifier = Modifier
-                        .padding(bottom = padding.calculateBottomPadding())
-                        .background(MaterialTheme.colorScheme.background),
-                ) {
-                    composable<HomeRoute> {
-                        HomeScreen(
-                            nav = nav,
-                            unreadNotifications = unreadNotifications,
-                            isLoggedIn = loggedIn,
-                            user = user,
-                            onOpenDrawer = { scope.launch { drawer.open() } },
-                            barsHidden = barsHidden,
-                            onBarsHidden = { barsHidden = it },
-                        )
-                    }
-                    composable<HotRoute> { HotScreen(nav) }
-                    composable<LoopMixRoute> { LoopMixScreen(nav) }
-                    composable<LoopMixPlayerRoute> { LoopMixScreen(nav) }
-                    composable<ExploreRoute> { ExploreScreen(nav) }
-                    composable<DiscoverRoute> { DiscoverScreen(nav) }
-                    composable<SearchRoute> { SearchScreen(nav) }
-                    composable<PostRoute> { PostDetailScreen(nav) }
-                    composable<com.lambrk.android.ui.navigation.AnalyticsRoute> { com.lambrk.android.ui.screens.analytics.AnalyticsScreen(nav) }
-                    composable<VideoWatchRoute> { entry -> entry.toRoute<VideoWatchRoute>().let { VideoWatchScreen(nav, it.media, it.fullScreen) } }
-                    composable<ComposeRoute> { entry ->
-                        // LoopMix gets its own Reels-style flow; posts and regular videos use the composer.
-                        when (entry.toRoute<ComposeRoute>().kind) {
-                            ComposeKind.LOOPMIX -> LoopMixUploadScreen(nav, user)
-                            ComposeKind.STORY -> com.lambrk.android.ui.screens.stories.StoryCreateScreen(nav)
-                            ComposeKind.VIDEO -> com.lambrk.android.ui.screens.compose.VideoUploadScreen(nav)
-                            else -> ComposeScreen(nav, user)
+                    },
+                    contentWindowInsets = WindowInsets(0),
+                ) { padding ->
+                    Box(Modifier.fillMaxSize()) {
+                        NavHost(
+                            navController = controller,
+                            startDestination = HomeRoute,
+                            enterTransition = lambrkEnter,
+                            exitTransition = lambrkExit,
+                            popEnterTransition = lambrkPopEnter,
+                            popExitTransition = lambrkPopExit,
+                            modifier = Modifier
+                                .padding(bottom = padding.calculateBottomPadding())
+                                .background(MaterialTheme.colorScheme.background),
+                        ) {
+                            composable<HomeRoute> {
+                                HomeScreen(
+                                    nav = nav,
+                                    unreadNotifications = unreadNotifications,
+                                    isLoggedIn = loggedIn,
+                                    user = user,
+                                    onOpenDrawer = { scope.launch { drawer.open() } },
+                                    barsHidden = barsHidden,
+                                    onBarsHidden = { barsHidden = it },
+                                )
+                            }
+                            composable<HotRoute> { HotScreen(nav) }
+                            composable<LoopMixRoute> { LoopMixScreen(nav) }
+                            composable<LoopMixPlayerRoute> { LoopMixScreen(nav) }
+                            composable<ExploreRoute> { ExploreScreen(nav) }
+                            composable<DiscoverRoute> { DiscoverScreen(nav) }
+                            composable<SearchRoute> { SearchScreen(nav) }
+                            composable<PostRoute> { PostDetailScreen(nav) }
+                            composable<com.lambrk.android.ui.navigation.AnalyticsRoute> {
+                                com.lambrk.android.ui.screens.analytics.AnalyticsScreen(
+                                    nav
+                                )
+                            }
+                            composable<VideoWatchRoute> { entry ->
+                                entry.toRoute<VideoWatchRoute>().let { VideoWatchScreen(nav, it.media, it.fullScreen) }
+                            }
+                            composable<ComposeRoute> { entry ->
+                                // LoopMix gets its own Reels-style flow; posts and regular videos use the composer.
+                                when (entry.toRoute<ComposeRoute>().kind) {
+                                    ComposeKind.LOOPMIX -> LoopMixUploadScreen(nav, user)
+                                    ComposeKind.STORY -> com.lambrk.android.ui.screens.stories.StoryCreateScreen(nav)
+                                    ComposeKind.VIDEO -> com.lambrk.android.ui.screens.compose.VideoUploadScreen(nav)
+                                    else -> ComposeScreen(nav, user)
+                                }
+                            }
+                            composable<com.lambrk.android.ui.navigation.StoryViewerRoute> {
+                                com.lambrk.android.ui.screens.stories.StoryViewerScreen(nav)
+                            }
+                            composable<CreateCommunityRoute> { CreateCommunityScreen(nav) }
+                            composable<com.lambrk.android.ui.navigation.DraftsRoute> { com.lambrk.android.ui.screens.drafts.DraftsScreen(nav) }
+                            composable<CommunityRoute> { CommunityScreen(nav) }
+                            composable<com.lambrk.android.ui.navigation.CommunityGroupRoute> {
+                                com.lambrk.android.ui.screens.community.CommunityGroupScreen(
+                                    nav
+                                )
+                            }
+                            composable<com.lambrk.android.ui.navigation.EditCommunityRoute> {
+                                com.lambrk.android.ui.screens.community.EditCommunityScreen(
+                                    nav
+                                )
+                            }
+                            composable<NotificationsRoute> { NotificationsScreen(nav) }
+                            composable<MessagesRoute> { MessagesScreen(nav) }
+                            composable<ChatRoute> { ChatScreen(nav) }
+                            chatDetailScreens(nav)
+                            composable<BookmarksRoute> { BookmarksScreen(nav) }
+                            composable<ProfileRoute> { ProfileScreen(nav, showBack = false) }
+                            composable<UserRoute> { ProfileScreen(nav, showBack = true) }
+                            composable<SocialRoute> { SocialScreen(nav) }
+                            composable<SettingsRoute> { SettingsScreen(nav) }
+                            composable<com.lambrk.android.ui.navigation.RestrictionsRoute> {
+                                com.lambrk.android.ui.screens.settings.RestrictionsScreen(
+                                    nav
+                                )
+                            }
+                            composable<com.lambrk.android.ui.navigation.FollowRequestsRoute> {
+                                com.lambrk.android.ui.screens.settings.FollowRequestsScreen(
+                                    nav
+                                )
+                            }
+                            composable<com.lambrk.android.ui.navigation.AccountSettingsRoute> {
+                                com.lambrk.android.ui.screens.settings.AccountSettingsScreen(
+                                    nav
+                                )
+                            }
+                            composable<com.lambrk.android.ui.navigation.PrivacySettingsRoute> {
+                                com.lambrk.android.ui.screens.settings.PrivacySettingsScreen(
+                                    nav
+                                )
+                            }
+                            composable<com.lambrk.android.ui.navigation.FollowSettingsRoute> {
+                                com.lambrk.android.ui.screens.settings.FollowSettingsScreen(
+                                    nav
+                                )
+                            }
+                            composable<com.lambrk.android.ui.navigation.AiRepliesRoute> {
+                                com.lambrk.android.ui.screens.settings.AiRepliesScreen(
+                                    nav
+                                )
+                            }
+                            composable<EditProfileRoute> { EditProfileScreen(nav) }
+                            composable<FilesRoute> { FilesScreen(nav) }
                         }
+                        UploadProgressPill(uploading, Modifier.align(Alignment.TopCenter).statusBarsPadding())
                     }
-                    composable<com.lambrk.android.ui.navigation.StoryViewerRoute> {
-                        com.lambrk.android.ui.screens.stories.StoryViewerScreen(nav)
-                    }
-                    composable<CreateCommunityRoute> { CreateCommunityScreen(nav) }
-                    composable<com.lambrk.android.ui.navigation.DraftsRoute> { com.lambrk.android.ui.screens.drafts.DraftsScreen(nav) }
-                    composable<CommunityRoute> { CommunityScreen(nav) }
-                    composable<com.lambrk.android.ui.navigation.CommunityGroupRoute> { com.lambrk.android.ui.screens.community.CommunityGroupScreen(nav) }
-                    composable<com.lambrk.android.ui.navigation.EditCommunityRoute> { com.lambrk.android.ui.screens.community.EditCommunityScreen(nav) }
-                    composable<NotificationsRoute> { NotificationsScreen(nav) }
-                    composable<MessagesRoute> { MessagesScreen(nav) }
-                    composable<ChatRoute> { ChatScreen(nav) }
-                    chatDetailScreens(nav)
-                    composable<BookmarksRoute> { BookmarksScreen(nav) }
-                    composable<ProfileRoute> { ProfileScreen(nav, showBack = false) }
-                    composable<UserRoute> { ProfileScreen(nav, showBack = true) }
-                    composable<SocialRoute> { SocialScreen(nav) }
-                    composable<SettingsRoute> { SettingsScreen(nav) }
-                    composable<com.lambrk.android.ui.navigation.RestrictionsRoute> { com.lambrk.android.ui.screens.settings.RestrictionsScreen(nav) }
-                    composable<com.lambrk.android.ui.navigation.FollowRequestsRoute> { com.lambrk.android.ui.screens.settings.FollowRequestsScreen(nav) }
-                    composable<com.lambrk.android.ui.navigation.AccountSettingsRoute> { com.lambrk.android.ui.screens.settings.AccountSettingsScreen(nav) }
-                    composable<com.lambrk.android.ui.navigation.PrivacySettingsRoute> { com.lambrk.android.ui.screens.settings.PrivacySettingsScreen(nav) }
-                    composable<com.lambrk.android.ui.navigation.FollowSettingsRoute> { com.lambrk.android.ui.screens.settings.FollowSettingsScreen(nav) }
-                    composable<com.lambrk.android.ui.navigation.AiRepliesRoute> { com.lambrk.android.ui.screens.settings.AiRepliesScreen(nav) }
-                    composable<EditProfileRoute> { EditProfileScreen(nav) }
-                    composable<FilesRoute> { FilesScreen(nav) }
                 }
-                UploadProgressPill(uploading, Modifier.align(Alignment.TopCenter).statusBarsPadding())
             }
-            }
-        }
-        MiniPlayer(
-            nav,
-            quiet = destination?.let {
-                it.hasRoute<LoopMixRoute>() || it.hasRoute<LoopMixPlayerRoute>() || it.hasRoute<ComposeRoute>() ||
-                    it.hasRoute<com.lambrk.android.ui.navigation.StoryViewerRoute>()
-            } == true,
-        )
+            MiniPlayer(
+                nav,
+                quiet = destination?.let {
+                    it.hasRoute<LoopMixRoute>() || it.hasRoute<LoopMixPlayerRoute>() || it.hasRoute<ComposeRoute>() ||
+                        it.hasRoute<com.lambrk.android.ui.navigation.StoryViewerRoute>()
+                } == true,
+            )
         }
 
         val savePrompt by accountsVm.savePrompt.collectAsStateWithLifecycle()

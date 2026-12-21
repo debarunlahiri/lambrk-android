@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 
 const val MAX_POST_CHARS = 500
 const val MAX_TITLE_CHARS = 100
+
 /** Most tags on one video. */
 const val MAX_WORDS = 15
 private const val MAX_WORD_CHARS = 30
@@ -48,22 +49,26 @@ data class ComposeState(
     val tagDraft: String = "",
 ) {
     val remaining get() = MAX_POST_CHARS - content.length
+
     /** A post holds up to ten photos and videos; a LoopMix is a single clip. */
     val isFull get() = media.size >= if (kind == ComposeKind.LOOPMIX) 1 else 10
     val isVideoKind get() = kind == ComposeKind.LOOPMIX || kind == ComposeKind.VIDEO
-    val canPublish get() = !publishing && remaining >= 0 &&
-        (if (isVideoKind) media.any { it.isVideo } else content.isNotBlank() || media.isNotEmpty()) &&
-        (kind != ComposeKind.VIDEO || videoTitle.isNotBlank())
-    val title get() = when (kind) {
-        ComposeKind.LOOPMIX -> "New LoopMix"
-        ComposeKind.VIDEO -> "Upload video"
-        else -> "Create post"
-    }
-    val placeholder get() = when (kind) {
-        ComposeKind.LOOPMIX -> "Add a caption for your LoopMix…"
-        ComposeKind.VIDEO -> "Describe your video…"
-        else -> "What's on your mind? Share your thoughts, ideas, or moments..."
-    }
+    val canPublish
+        get() = !publishing && remaining >= 0 &&
+            (if (isVideoKind) media.any { it.isVideo } else content.isNotBlank() || media.isNotEmpty()) &&
+            (kind != ComposeKind.VIDEO || videoTitle.isNotBlank())
+    val title
+        get() = when (kind) {
+            ComposeKind.LOOPMIX -> "New LoopMix"
+            ComposeKind.VIDEO -> "Upload video"
+            else -> "Create post"
+        }
+    val placeholder
+        get() = when (kind) {
+            ComposeKind.LOOPMIX -> "Add a caption for your LoopMix…"
+            ComposeKind.VIDEO -> "Describe your video…"
+            else -> "What's on your mind? Share your thoughts, ideas, or moments..."
+        }
 }
 
 @HiltViewModel
@@ -102,6 +107,7 @@ class ComposeViewModel @Inject constructor(
         _state.update { it.copy(tagDraft = v) }
         if (v.contains(',')) addTags()
     }
+
     fun addTags() = _state.update { it.copy(tags = joined(it.tags, it.tagDraft.split(',')), tagDraft = "") }
     fun removeTag(word: String) = _state.update { it.copy(tags = it.tags - word) }
 

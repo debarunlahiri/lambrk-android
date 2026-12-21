@@ -122,7 +122,13 @@ private fun rowText(row: NotifRow): AnnotatedString {
 
 /** One row, as on Instagram: faces with what they did, the words, the post's picture; swipe left for more / delete. */
 @Composable
-internal fun NotificationRow(row: NotifRow, onClick: () -> Unit, onProfile: (String) -> Unit, onMarkRead: () -> Unit, onDelete: () -> Unit) {
+internal fun NotificationRow(
+    row: NotifRow,
+    onClick: () -> Unit,
+    onProfile: (String) -> Unit,
+    onMarkRead: () -> Unit,
+    onDelete: () -> Unit
+) {
     val c = Lambrk.colors
     val n = row.head
     var moreMenu by remember { mutableStateOf(false) }
@@ -132,11 +138,20 @@ internal fun NotificationRow(row: NotifRow, onClick: () -> Unit, onProfile: (Str
         onDelete = onDelete,
         menu = {
             DropdownMenu(moreMenu, { moreMenu = false }) {
-                if (row.unread) DropdownMenuItem(text = { Text("Mark as read") }, leadingIcon = { Icon(Fa.CheckDouble, null) }, onClick = { moreMenu = false; onMarkRead() })
+                if (row.unread) DropdownMenuItem(
+                    text = { Text("Mark as read") },
+                    leadingIcon = { Icon(Fa.CheckDouble, null) },
+                    onClick = { moreMenu = false; onMarkRead() })
                 n.actorUsername?.let { actor ->
-                    DropdownMenuItem(text = { Text("View @$actor") }, leadingIcon = { Icon(Fa.User, null) }, onClick = { moreMenu = false; onProfile(actor) })
+                    DropdownMenuItem(
+                        text = { Text("View @$actor") },
+                        leadingIcon = { Icon(Fa.User, null) },
+                        onClick = { moreMenu = false; onProfile(actor) })
                 }
-                DropdownMenuItem(text = { Text("Delete", color = c.error) }, leadingIcon = { Icon(Fa.Trash, null, tint = c.error) }, onClick = { moreMenu = false; onDelete() })
+                DropdownMenuItem(
+                    text = { Text("Delete", color = c.error) },
+                    leadingIcon = { Icon(Fa.Trash, null, tint = c.error) },
+                    onClick = { moreMenu = false; onDelete() })
             }
         },
     ) {
@@ -168,17 +183,24 @@ private fun Faces(row: NotifRow, onProfile: (String) -> Unit) {
     val actors = row.items.filter { it.actorUsername != null }.distinctBy { it.actorUsername }
     Box(Modifier.size(56.dp)) {
         when {
-            actors.isEmpty() -> Box(Modifier.size(48.dp).align(Alignment.Center).clip(CircleShape).background(c.surface), contentAlignment = Alignment.Center) {
+            actors.isEmpty() -> Box(
+                Modifier.size(48.dp).align(Alignment.Center).clip(CircleShape).background(c.surface),
+                contentAlignment = Alignment.Center
+            ) {
                 Icon(iconFor(n.type), null, tint = c.accent, modifier = Modifier.size(20.dp))
             }
+
             actors.size == 1 -> Avatar(
                 actors[0].actorAvatarUrl, actors[0].actorUsername!!.take(2).uppercase(), 52.dp,
-                Modifier.align(Alignment.Center).clip(CircleShape).clickable(onClickLabel = "View profile") { onProfile(actors[0].actorUsername!!) },
+                Modifier.align(Alignment.Center).clip(CircleShape)
+                    .clickable(onClickLabel = "View profile") { onProfile(actors[0].actorUsername!!) },
             )
+
             else -> {
                 Avatar(
                     actors[1].actorAvatarUrl, actors[1].actorUsername!!.take(2).uppercase(), 38.dp,
-                    Modifier.align(Alignment.TopStart).clip(CircleShape).clickable(onClickLabel = "View profile") { onProfile(actors[1].actorUsername!!) },
+                    Modifier.align(Alignment.TopStart).clip(CircleShape)
+                        .clickable(onClickLabel = "View profile") { onProfile(actors[1].actorUsername!!) },
                 )
                 Avatar(
                     actors[0].actorAvatarUrl, actors[0].actorUsername!!.take(2).uppercase(), 42.dp,
@@ -200,7 +222,13 @@ private fun Faces(row: NotifRow, onProfile: (String) -> Unit) {
 
 /** Slide the row left to reveal "more" and a red delete; a tap on an opened row closes it. */
 @Composable
-private fun SwipeActions(onClick: () -> Unit, onMore: () -> Unit, onDelete: () -> Unit, menu: @Composable () -> Unit, content: @Composable () -> Unit) {
+private fun SwipeActions(
+    onClick: () -> Unit,
+    onMore: () -> Unit,
+    onDelete: () -> Unit,
+    menu: @Composable () -> Unit,
+    content: @Composable () -> Unit
+) {
     val c = Lambrk.colors
     val reveal = with(LocalDensity.current) { 144.dp.toPx() }
     val offset = remember { Animatable(0f) }
@@ -222,7 +250,16 @@ private fun SwipeActions(onClick: () -> Unit, onMore: () -> Unit, onDelete: () -
                 .background(c.background)
                 .draggable(
                     orientation = Orientation.Horizontal,
-                    state = rememberDraggableState { delta -> scope.launch { offset.snapTo((offset.value + delta).coerceIn(-reveal, 0f)) } },
+                    state = rememberDraggableState { delta ->
+                        scope.launch {
+                            offset.snapTo(
+                                (offset.value + delta).coerceIn(
+                                    -reveal,
+                                    0f
+                                )
+                            )
+                        }
+                    },
                     onDragStopped = { velocity ->
                         scope.launch { offset.animateTo(if (offset.value < -reveal / 2 || velocity < -1500f) -reveal else 0f) }
                     },

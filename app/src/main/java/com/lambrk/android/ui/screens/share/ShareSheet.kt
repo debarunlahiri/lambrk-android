@@ -76,7 +76,8 @@ fun ShareSheet(item: ShareItem, onDismiss: () -> Unit, vm: ShareViewModel = hilt
         }
     }
 
-    val shown = s.targets.filter { query.isBlank() || it.title.contains(query.trim(), true) || it.username?.contains(query.trim(), true) == true }
+    val shown =
+        s.targets.filter { query.isBlank() || it.title.contains(query.trim(), true) || it.username?.contains(query.trim(), true) == true }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -87,9 +88,13 @@ fun ShareSheet(item: ShareItem, onDismiss: () -> Unit, vm: ShareViewModel = hilt
         Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(bottom = 12.dp)) {
             if (vm.signedIn) {
                 TextField(
-                    value = query, onValueChange = { query = it }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words), placeholder = { Text("Send to…", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    value = query,
+                    onValueChange = { query = it },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                    placeholder = { Text("Send to…", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     leadingIcon = { Icon(Fa.Search, null, Modifier.size(16.dp)) },
-                    singleLine = true, shape = RoundedCornerShape(24.dp),
+                    singleLine = true,
+                    shape = RoundedCornerShape(24.dp),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = c.surface, unfocusedContainerColor = c.surface,
@@ -101,6 +106,7 @@ fun ShareSheet(item: ShareItem, onDismiss: () -> Unit, vm: ShareViewModel = hilt
                     shown.isEmpty() -> Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
                         Text(if (query.isBlank()) "No one to send to yet." else "No one matches that search.", color = c.muted)
                     }
+
                     else -> LazyVerticalGrid(
                         GridCells.Fixed(4),
                         modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp),
@@ -110,13 +116,21 @@ fun ShareSheet(item: ShareItem, onDismiss: () -> Unit, vm: ShareViewModel = hilt
                         items(shown, key = { it.key }) { target -> TargetCell(target, target.key in s.selected) { vm.toggle(target.key) } }
                     }
                 }
-                s.error?.let { Text(it, color = c.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp)) }
+                s.error?.let {
+                    Text(
+                        it,
+                        color = c.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
                 HorizontalDivider(color = c.border)
             }
 
             item.atMs?.let { at ->
                 Row(
-                    Modifier.fillMaxWidth().toggleable(value = fromTime, role = Role.Switch) { fromTime = it }.padding(horizontal = 20.dp, vertical = 8.dp),
+                    Modifier.fillMaxWidth().toggleable(value = fromTime, role = Role.Switch) { fromTime = it }
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -134,22 +148,40 @@ fun ShareSheet(item: ShareItem, onDismiss: () -> Unit, vm: ShareViewModel = hilt
             if (s.selected.isNotEmpty()) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextField(
-                        value = note, onValueChange = { note = it.take(500) }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), placeholder = { Text("Add a message", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        shape = RoundedCornerShape(16.dp), maxLines = 3, modifier = Modifier.fillMaxWidth(),
+                        value = note,
+                        onValueChange = { note = it.take(500) },
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        placeholder = { Text("Add a message", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        shape = RoundedCornerShape(16.dp),
+                        maxLines = 3,
+                        modifier = Modifier.fillMaxWidth(),
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = c.surface, unfocusedContainerColor = c.surface,
                             focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
                         ),
                     )
                     Button(
-                        onClick = { vm.record(shared, "chat"); vm.send(listOf(note.trim(), shared.link).filter { it.isNotEmpty() }.joinToString("\n")) },
+                        onClick = {
+                            vm.record(shared, "chat"); vm.send(listOf(note.trim(), shared.link).filter { it.isNotEmpty() }
+                            .joinToString("\n"))
+                        },
                         enabled = !s.sending, shape = CircleShape, modifier = Modifier.fillMaxWidth().height(50.dp),
                     ) { Text(if (s.sending) "Sending…" else "Send (${s.selected.size})", fontWeight = FontWeight.SemiBold) }
                 }
             } else {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 10.dp)) {
-                    ShareAction("Copy link", Fa.Link, c.surface, c.foreground) { vm.record(shared, "copy"); copyLink(context, shared); onDismiss() }
-                    ShareAction("WhatsApp", FontAwesomeIcons.Brands.Whatsapp, Color(0xFF25D366)) { vm.record(shared, "whatsapp"); shareToWhatsApp(context, shared); onDismiss() }
+                    ShareAction("Copy link", Fa.Link, c.surface, c.foreground) {
+                        vm.record(shared, "copy"); copyLink(
+                        context,
+                        shared
+                    ); onDismiss()
+                    }
+                    ShareAction("WhatsApp", FontAwesomeIcons.Brands.Whatsapp, Color(0xFF25D366)) {
+                        vm.record(
+                            shared,
+                            "whatsapp"
+                        ); shareToWhatsApp(context, shared); onDismiss()
+                    }
                     ShareAction(if (preparing) "Preparing…" else "WhatsApp Status", FontAwesomeIcons.Brands.Whatsapp, Color(0xFF128C7E)) {
                         if (!preparing) {
                             preparing = true
@@ -157,10 +189,20 @@ fun ShareSheet(item: ShareItem, onDismiss: () -> Unit, vm: ShareViewModel = hilt
                             scope.launch { shareToWhatsAppStatus(context, shared); preparing = false; onDismiss() }
                         }
                     }
-                    ShareAction("Facebook", FontAwesomeIcons.Brands.FacebookF, Color(0xFF1877F2)) { vm.record(shared, "facebook"); shareToFacebook(context, shared); onDismiss() }
+                    ShareAction("Facebook", FontAwesomeIcons.Brands.FacebookF, Color(0xFF1877F2)) {
+                        vm.record(
+                            shared,
+                            "facebook"
+                        ); shareToFacebook(context, shared); onDismiss()
+                    }
                     // X's mark is black on light and white on dark, like the app itself.
                     ShareAction("X", XLogo, c.foreground, c.background) { vm.record(shared, "x"); shareToX(context, shared); onDismiss() }
-                    ShareAction("More", Fa.ShareAlt, c.surface, c.foreground) { vm.record(shared, "more"); shareElsewhere(context, shared); onDismiss() }
+                    ShareAction("More", Fa.ShareAlt, c.surface, c.foreground) {
+                        vm.record(shared, "more"); shareElsewhere(
+                        context,
+                        shared
+                    ); onDismiss()
+                    }
                 }
             }
         }
@@ -194,12 +236,22 @@ internal fun TargetCell(target: ShareTarget, selected: Boolean, onToggle: () -> 
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(target.title, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        Text(
+            target.title,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
         presence(target.online, target.lastSeenAt)?.let {
             Text(
                 // The cell is narrow: "1 day ago" rather than "Last seen 1 day ago".
-                it.removePrefix("Last seen "), style = MaterialTheme.typography.labelSmall,
-                color = if (target.online) c.success else c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                it.removePrefix("Last seen "),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (target.online) c.success else c.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
             )
         }
     }

@@ -38,7 +38,9 @@ class StoryTrayViewModel @Inject constructor(
     }
 
     fun refresh() {
-        if (auth.currentUser.value == null) { _items.value = emptyList(); return }
+        if (auth.currentUser.value == null) {
+            _items.value = emptyList(); return
+        }
         viewModelScope.launch { stories.tray().onSuccess { _items.value = it } }
     }
 }

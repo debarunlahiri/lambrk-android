@@ -54,14 +54,18 @@ fun MessagesScreen(nav: AppNavigator, vm: ConversationsViewModel = hiltViewModel
     // Nobody to reply to yet: offer people to message straight away, once.
     var offered by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(s.emptyInbox) {
-        if (s.emptyInbox && !offered) { offered = true; newChat = true }
+        if (s.emptyInbox && !offered) {
+            offered = true; newChat = true
+        }
     }
     // No socket yet: keep the inbox current while it is on screen.
     val owner = LocalLifecycleOwner.current
     val connected by vm.connected.collectAsStateWithLifecycle()
     LaunchedEffect(owner) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) { vm.refresh(); delay(if (connected) 60_000 else 10_000) }
+            while (true) {
+                vm.refresh(); delay(if (connected) 60_000 else 10_000)
+            }
         }
     }
     // Typing is short-lived (a few seconds), so it is asked for more often than the list itself.
@@ -69,7 +73,9 @@ fun MessagesScreen(nav: AppNavigator, vm: ConversationsViewModel = hiltViewModel
     LaunchedEffect(owner) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             // While the socket is up, typing arrives as a nudge; otherwise ask every couple of seconds.
-            while (true) { vm.pollTyping(); delay(if (connected) 30_000 else 2_000) }
+            while (true) {
+                vm.pollTyping(); delay(if (connected) 30_000 else 2_000)
+            }
         }
     }
     CollectEvents(vm.events, nav)
@@ -95,15 +101,31 @@ fun MessagesScreen(nav: AppNavigator, vm: ConversationsViewModel = hiltViewModel
         // The root bottom bar already covers the navigation bar inset.
         contentWindowInsets = WindowInsets(0),
     ) { padding ->
-        PullToRefreshBox(isRefreshing = s.loading && list.isNotEmpty(), onRefresh = vm::refresh, modifier = Modifier.padding(padding).fillMaxSize()) {
+        PullToRefreshBox(
+            isRefreshing = s.loading && list.isNotEmpty(),
+            onRefresh = vm::refresh,
+            modifier = Modifier.padding(padding).fillMaxSize()
+        ) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
                 if (list.isNotEmpty()) {
                     item(key = "search") {
                         TextField(
-                            value = query, onValueChange = { query = it }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words), placeholder = { Text("Search chats", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            value = query,
+                            onValueChange = { query = it },
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                            placeholder = { Text("Search chats", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             leadingIcon = { Icon(Fa.Search, null, Modifier.size(16.dp)) },
-                            trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Fa.Close, "Clear", Modifier.size(14.dp)) } },
-                            singleLine = true, shape = RoundedCornerShape(24.dp),
+                            trailingIcon = {
+                                if (query.isNotEmpty()) IconButton(onClick = { query = "" }) {
+                                    Icon(
+                                        Fa.Close,
+                                        "Clear",
+                                        Modifier.size(14.dp)
+                                    )
+                                }
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(24.dp),
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                             colors = TextFieldDefaults.colors(
                                 focusedContainerColor = c.surface, unfocusedContainerColor = c.surface,
@@ -127,9 +149,15 @@ fun MessagesScreen(nav: AppNavigator, vm: ConversationsViewModel = hiltViewModel
                             actionLabel = "New message", onAction = { newChat = true },
                         )
                     }
+
                     shown.isEmpty() -> item { Text("No chats match.", color = c.muted, modifier = Modifier.padding(24.dp)) }
                     else -> items(shown, key = { it.conversationId }) { conv ->
-                        Box(Modifier.animateItem()) { ConversationRow(conv, typing[conv.conversationId].orEmpty()) { nav.conversation(conv.conversationId) } }
+                        Box(Modifier.animateItem()) {
+                            ConversationRow(
+                                conv,
+                                typing[conv.conversationId].orEmpty()
+                            ) { nav.conversation(conv.conversationId) }
+                        }
                     }
                 }
             }
@@ -185,14 +213,23 @@ private fun ConversationRow(conv: Conversation, typing: List<String>, onClick: (
             val preview = conv.lastMessage?.let { if (conv.lastMessageMine) "You: $it" else it } ?: "Say hi"
             if (typing.isNotEmpty()) {
                 // One to one: just "typing…". In a group: who, by first name.
-                val who = typing.map { username -> conv.members.firstOrNull { it.username == username }?.displayName?.substringBefore(' ') ?: username }
+                val who = typing.map { username ->
+                    conv.members.firstOrNull { it.username == username }?.displayName?.substringBefore(' ') ?: username
+                }
                 val line = when {
                     !conv.isGroup -> "typing…"
                     who.size == 1 -> "${who[0]} is typing…"
                     who.size == 2 -> "${who[0]} and ${who[1]} are typing…"
                     else -> "${who[0]} and ${who.size - 1} others are typing…"
                 }
-                Text(line, style = MaterialTheme.typography.bodyMedium, color = c.success, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    line,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = c.success,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             } else Row(verticalAlignment = Alignment.CenterVertically) {
                 val icon = when (conv.lastMessageType) {
                     MessageType.IMAGE -> Fa.Images
@@ -213,7 +250,12 @@ private fun ConversationRow(conv: Conversation, typing: List<String>, onClick: (
             }
             val other = conv.members.firstOrNull().takeUnless { conv.isGroup }
             presence(other?.online == true, other?.lastSeenAt)?.let {
-                Text(it, style = MaterialTheme.typography.labelSmall, color = if (other?.online == true) c.success else c.muted, maxLines = 1)
+                Text(
+                    it,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (other?.online == true) c.success else c.muted,
+                    maxLines = 1
+                )
             }
         }
         Spacer(Modifier.width(10.dp))
@@ -221,7 +263,11 @@ private fun ConversationRow(conv: Conversation, typing: List<String>, onClick: (
             Text(timeAgo(conv.lastMessageAt), color = if (unread) c.foreground else c.muted, style = MaterialTheme.typography.labelSmall)
             Spacer(Modifier.height(6.dp))
             when {
-                unread -> Badge(containerColor = c.accent, contentColor = c.onAccent) { Text(if (conv.unreadCount > 99) "99+" else "${conv.unreadCount}") }
+                unread -> Badge(
+                    containerColor = c.accent,
+                    contentColor = c.onAccent
+                ) { Text(if (conv.unreadCount > 99) "99+" else "${conv.unreadCount}") }
+
                 conv.muted -> Text("Muted", color = c.muted, style = MaterialTheme.typography.labelSmall)
             }
         }

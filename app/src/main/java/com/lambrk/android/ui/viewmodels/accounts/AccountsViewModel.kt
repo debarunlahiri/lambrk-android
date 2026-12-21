@@ -31,6 +31,7 @@ class AccountsViewModel @Inject constructor(
     val currentUser = auth.currentUser
     val accounts = auth.savedAccounts
     val savePrompt = auth.savePrompt.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+
     /** Uploads go out as the active account, so switching waits for them. */
     val uploads = uploads.active
 
@@ -49,6 +50,9 @@ class AccountsViewModel @Inject constructor(
 
     fun saveCurrent() = auth.saveCurrentAccount()
     fun declineSave() = auth.declineSaveAccount()
-    fun remove(userId: String) { viewModelScope.launch { auth.removeAccount(userId) } }
+    fun remove(userId: String) {
+        viewModelScope.launch { auth.removeAccount(userId) }
+    }
+
     fun reset() = _state.update { SwitchState() }
 }

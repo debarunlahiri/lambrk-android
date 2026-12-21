@@ -37,20 +37,29 @@ fun PostSummary(postId: String, modifier: Modifier = Modifier, vm: PostSummaryVi
         when {
             state is SummaryState.Done && shown -> {
                 val shape = RoundedCornerShape(12.dp)
-                Row(Modifier.fillMaxWidth().clip(shape).background(c.surface).border(1.dp, c.border, shape).padding(10.dp), verticalAlignment = Alignment.Top) {
+                Row(
+                    Modifier.fillMaxWidth().clip(shape).background(c.surface).border(1.dp, c.border, shape).padding(10.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
                     Icon(Fa.Sparkle, null, tint = c.accent, modifier = Modifier.padding(top = 2.dp).size(14.dp))
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
                         Text(state.text, style = MaterialTheme.typography.bodyMedium)
-                        Text("Hide", style = MaterialTheme.typography.labelMedium, color = c.muted, modifier = Modifier.padding(top = 4.dp).clickable { shown = false })
+                        Text(
+                            "Hide",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = c.muted,
+                            modifier = Modifier.padding(top = 4.dp).clickable { shown = false })
                     }
                 }
             }
+
             state is SummaryState.Loading -> Row(verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(8.dp))
                 Text("Summarizing…", style = MaterialTheme.typography.labelMedium, color = c.muted)
             }
+
             else -> Row(Modifier.clickable { shown = true; vm.ask(postId) }, verticalAlignment = Alignment.CenterVertically) {
                 Icon(Fa.Sparkle, null, tint = c.accent, modifier = Modifier.size(13.dp))
                 Spacer(Modifier.width(6.dp))

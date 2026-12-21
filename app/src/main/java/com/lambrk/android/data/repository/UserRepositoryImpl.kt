@@ -73,15 +73,21 @@ class UserRepositoryImpl @Inject constructor(
     override suspend fun removeFriend(userId: String): Result<Unit> = unsupported(NO_SOCIAL)
 
     override suspend fun followers(userId: String, page: Int) = safeCall {
-        pager.load("followers:$userId", page, { c ->
-            userApi.followers(userId, c).require().let { Triple(it.users, it.nextCursor, it.hasMore) }
-        }) { it.toLegacy().toDomain() }
+        pager.load(
+            "followers:$userId", page,
+            { c ->
+                userApi.followers(userId, c).require().let { Triple(it.users, it.nextCursor, it.hasMore) }
+            }
+        ) { it.toLegacy().toDomain() }
     }
 
     override suspend fun following(userId: String, page: Int) = safeCall {
-        pager.load("following:$userId", page, { c ->
-            userApi.following(userId, c).require().let { Triple(it.users, it.nextCursor, it.hasMore) }
-        }) { it.toLegacy().toDomain() }
+        pager.load(
+            "following:$userId", page,
+            { c ->
+                userApi.following(userId, c).require().let { Triple(it.users, it.nextCursor, it.hasMore) }
+            }
+        ) { it.toLegacy().toDomain() }
     }
 
     override suspend fun friends(userId: String, page: Int) = empty(page)

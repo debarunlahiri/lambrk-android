@@ -31,7 +31,14 @@ fun CommunityGroupScreen(nav: AppNavigator, vm: CommunityGroupViewModel = hiltVi
         topBar = { LambrkTopBar("Group chat", onBack = nav::back) },
         bottomBar = {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
-                s.error?.let { Text(it, color = c.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 8.dp)) }
+                s.error?.let {
+                    Text(
+                        it,
+                        color = c.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                }
                 Button(
                     onClick = vm::create, enabled = s.title.isNotBlank() && !s.creating, shape = CircleShape,
                     modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -51,7 +58,9 @@ fun CommunityGroupScreen(nav: AppNavigator, vm: CommunityGroupViewModel = hiltVi
             item {
                 Text(
                     "Add people now, or let the community's members ask to join.",
-                    color = c.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    color = c.muted,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
             }
             if (s.loading) item { LoadingState() }

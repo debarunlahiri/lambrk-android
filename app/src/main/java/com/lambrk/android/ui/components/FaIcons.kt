@@ -229,6 +229,7 @@ private fun ImageVector.Builder.addNode(node: VectorNode) {
             node.forEach { addNode(it) }
             clearGroup()
         }
+
         is VectorPath -> addPath(
             pathData = node.pathData,
             pathFillType = node.pathFillType,

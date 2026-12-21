@@ -33,12 +33,15 @@ data class AnalyticsState(
 )
 
 @HiltViewModel
-class AnalyticsViewModel @Inject constructor(savedState: SavedStateHandle, private val api: AnalyticsApi, private val videos: VideoApi) : ViewModel() {
+class AnalyticsViewModel @Inject constructor(savedState: SavedStateHandle, private val api: AnalyticsApi, private val videos: VideoApi) :
+    ViewModel() {
     val postId = savedState.toRoute<AnalyticsRoute>().postId
     private val _state = MutableStateFlow(AnalyticsState())
     val state = _state.asStateFlow()
 
-    init { load() }
+    init {
+        load()
+    }
 
     fun load() {
         viewModelScope.launch {

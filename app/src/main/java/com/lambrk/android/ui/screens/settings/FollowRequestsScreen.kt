@@ -32,9 +32,20 @@ fun FollowRequestsScreen(nav: AppNavigator, vm: FollowRequestsViewModel = hiltVi
                 else -> items(people, key = { it.id }) { user ->
                     Column {
                         UserRow(user.copy(bio = null), onClick = { nav.user(user.username) })
-                        Row(Modifier.fillMaxWidth().padding(start = 72.dp, end = 16.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Button(onClick = { vm.answer(user.id, true) }, enabled = s.busy == null, modifier = Modifier.weight(1f)) { Text("Approve") }
-                            OutlinedButton(onClick = { vm.answer(user.id, false) }, enabled = s.busy == null, modifier = Modifier.weight(1f)) { Text("Decline") }
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 72.dp, end = 16.dp, bottom = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Button(onClick = { vm.answer(user.id, true) }, enabled = s.busy == null, modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "Approve"
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = { vm.answer(user.id, false) },
+                                enabled = s.busy == null,
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Decline") }
                         }
                         HorizontalDivider(color = c.border)
                     }

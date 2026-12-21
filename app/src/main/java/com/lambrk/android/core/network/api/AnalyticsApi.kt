@@ -9,16 +9,21 @@ import retrofit2.http.PUT
 import retrofit2.http.Path
 
 /** [source] is where the post was on screen: HOME, PROFILE, SEARCH and so on. */
-@Serializable data class SeenDto(val postId: String, val source: String)
+@Serializable
+data class SeenDto(val postId: String, val source: String)
 
-@Serializable data class SeenRequest(val country: String? = null, val views: List<SeenDto>)
+@Serializable
+data class SeenRequest(val country: String? = null, val views: List<SeenDto>)
 
-@Serializable data class SeenResultDto(val counted: Int = 0)
+@Serializable
+data class SeenResultDto(val counted: Int = 0)
 
-@Serializable data class SliceDto(val label: String, val count: Int)
+@Serializable
+data class SliceDto(val label: String, val count: Int)
 
 /** Who has seen the posts, as totals. The breakdowns by person are empty until [enough] people have. */
-@Serializable data class AudienceDto(
+@Serializable
+data class AudienceDto(
     val followers: Int = 0,
     val nonFollowers: Int = 0,
     val sources: List<SliceDto> = emptyList(),
@@ -31,7 +36,8 @@ import retrofit2.http.Path
 )
 
 /** One post's numbers; [kind] is POST, VIDEO or LOOPMIX. */
-@Serializable data class ContentDto(
+@Serializable
+data class ContentDto(
     val id: String,
     val kind: String,
     val title: String,
@@ -42,7 +48,8 @@ import retrofit2.http.Path
     val comments: Int = 0,
 )
 
-@Serializable data class ReportDto(
+@Serializable
+data class ReportDto(
     val views: Int = 0,
     val viewers: Int = 0,
     val likes: Int = 0,
@@ -54,7 +61,8 @@ import retrofit2.http.Path
 )
 
 /** What a person chose to share for creators' totals: gender is WOMAN, MAN, NONBINARY or nothing. */
-@Serializable data class AboutDto(val gender: String? = null, val region: String? = null)
+@Serializable
+data class AboutDto(val gender: String? = null, val region: String? = null)
 
 interface AnalyticsApi {
     @POST("api/analytics/views")

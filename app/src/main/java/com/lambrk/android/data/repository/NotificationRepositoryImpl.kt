@@ -20,10 +20,13 @@ class NotificationRepositoryImpl @Inject constructor(
     private val pager = CursorPager()
 
     override suspend fun list(page: Int, unreadOnly: Boolean): Result<PagedList<AppNotification>> = safeCall {
-        pager.load("notifications:$unreadOnly", page, { c ->
-            val res = api.list(cursor = c, unreadOnly = unreadOnly).require()
-            Triple(res.notifications, res.nextCursor, res.hasMore)
-        }) { it.toLegacy().toDomain() }
+        pager.load(
+            "notifications:$unreadOnly", page,
+            { c ->
+                val res = api.list(cursor = c, unreadOnly = unreadOnly).require()
+                Triple(res.notifications, res.nextCursor, res.hasMore)
+            }
+        ) { it.toLegacy().toDomain() }
     }
 
     override suspend fun markRead(id: String) = safeCall {

@@ -42,7 +42,12 @@ class RestrictionsViewModel @Inject constructor(
             users.restrict(row.user.id, row.kind, false)
                 .onSuccess {
                     Dismissed.author(auth.currentUser.value?.id, row.user.id, false)
-                    _state.update { s -> s.copy(rows = s.rows?.filterNot { it.user.id == row.user.id && it.kind == row.kind }, error = null) }
+                    _state.update { s ->
+                        s.copy(
+                            rows = s.rows?.filterNot { it.user.id == row.user.id && it.kind == row.kind },
+                            error = null
+                        )
+                    }
                 }
                 .onFailure { e -> _state.update { it.copy(error = e.message) } }
         }

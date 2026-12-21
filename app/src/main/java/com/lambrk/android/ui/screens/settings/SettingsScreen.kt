@@ -81,8 +81,20 @@ fun SettingsScreen(nav: AppNavigator, vm: SettingsViewModel = hiltViewModel()) {
                     UserAvatar(u, 60.dp)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(u.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("@${u.username}", color = c.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            u.displayName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            "@${u.username}",
+                            color = c.muted,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         // Which login this is: the email on the account, and whether it is confirmed yet.
                         email?.let { e ->
                             Text(
@@ -101,7 +113,11 @@ fun SettingsScreen(nav: AppNavigator, vm: SettingsViewModel = hiltViewModel()) {
             }
 
             Group("Account") {
-                SettingsRow(Fa.User, "Account", "Edit profile, files, bookmarks, hidden accounts", onClick = { nav.open(AccountSettingsRoute) })
+                SettingsRow(
+                    Fa.User,
+                    "Account",
+                    "Edit profile, files, bookmarks, hidden accounts",
+                    onClick = { nav.open(AccountSettingsRoute) })
             }
 
             Group("Safety") {
@@ -110,7 +126,11 @@ fun SettingsScreen(nav: AppNavigator, vm: SettingsViewModel = hiltViewModel()) {
             }
 
             Group("Privacy") {
-                SettingsRow(Fa.Lock, "Privacy", "Private account, message button, followers and following", onClick = { nav.open(PrivacySettingsRoute) })
+                SettingsRow(
+                    Fa.Lock,
+                    "Privacy",
+                    "Private account, message button, followers and following",
+                    onClick = { nav.open(PrivacySettingsRoute) })
             }
 
             Group("AI features") {
@@ -119,7 +139,9 @@ fun SettingsScreen(nav: AppNavigator, vm: SettingsViewModel = hiltViewModel()) {
                     s.aiUsage?.let { u ->
                         val f = u.features
                         val on = listOf(u.enabled, f.summaries, f.catchup, f.search, f.recommendations).count { it }
-                        val state = when (on) { 5 -> "All on"; 0 -> "All off"; else -> "$on of 5 on" }
+                        val state = when (on) {
+                            5 -> "All on"; 0 -> "All off"; else -> "$on of 5 on"
+                        }
                         "$state · ${u.creditsLeft} credits left"
                     } ?: "Replies, summaries, search and more",
                     onClick = { nav.open(com.lambrk.android.ui.navigation.AiRepliesRoute) },
@@ -128,7 +150,12 @@ fun SettingsScreen(nav: AppNavigator, vm: SettingsViewModel = hiltViewModel()) {
 
             Group("Appearance") {
                 SettingsRow(Fa.Palette, "Theme", null, trailingText = themeMode.label, onClick = { showTheme = true })
-                SettingsRow(Fa.Palette, "Dark shade", "Used when the app is dark", trailingText = darkShade.label, onClick = { showShade = true })
+                SettingsRow(
+                    Fa.Palette,
+                    "Dark shade",
+                    "Used when the app is dark",
+                    trailingText = darkShade.label,
+                    onClick = { showShade = true })
             }
 
             Group("Videos") {
@@ -148,7 +175,12 @@ fun SettingsScreen(nav: AppNavigator, vm: SettingsViewModel = hiltViewModel()) {
             // Kept well away from Sign out so it can't be tapped by accident.
             Spacer(Modifier.height(72.dp))
             Group("Danger zone") {
-                SettingsRow(Fa.TrashSolid, "Delete account", "Permanently delete your account and data", danger = true, onClick = { confirmDelete = true })
+                SettingsRow(
+                    Fa.TrashSolid,
+                    "Delete account",
+                    "Permanently delete your account and data",
+                    danger = true,
+                    onClick = { confirmDelete = true })
             }
             Spacer(Modifier.height(32.dp))
             Text(
@@ -237,6 +269,16 @@ fun SettingsScreen(nav: AppNavigator, vm: SettingsViewModel = hiltViewModel()) {
             confirmButton = { TextButton(onClick = { showShade = false }) { Text("Done") } },
         )
     }
-    if (confirmSignOut) ConfirmDialog("Sign out", "Are you sure you want to sign out? A saved login stays on this device until you remove it.", "Sign out", vm::signOut, { confirmSignOut = false })
-    if (confirmDelete) ConfirmDialog("Delete account?", "This permanently deletes your account and all your data. This can't be undone.", "Delete", vm::deleteAccount, { confirmDelete = false })
+    if (confirmSignOut) ConfirmDialog(
+        "Sign out",
+        "Are you sure you want to sign out? A saved login stays on this device until you remove it.",
+        "Sign out",
+        vm::signOut,
+        { confirmSignOut = false })
+    if (confirmDelete) ConfirmDialog(
+        "Delete account?",
+        "This permanently deletes your account and all your data. This can't be undone.",
+        "Delete",
+        vm::deleteAccount,
+        { confirmDelete = false })
 }

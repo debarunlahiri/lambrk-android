@@ -46,8 +46,18 @@ internal fun Status(s: EncryptionState) {
     val c = Lambrk.colors
     val (icon, title, detail) = when {
         !s.ready -> Triple(Icons.Filled.VpnKey, "Set up your key", "This phone needs a key before it can read encrypted messages.")
-        s.encrypted -> Triple(Icons.Filled.Lock, "Encrypted", "Messages, photos, videos and files are locked on your phone. Lambrk's servers can't read them.")
-        s.wanted -> Triple(Icons.Filled.HourglassTop, "Almost there", "Encryption starts by itself once everyone has opened the updated app. Until then our servers can read messages.")
+        s.encrypted -> Triple(
+            Icons.Filled.Lock,
+            "Encrypted",
+            "Messages, photos, videos and files are locked on your phone. Lambrk's servers can't read them."
+        )
+
+        s.wanted -> Triple(
+            Icons.Filled.HourglassTop,
+            "Almost there",
+            "Encryption starts by itself once everyone has opened the updated app. Until then our servers can read messages."
+        )
+
         else -> Triple(Icons.Filled.LockOpen, "Not encrypted", "Messages in this chat can be read by our servers.")
     }
     val tint = if (s.ready && s.encrypted) c.success else c.muted
@@ -58,7 +68,13 @@ internal fun Status(s: EncryptionState) {
         Spacer(Modifier.height(12.dp))
         Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(4.dp))
-        Text(detail, style = MaterialTheme.typography.bodyMedium, color = c.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 12.dp))
+        Text(
+            detail,
+            style = MaterialTheme.typography.bodyMedium,
+            color = c.muted,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 12.dp)
+        )
     }
 }
 
@@ -86,7 +102,11 @@ internal fun Setup(s: EncryptionState, onCreate: (String?) -> Unit) {
     if (backup) {
         PinFields("New PIN or phrase", s.busy, "Set up with backup", confirm = true) { onCreate(it) }
     } else {
-        Button(onClick = { onCreate(null) }, enabled = !s.busy, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("Set up on this phone") }
+        Button(
+            onClick = { onCreate(null) },
+            enabled = !s.busy,
+            modifier = Modifier.fillMaxWidth().height(50.dp)
+        ) { Text("Set up on this phone") }
     }
 }
 
@@ -145,10 +165,15 @@ internal fun CodeCard(peer: Peer, busy: Boolean, onSeen: () -> Unit) {
 internal fun PinSheet(changing: Boolean, busy: Boolean, onDismiss: () -> Unit, onPin: (String) -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().imePadding().padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().imePadding()
+                .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(if (changing) "Change PIN" else "Turn on backup", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(
+                if (changing) "Change PIN" else "Turn on backup",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
             Explain("We never receive your PIN and can't reset it. A longer PIN or a phrase is safer.")
             PinFields("New PIN or phrase", busy, "Save", confirm = true, onPin = onPin)
         }
@@ -180,7 +205,10 @@ internal fun ErrorNote(text: String) = Text(
 @Composable
 internal fun Panel(content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(20.dp)
-    Column(Modifier.fillMaxWidth().clip(shape).background(Lambrk.colors.surface).border(1.dp, Lambrk.colors.border, shape), content = content)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(Lambrk.colors.surface).border(1.dp, Lambrk.colors.border, shape),
+        content = content
+    )
 }
 
 @Composable
@@ -189,7 +217,11 @@ internal fun Expandable(title: String, content: @Composable ColumnScope.() -> Un
     Column(Modifier.fillMaxWidth().clickable { open = !open }.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, if (open) "Show less" else "Show more", tint = Lambrk.colors.muted)
+            Icon(
+                if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                if (open) "Show less" else "Show more",
+                tint = Lambrk.colors.muted
+            )
         }
         if (open) content()
     }

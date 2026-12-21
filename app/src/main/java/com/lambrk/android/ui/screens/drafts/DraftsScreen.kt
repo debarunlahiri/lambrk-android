@@ -55,8 +55,16 @@ fun DraftsScreen(nav: AppNavigator, vm: DraftsViewModel = hiltViewModel()) {
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             val thumb = vm.thumbnail(d)
-                            Box(Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)).background(c.fill), contentAlignment = Alignment.Center) {
-                                if (thumb != null) AsyncImage(thumb, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+                            Box(
+                                Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)).background(c.fill),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (thumb != null) AsyncImage(
+                                    thumb,
+                                    null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.matchParentSize()
+                                )
                                 else Icon(Fa.Video, null, tint = c.onAccent)
                             }
                             Spacer(Modifier.width(12.dp))
@@ -70,14 +78,29 @@ fun DraftsScreen(nav: AppNavigator, vm: DraftsViewModel = hiltViewModel()) {
                         }
                         if (running != null) {
                             LinearProgressIndicator(
-                                progress = { running.progress }, modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
-                                color = c.accent, trackColor = c.border, drawStopIndicator = {},
+                                progress = { running.progress },
+                                modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
+                                color = c.accent,
+                                trackColor = c.border,
+                                drawStopIndicator = {},
                             )
-                            Text(if (running.preparing) "Preparing..." else "Uploading ${(running.progress * 100).toInt()}%", color = c.muted, style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                if (running.preparing) "Preparing..." else "Uploading ${(running.progress * 100).toInt()}%",
+                                color = c.muted,
+                                style = MaterialTheme.typography.bodySmall
+                            )
                         } else {
-                            Text(d.lastError ?: "Not published yet", color = if (d.lastError != null) c.error else c.muted, style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                d.lastError ?: "Not published yet",
+                                color = if (d.lastError != null) c.error else c.muted,
+                                style = MaterialTheme.typography.bodySmall
+                            )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { vm.retry(d.id) }, shape = RoundedCornerShape(50), colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.onAccent)) { Text("Try again") }
+                                Button(
+                                    onClick = { vm.retry(d.id) },
+                                    shape = RoundedCornerShape(50),
+                                    colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.onAccent)
+                                ) { Text("Try again") }
                                 OutlinedButton(onClick = { toDelete = d }, shape = RoundedCornerShape(50)) { Text("Delete") }
                             }
                         }
@@ -88,7 +111,12 @@ fun DraftsScreen(nav: AppNavigator, vm: DraftsViewModel = hiltViewModel()) {
     }
 
     toDelete?.let { d ->
-        ConfirmDialog("Delete draft?", "This removes it and its media for good.", "Delete", onConfirm = { vm.discard(d.id) }, onDismiss = { toDelete = null })
+        ConfirmDialog(
+            "Delete draft?",
+            "This removes it and its media for good.",
+            "Delete",
+            onConfirm = { vm.discard(d.id) },
+            onDismiss = { toDelete = null })
     }
 }
 

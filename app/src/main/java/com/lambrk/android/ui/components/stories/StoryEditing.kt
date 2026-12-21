@@ -215,11 +215,22 @@ fun CropEditor(
     Column(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding()) {
         // The whole picture is no crop at all.
         EditorBar("Crop", onCancel = { onDone(crop) }, onDone = { onDone(rect.takeUnless { it == WHOLE }) })
-        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = EDGE_CLEARANCE, vertical = 16.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = EDGE_CLEARANCE, vertical = 16.dp),
+            contentAlignment = Alignment.Center
+        ) {
             MediaFrame(media, isVideo, filter, aspect, rect, startMs, endMs, onCrop = { rect = it })
         }
-        Text("Drag a corner or side to crop, or the middle to move", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelMedium, modifier = Modifier.align(Alignment.CenterHorizontally))
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            "Drag a corner or side to crop, or the middle to move",
+            color = Color.White.copy(alpha = 0.7f),
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        )
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             Shape("Original", rect == WHOLE) { rect = WHOLE }
             SHAPES.forEach { (label, wanted) -> Shape(label, false) { rect = centred(aspect, wanted) } }
         }
@@ -269,7 +280,11 @@ fun TrimEditor(
                 "${time(range.start)} – ${time(range.endInclusive)}  ·  ${time(range.endInclusive - range.start)} selected",
                 color = Color.White, fontWeight = FontWeight.SemiBold,
             )
-            Text("Drag the middle to move the whole section", color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.labelSmall)
+            Text(
+                "Drag the middle to move the whole section",
+                color = Color.White.copy(alpha = 0.6f),
+                style = MaterialTheme.typography.labelSmall
+            )
             TrimBar(
                 range = range,
                 total = total.coerceAtLeast(1f),
@@ -277,7 +292,11 @@ fun TrimEditor(
                 onChange = { range = it },
                 onReleased = { playing = (range.start * 1000).toLong() to (range.endInclusive * 1000).toLong().coerceAtMost(durationMs) },
             )
-            if (total > longest) Text("Stories can be up to ${StoryLimits.MAX_VIDEO_SECONDS / 60} minutes", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
+            if (total > longest) Text(
+                "Stories can be up to ${StoryLimits.MAX_VIDEO_SECONDS / 60} minutes",
+                color = Color.White.copy(alpha = 0.7f),
+                style = MaterialTheme.typography.labelSmall
+            )
         }
     }
 }
@@ -323,13 +342,17 @@ private fun TrimBar(
                         // Worked out from where the drag began, so it doesn't drift at the ends.
                         val next = when {
                             movingStart -> {
-                                val start = (first.start + by).coerceIn(maxOf(0f, first.endInclusive - longest), maxOf(0f, first.endInclusive - 1f))
+                                val start =
+                                    (first.start + by).coerceIn(maxOf(0f, first.endInclusive - longest), maxOf(0f, first.endInclusive - 1f))
                                 start..first.endInclusive
                             }
+
                             movingEnd -> {
-                                val end = (first.endInclusive + by).coerceIn(minOf(total, first.start + 1f), minOf(total, first.start + longest))
+                                val end =
+                                    (first.endInclusive + by).coerceIn(minOf(total, first.start + 1f), minOf(total, first.start + longest))
                                 first.start..end
                             }
+
                             else -> {
                                 val length = first.endInclusive - first.start
                                 val start = (first.start + by).coerceIn(0f, maxOf(0f, total - length))

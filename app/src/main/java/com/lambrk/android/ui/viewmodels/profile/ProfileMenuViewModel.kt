@@ -30,7 +30,9 @@ class ProfileMenuViewModel @Inject constructor(private val users: UserRepository
         _state.value = ProfileMenuState(userId)
         viewModelScope.launch {
             users.restrictions().onSuccess { list ->
-                _state.update { s -> if (s.userId == userId) s.copy(on = list.filter { it.user.id == userId }.map { it.kind }.toSet()) else s }
+                _state.update { s ->
+                    if (s.userId == userId) s.copy(on = list.filter { it.user.id == userId }.map { it.kind }.toSet()) else s
+                }
             }
         }
     }

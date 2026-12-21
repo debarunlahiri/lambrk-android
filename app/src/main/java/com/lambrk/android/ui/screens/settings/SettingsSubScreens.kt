@@ -28,7 +28,11 @@ fun AccountSettingsScreen(nav: AppNavigator) {
                 SettingsRow(Fa.User, "Edit profile", "Name, bio, photos", onClick = { nav.open(EditProfileRoute) })
                 SettingsRow(Fa.Folder, "My files", "Uploaded images and videos", onClick = { nav.open(FilesRoute) })
                 SettingsRow(Fa.Bookmark, "Bookmarks", "Saved posts", onClick = { nav.open(BookmarksRoute) })
-                SettingsRow(Fa.EyeSlash, "Limited accounts", "Hidden, muted, restricted and blocked", onClick = { nav.open(RestrictionsRoute) })
+                SettingsRow(
+                    Fa.EyeSlash,
+                    "Limited accounts",
+                    "Hidden, muted, restricted and blocked",
+                    onClick = { nav.open(RestrictionsRoute) })
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -49,9 +53,25 @@ fun PrivacySettingsScreen(nav: AppNavigator, vm: PrivacySettingsViewModel = hilt
                 else -> {
                     val on = s.savingField == null
                     Group("Privacy") {
-                        SettingsSwitch(Fa.Lock, "Private account", "Only approved followers see your activity", p.privateAccount, on) { v -> vm.set("privateAccount", v) { it.copy(privateAccount = v) } }
-                        SettingsSwitch(Fa.Message, "Message button", "Show it on your profile", p.messageButtonEnabled, on) { v -> vm.set("messageButtonEnabled", v) { it.copy(messageButtonEnabled = v) } }
-                        SettingsRow(Fa.Users, "Followers and following", "Requests, counts, lists and the follow button", onClick = { nav.open(FollowSettingsRoute) })
+                        SettingsSwitch(
+                            Fa.Lock,
+                            "Private account",
+                            "Only approved followers see your activity",
+                            p.privateAccount,
+                            on
+                        ) { v -> vm.set("privateAccount", v) { it.copy(privateAccount = v) } }
+                        SettingsSwitch(
+                            Fa.Message,
+                            "Message button",
+                            "Show it on your profile",
+                            p.messageButtonEnabled,
+                            on
+                        ) { v -> vm.set("messageButtonEnabled", v) { it.copy(messageButtonEnabled = v) } }
+                        SettingsRow(
+                            Fa.Users,
+                            "Followers and following",
+                            "Requests, counts, lists and the follow button",
+                            onClick = { nav.open(FollowSettingsRoute) })
                         SettingsRow(Fa.Lock, "Restricted and blocked", "Accounts you've limited", onClick = { nav.open(RestrictionsRoute) })
                     }
                     Spacer(Modifier.height(20.dp))
@@ -79,13 +99,51 @@ fun FollowSettingsScreen(nav: AppNavigator, vm: PrivacySettingsViewModel = hiltV
                 else -> {
                     val on = s.savingField == null
                     Group("Followers and following") {
-                        SettingsRow(Fa.UserPlus, "Follow requests", "People waiting to follow you", onClick = { nav.open(FollowRequestsRoute) })
-                        SettingsSwitch(Fa.EyeSlash, "Hide follower count", null, p.hideFollowerCount, on) { v -> vm.set("hideFollowerCount", v) { it.copy(hideFollowerCount = v) } }
-                        SettingsSwitch(Fa.Users, "Hide followers list", null, p.hideFollowerList, on) { v -> vm.set("hideFollowerList", v) { it.copy(hideFollowerList = v) } }
-                        SettingsSwitch(Fa.EyeSlash, "Hide following count", null, p.hideFollowingCount, on) { v -> vm.set("hideFollowingCount", v) { it.copy(hideFollowingCount = v) } }
-                        SettingsSwitch(Fa.UserFriends, "Hide following list", null, p.hideFollowingList, on) { v -> vm.set("hideFollowingList", v) { it.copy(hideFollowingList = v) } }
-                        SettingsSwitch(Fa.UserPlus, "Hide follow button", "Nobody can follow you", p.hideFollowButton, on) { v -> vm.set("hideFollowButton", v) { it.copy(hideFollowButton = v) } }
-                        SettingsSwitch(Fa.Swap, "Hide from mutual lists", "Leave mutual follower and friend lists", p.hideFromMutualList, on) { v -> vm.set("hideFromMutualList", v) { it.copy(hideFromMutualList = v) } }
+                        SettingsRow(
+                            Fa.UserPlus,
+                            "Follow requests",
+                            "People waiting to follow you",
+                            onClick = { nav.open(FollowRequestsRoute) })
+                        SettingsSwitch(Fa.EyeSlash, "Hide follower count", null, p.hideFollowerCount, on) { v ->
+                            vm.set(
+                                "hideFollowerCount",
+                                v
+                            ) { it.copy(hideFollowerCount = v) }
+                        }
+                        SettingsSwitch(Fa.Users, "Hide followers list", null, p.hideFollowerList, on) { v ->
+                            vm.set(
+                                "hideFollowerList",
+                                v
+                            ) { it.copy(hideFollowerList = v) }
+                        }
+                        SettingsSwitch(
+                            Fa.EyeSlash,
+                            "Hide following count",
+                            null,
+                            p.hideFollowingCount,
+                            on
+                        ) { v -> vm.set("hideFollowingCount", v) { it.copy(hideFollowingCount = v) } }
+                        SettingsSwitch(
+                            Fa.UserFriends,
+                            "Hide following list",
+                            null,
+                            p.hideFollowingList,
+                            on
+                        ) { v -> vm.set("hideFollowingList", v) { it.copy(hideFollowingList = v) } }
+                        SettingsSwitch(
+                            Fa.UserPlus,
+                            "Hide follow button",
+                            "Nobody can follow you",
+                            p.hideFollowButton,
+                            on
+                        ) { v -> vm.set("hideFollowButton", v) { it.copy(hideFollowButton = v) } }
+                        SettingsSwitch(
+                            Fa.Swap,
+                            "Hide from mutual lists",
+                            "Leave mutual follower and friend lists",
+                            p.hideFromMutualList,
+                            on
+                        ) { v -> vm.set("hideFromMutualList", v) { it.copy(hideFromMutualList = v) } }
                     }
                 }
             }

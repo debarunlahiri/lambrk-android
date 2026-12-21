@@ -48,11 +48,22 @@ fun UserRow(
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(user.displayName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (user.isVerified) { Spacer(Modifier.width(4.dp)); VerifiedBadge() }
+                if (user.isVerified) {
+                    Spacer(Modifier.width(4.dp)); VerifiedBadge()
+                }
             }
             Text("@${user.username}", color = Lambrk.colors.muted, style = MaterialTheme.typography.bodySmall)
-            if (!user.bio.isNullOrBlank()) Text(user.bio, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (status != null) Text(status, color = if (online) Lambrk.colors.success else Lambrk.colors.muted, style = MaterialTheme.typography.labelSmall)
+            if (!user.bio.isNullOrBlank()) Text(
+                user.bio,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (status != null) Text(
+                status,
+                color = if (online) Lambrk.colors.success else Lambrk.colors.muted,
+                style = MaterialTheme.typography.labelSmall
+            )
         }
         trailing()
     }

@@ -81,42 +81,42 @@ fun VideoPlayer(
     }
 
     Box(modifier) {
-    AndroidView(
-        modifier = Modifier.fillMaxSize(),
-        factory = { ctx ->
-            val view = if (inList) LayoutInflater.from(ctx).inflate(R.layout.player_in_list, null) as PlayerView else PlayerView(ctx)
-            view.apply {
-                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                useController = false // controls are drawn in Compose, see VideoControls
-                if (cornerRadius.value > 0f) {
-                    val radius = cornerRadius.value * resources.displayMetrics.density
-                    outlineProvider = object : android.view.ViewOutlineProvider() {
-                        override fun getOutline(view: android.view.View, outline: android.graphics.Outline) =
-                            outline.setRoundRect(0, 0, view.width, view.height, radius)
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                val view = if (inList) LayoutInflater.from(ctx).inflate(R.layout.player_in_list, null) as PlayerView else PlayerView(ctx)
+                view.apply {
+                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                    useController = false // controls are drawn in Compose, see VideoControls
+                    if (cornerRadius.value > 0f) {
+                        val radius = cornerRadius.value * resources.displayMetrics.density
+                        outlineProvider = object : android.view.ViewOutlineProvider() {
+                            override fun getOutline(view: android.view.View, outline: android.graphics.Outline) =
+                                outline.setRoundRect(0, 0, view.width, view.height, radius)
+                        }
+                        clipToOutline = true
                     }
-                    clipToOutline = true
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    this.player = player
                 }
-                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                this.player = player
-            }
-        },
-        update = {
-            it.player = player
-            it.resizeMode = if (stretched) AspectRatioFrameLayout.RESIZE_MODE_FILL else AspectRatioFrameLayout.RESIZE_MODE_FIT
-            // The view itself is moved: a graphics layer doesn't carry a video surface with it.
-            if (zoom != null) {
-                it.scaleX = zoom.scale
-                it.scaleY = zoom.scale
-                it.translationX = zoom.offset.x
-                it.translationY = zoom.offset.y + zoom.dragY
-            }
-        },
-    )
-    if (showControls) VideoControls(
-        player, paused, onPausedChange = { paused = it }, seekBarOnEdge = seekBarOnEdge,
-        fullscreen = fullscreen, onToggleFullscreen = onToggleFullscreen,
-        stretched = stretched, onToggleStretch = onToggleStretch,
-        onPrevious = onPrevious, onNext = onNext, onControlsShown = onControlsShown,
-    )
+            },
+            update = {
+                it.player = player
+                it.resizeMode = if (stretched) AspectRatioFrameLayout.RESIZE_MODE_FILL else AspectRatioFrameLayout.RESIZE_MODE_FIT
+                // The view itself is moved: a graphics layer doesn't carry a video surface with it.
+                if (zoom != null) {
+                    it.scaleX = zoom.scale
+                    it.scaleY = zoom.scale
+                    it.translationX = zoom.offset.x
+                    it.translationY = zoom.offset.y + zoom.dragY
+                }
+            },
+        )
+        if (showControls) VideoControls(
+            player, paused, onPausedChange = { paused = it }, seekBarOnEdge = seekBarOnEdge,
+            fullscreen = fullscreen, onToggleFullscreen = onToggleFullscreen,
+            stretched = stretched, onToggleStretch = onToggleStretch,
+            onPrevious = onPrevious, onNext = onNext, onControlsShown = onControlsShown,
+        )
     }
 }

@@ -165,7 +165,7 @@ class E2eeManager @Inject constructor(
             doFinal(E2eeCrypto.decode(locked))
         }
         Identity(E2eeCrypto.privateKey(private), private, public).also { identities[userId] = it }
-    // A copy restored from a phone backup can't be opened: the Keystore stayed behind.
+        // A copy restored from a phone backup can't be opened: the Keystore stayed behind.
     }.getOrNull()
 
     private fun save(userId: String, private: ByteArray, public: String) {

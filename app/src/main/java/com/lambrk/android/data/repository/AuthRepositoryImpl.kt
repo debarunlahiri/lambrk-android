@@ -90,11 +90,19 @@ class AuthRepositoryImpl @Inject constructor(
                 accounts.expire(userId)
                 throw AppException(EXPIRED)
             }
+
             RefreshResult.Unreachable -> throw AppException("Couldn't switch accounts. Check your connection and try again.")
         }
         // Refresh tokens rotate: store the new one before anything else can fail.
         accounts.update(userId) { it.copy(accessToken = tokens.accessToken, refreshToken = tokens.refreshToken) }
-        signIn(AuthResponseDto(accessToken = tokens.accessToken, refreshToken = tokens.refreshToken, expiresIn = 15 * 60, user = target.user))
+        signIn(
+            AuthResponseDto(
+                accessToken = tokens.accessToken,
+                refreshToken = tokens.refreshToken,
+                expiresIn = 15 * 60,
+                user = target.user
+            )
+        )
         target.user.toDomain()
     }
 
@@ -151,7 +159,14 @@ class AuthRepositoryImpl @Inject constructor(
         val res = authApi.verifyEmail(NodeVerifyRequest(identifier.trim(), code.trim())).require()
         val user = res.user
         if (res.accessToken != null && res.refreshToken != null && user != null) {
-            signIn(AuthResponseDto(accessToken = res.accessToken, refreshToken = res.refreshToken, expiresIn = 15 * 60, user = user.toLegacy()))
+            signIn(
+                AuthResponseDto(
+                    accessToken = res.accessToken,
+                    refreshToken = res.refreshToken,
+                    expiresIn = 15 * 60,
+                    user = user.toLegacy()
+                )
+            )
             _emailStatus.value = EmailVerification(verified = true, email = user.email, daysLeft = null)
             true
         } else false

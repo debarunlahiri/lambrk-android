@@ -50,7 +50,8 @@ object E2eeCrypto {
     private val json = Json { ignoreUnknownKeys = true }
     private val random = SecureRandom()
 
-    fun newKeyPair(): KeyPair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1"), random) }.generateKeyPair()
+    fun newKeyPair(): KeyPair =
+        KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1"), random) }.generateKeyPair()
 
     fun encode(bytes: ByteArray): String = bytes.toByteString().base64()
     fun decode(text: String): ByteArray = requireNotNull(text.decodeBase64()) { "Not base64" }.toByteArray()

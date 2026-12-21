@@ -60,8 +60,14 @@ fun NotificationsScreen(nav: AppNavigator, vm: NotificationsViewModel = hiltView
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Fa.More, "More") }
                 DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem(text = { Text("Mark all as read") }, leadingIcon = { Icon(Fa.CheckDouble, null) }, onClick = { menu = false; vm.markAllRead() })
-                    DropdownMenuItem(text = { Text("Clear all", color = c.error) }, leadingIcon = { Icon(Fa.Trash, null, tint = c.error) }, onClick = { menu = false; confirmClear = true })
+                    DropdownMenuItem(
+                        text = { Text("Mark all as read") },
+                        leadingIcon = { Icon(Fa.CheckDouble, null) },
+                        onClick = { menu = false; vm.markAllRead() })
+                    DropdownMenuItem(
+                        text = { Text("Clear all", color = c.error) },
+                        leadingIcon = { Icon(Fa.Trash, null, tint = c.error) },
+                        onClick = { menu = false; confirmClear = true })
                 }
             }
         }
@@ -75,7 +81,14 @@ fun NotificationsScreen(nav: AppNavigator, vm: NotificationsViewModel = hiltView
                 when {
                     s.loading -> item { LoadingState() }
                     s.error != null && s.items.isEmpty() -> item { ErrorState(s.error!!, { vm.load(reset = true) }) }
-                    s.items.isEmpty() -> item { EmptyState("You're all caught up!", "No new notifications. Go enjoy your day, we'll ping you when something happens.", EmptyArt.Notifications) }
+                    s.items.isEmpty() -> item {
+                        EmptyState(
+                            "You're all caught up!",
+                            "No new notifications. Go enjoy your day, we'll ping you when something happens.",
+                            EmptyArt.Notifications
+                        )
+                    }
+
                     else -> {
                         var section: String? = null
                         grouped.forEach { row ->
@@ -104,5 +117,10 @@ fun NotificationsScreen(nav: AppNavigator, vm: NotificationsViewModel = hiltView
             }
         }
     }
-    if (confirmClear) ConfirmDialog("Clear all notifications?", "This removes every notification.", "Clear", vm::clearAll, { confirmClear = false })
+    if (confirmClear) ConfirmDialog(
+        "Clear all notifications?",
+        "This removes every notification.",
+        "Clear",
+        vm::clearAll,
+        { confirmClear = false })
 }

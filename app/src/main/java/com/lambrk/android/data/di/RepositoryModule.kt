@@ -12,22 +12,31 @@ import dagger.hilt.components.SingletonComponent
 abstract class RepositoryModule {
     @Binds
     abstract fun auth(impl: AuthRepositoryImpl): AuthRepository
+
     @Binds
     abstract fun posts(impl: PostRepositoryImpl): PostRepository
+
     @Binds
     abstract fun comments(impl: CommentRepositoryImpl): CommentRepository
+
     @Binds
     abstract fun communities(impl: CommunityRepositoryImpl): CommunityRepository
+
     @Binds
     abstract fun users(impl: UserRepositoryImpl): UserRepository
+
     @Binds
     abstract fun notifications(impl: NotificationRepositoryImpl): NotificationRepository
+
     @Binds
     abstract fun messages(impl: MessageRepositoryImpl): MessageRepository
+
     @Binds
     abstract fun search(impl: SearchRepositoryImpl): SearchRepository
+
     @Binds
     abstract fun discover(impl: DiscoverRepositoryImpl): DiscoverRepository
+
     @Binds
     abstract fun files(impl: FileRepositoryImpl): FileRepository
 }

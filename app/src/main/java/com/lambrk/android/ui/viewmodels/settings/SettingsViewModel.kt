@@ -45,18 +45,23 @@ class SettingsViewModel @Inject constructor(
     fun setDarkShade(shade: DarkShade) = themeStore.setShade(shade)
 
     val user: StateFlow<User?> = authRepository.currentUser
+
     /** The email this account signed in with, and whether it has been verified. */
     val emailStatus = authRepository.emailStatus
     private val _state = MutableStateFlow(SettingsState())
     val state: StateFlow<SettingsState> = _state.asStateFlow()
 
-    init { loadAiUsage() }
+    init {
+        loadAiUsage()
+    }
 
     fun loadAiUsage() {
         viewModelScope.launch { messageRepository.aiUsage().onSuccess { u -> _state.update { it.copy(aiUsage = u) } } }
     }
 
-    fun signOut() { viewModelScope.launch { authRepository.logout(); _state.update { it.copy(signedOut = true) } } }
+    fun signOut() {
+        viewModelScope.launch { authRepository.logout(); _state.update { it.copy(signedOut = true) } }
+    }
 
     fun deleteAccount() {
         viewModelScope.launch {

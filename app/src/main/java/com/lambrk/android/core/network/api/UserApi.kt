@@ -48,7 +48,10 @@ interface UserApi {
     suspend fun followRequests(): Envelope<NodeUserListDto>
 
     @POST("api/users/me/follow-requests/{userId}")
-    suspend fun answerFollowRequest(@Path("userId") userId: String, @Body body: NodeJoinAnswerRequest): Envelope<kotlinx.serialization.json.JsonElement>
+    suspend fun answerFollowRequest(
+        @Path("userId") userId: String,
+        @Body body: NodeJoinAnswerRequest
+    ): Envelope<kotlinx.serialization.json.JsonElement>
 
     @POST("api/users/{id}/follow")
     suspend fun follow(@Path("id") userId: String): Envelope<NodeFollowResultDto>
@@ -57,8 +60,16 @@ interface UserApi {
     suspend fun unfollow(@Path("id") userId: String): Envelope<NodeFollowResultDto>
 
     @GET("api/users/{id}/followers")
-    suspend fun followers(@Path("id") userId: String, @Query("cursor") cursor: String? = null, @Query("limit") limit: Int = 30): Envelope<NodeUserListDto>
+    suspend fun followers(
+        @Path("id") userId: String,
+        @Query("cursor") cursor: String? = null,
+        @Query("limit") limit: Int = 30
+    ): Envelope<NodeUserListDto>
 
     @GET("api/users/{id}/following")
-    suspend fun following(@Path("id") userId: String, @Query("cursor") cursor: String? = null, @Query("limit") limit: Int = 30): Envelope<NodeUserListDto>
+    suspend fun following(
+        @Path("id") userId: String,
+        @Query("cursor") cursor: String? = null,
+        @Query("limit") limit: Int = 30
+    ): Envelope<NodeUserListDto>
 }

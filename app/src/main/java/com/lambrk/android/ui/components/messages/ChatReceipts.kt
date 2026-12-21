@@ -70,14 +70,21 @@ internal fun ReceiptCard(receipts: List<Receipt>) {
         receipts.forEachIndexed { i, (user, status) ->
             if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = c.border)
             Row(
-                Modifier.fillMaxWidth().clickable(onClickLabel = "View profile") { openProfile(user.username) }.padding(horizontal = 14.dp, vertical = 10.dp),
+                Modifier.fillMaxWidth().clickable(onClickLabel = "View profile") { openProfile(user.username) }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 UserAvatar(user, 40.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(user.displayName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("@${user.username}", color = c.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "@${user.username}",
+                        color = c.muted,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 Spacer(Modifier.width(8.dp))
                 val tint = if (status == ReceiptStatus.SEEN) c.accent else c.muted

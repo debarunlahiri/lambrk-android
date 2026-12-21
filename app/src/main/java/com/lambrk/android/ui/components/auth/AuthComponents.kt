@@ -89,7 +89,14 @@ internal fun VerifyPanel(v: VerifyUi, vm: AuthViewModel) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = Lambrk.colors.muted,
             )
-            AuthField("Email", v.newEmail, vm::onNewEmail, keyboardType = KeyboardType.Email, imeAction = ImeAction.Done, onDone = vm::sendCode)
+            AuthField(
+                "Email",
+                v.newEmail,
+                vm::onNewEmail,
+                keyboardType = KeyboardType.Email,
+                imeAction = ImeAction.Done,
+                onDone = vm::sendCode
+            )
         }
         if (!v.verified && v.email != null) {
             OutlinedTextField(
@@ -190,7 +197,15 @@ private fun GoogleLogo(modifier: Modifier = Modifier) {
         val box = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
         val topLeft = androidx.compose.ui.geometry.Offset(inset, inset)
         fun arc(color: Color, start: Float, sweep: Float) =
-            drawArc(color, start, sweep, useCenter = false, topLeft = topLeft, size = box, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+            drawArc(
+                color,
+                start,
+                sweep,
+                useCenter = false,
+                topLeft = topLeft,
+                size = box,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(stroke)
+            )
         arc(Color(0xFFEA4335), 215f, 95f)   // red, top
         arc(Color(0xFFFBBC05), 140f, 80f)   // yellow, left
         arc(Color(0xFF34A853), 50f, 95f)    // green, bottom

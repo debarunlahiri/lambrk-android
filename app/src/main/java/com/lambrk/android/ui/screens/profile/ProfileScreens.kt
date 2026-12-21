@@ -52,7 +52,8 @@ fun ProfileScreen(nav: AppNavigator, showBack: Boolean, vm: ProfileViewModel = h
     // Load the next page near the end of the grid.
     LaunchedEffect(grid, tab) {
         snapshotFlow { grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index to grid.layoutInfo.totalItemsCount }
-            .collect { (last, total) -> if (last != null && total > 0 && last >= total - 6) {
+            .collect { (last, total) ->
+                if (last != null && total > 0 && last >= total - 6) {
                     when (tab) {
                         ProfileTab.POSTS -> vm.loadPosts()
                         ProfileTab.LOOPMIX -> vm.loadLoopMixes()

@@ -43,7 +43,9 @@ class StoryViewerViewModel @Inject constructor(
     private val _state = MutableStateFlow(StoryViewerState())
     val state: StateFlow<StoryViewerState> = _state.asStateFlow()
 
-    init { load() }
+    init {
+        load()
+    }
 
     private fun load() {
         viewModelScope.launch {

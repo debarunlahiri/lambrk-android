@@ -1,6 +1,8 @@
 package com.lambrk.android.domain.model
 
-enum class Vote { LIKE, DISLIKE, NONE;
+enum class Vote {
+    LIKE, DISLIKE, NONE;
+
     companion object {
         fun from(raw: String?) = when (raw?.uppercase()) {
             "LIKE", "UPVOTE" -> LIKE
@@ -187,7 +189,14 @@ data class WebPreview(val url: String, val title: String, val description: Strin
 data class CommunityRef(val id: String, val name: String)
 
 /** A group listed in a community. */
-data class CommunityGroup(val id: String, val title: String, val iconUrl: String?, val memberCount: Int, val isMember: Boolean, val requested: Boolean = false)
+data class CommunityGroup(
+    val id: String,
+    val title: String,
+    val iconUrl: String?,
+    val memberCount: Int,
+    val isMember: Boolean,
+    val requested: Boolean = false
+)
 
 /** A vote to remove a group's creator: it passes at [needed]. */
 data class CreatorVote(val count: Int, val needed: Int, val mine: Boolean)
@@ -196,7 +205,14 @@ data class CreatorVote(val count: Int, val needed: Int, val mine: Boolean)
 data class LiveMove(val messageId: String, val latitude: Double, val longitude: Double, val speed: Float?, val at: String)
 
 /** What a poll of an open chat returns. */
-data class ChatUpdate(val messages: List<ChatMessage>, val typing: List<String>, val members: List<User> = emptyList(), val adminIds: Set<String> = emptySet(), val readAt: Map<String, String> = emptyMap(), val deliveredAt: Map<String, String> = emptyMap())
+data class ChatUpdate(
+    val messages: List<ChatMessage>,
+    val typing: List<String>,
+    val members: List<User> = emptyList(),
+    val adminIds: Set<String> = emptySet(),
+    val readAt: Map<String, String> = emptyMap(),
+    val deliveredAt: Map<String, String> = emptyMap()
+)
 
 /** Someone to message; [relation] says how you are connected. */
 data class Contact(val user: User, val relation: String?)
@@ -308,6 +324,7 @@ data class AiUsage(
     val features: AiFeatures = AiFeatures(),
 ) {
     val exhausted: Boolean get() = limit > 0 && used >= limit
+
     /** Credits still available this month; one is spent each time AI writes suggested replies. */
     val creditsLeft: Int get() = (limit - used).coerceAtLeast(0)
 }

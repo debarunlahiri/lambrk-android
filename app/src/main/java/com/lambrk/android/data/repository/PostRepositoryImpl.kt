@@ -99,10 +99,18 @@ class PostRepositoryImpl @Inject constructor(
         postApi.categories().require().categories.map { com.lambrk.android.domain.model.VideoCategory(it.id, it.name) }
     }
 
-    override suspend fun createPost(content: String, communityId: String?, media: List<Uri>, loopMix: Boolean, onProgress: ((Float) -> Unit)?, video: com.lambrk.android.domain.model.VideoDetails?) = safeCall {
+    override suspend fun createPost(
+        content: String,
+        communityId: String?,
+        media: List<Uri>,
+        loopMix: Boolean,
+        onProgress: ((Float) -> Unit)?,
+        video: com.lambrk.android.domain.model.VideoDetails?
+    ) = safeCall {
         val details = video
         // The first file is the post's main one; up to nine more follow it in order.
-        val files = media.filter { uri -> uploader.mimeType(uri).orEmpty().let { it.startsWith("image/") || it.startsWith("video/") } }.take(MAX_MEDIA)
+        val files = media.filter { uri -> uploader.mimeType(uri).orEmpty().let { it.startsWith("image/") || it.startsWith("video/") } }
+            .take(MAX_MEDIA)
         val first = files.firstOrNull()
         // Words alone make a post; a file that was picked but can't be posted is never silently dropped.
         if (first == null && (media.isNotEmpty() || content.isBlank())) throw AppException("Add some text, a photo, GIF or video to post.")
@@ -124,8 +132,10 @@ class PostRepositoryImpl @Inject constructor(
         val counter: ((Long) -> Unit)? = onProgress?.let { cb ->
             { n -> sent += n; cb((sent.toFloat() / total).coerceIn(0f, 1f)) }
         }
+
         fun cover(name: String, fileName: String, jpeg: ByteArray) =
             MultipartBody.Part.createFormData(name, fileName, jpeg.toRequestBody("image/jpeg".toMediaType()))
+
         val imagePart = when {
             video != null -> info?.coverJpeg?.let { cover("image", "cover.jpg", it) }
             else -> image?.let { uploader.part("image", it, counter) }
@@ -142,7 +152,8 @@ class PostRepositoryImpl @Inject constructor(
             image = imagePart,
             video = video?.let { uploader.part("video", it, counter) },
             extras = extras,
-            altText = (caption.ifBlank { details?.title?.ifBlank { null } ?: if (video != null) "Video" else "Image" }).take(500).toRequestBody(text),
+            altText = (caption.ifBlank { details?.title?.ifBlank { null } ?: if (video != null) "Video" else "Image" }).take(500)
+                .toRequestBody(text),
             communityId = communityId?.takeIf { it.isNotBlank() }?.toRequestBody(text),
             caption = caption.takeIf { it.isNotEmpty() }?.toRequestBody(text),
             isLoopMix = if (loopMix) "true".toRequestBody(text) else null,
@@ -210,21 +221,30 @@ class PostRepositoryImpl @Inject constructor(
     }
 
     override suspend fun communityPosts(communityId: String, page: Int) = safeCall {
-        pager.load("community:$communityId", page, { c ->
-            postApi.feed(sort = "new", communityId = communityId, cursor = c).require().triple()
-        }) { it.toLegacy().toDomain() }
+        pager.load(
+            "community:$communityId", page,
+            { c ->
+                postApi.feed(sort = "new", communityId = communityId, cursor = c).require().triple()
+            }
+        ) { it.toLegacy().toDomain() }
     }
 
     override suspend fun userPosts(userId: String, page: Int) = safeCall {
-        pager.load("user:$userId", page, { c ->
-            postApi.feed(sort = "new", authorId = userId, cursor = c).require().triple()
-        }) { it.toLegacy().toDomain() }
+        pager.load(
+            "user:$userId", page,
+            { c ->
+                postApi.feed(sort = "new", authorId = userId, cursor = c).require().triple()
+            }
+        ) { it.toLegacy().toDomain() }
     }
 
     override suspend fun userLoopMixes(userId: String, page: Int) = safeCall {
-        pager.load("user-loopmix:$userId", page, { c ->
-            postApi.feed(sort = "new", authorId = userId, cursor = c, loopMix = "true").require().triple()
-        }) { it.toLegacy().toDomain() }
+        pager.load(
+            "user-loopmix:$userId", page,
+            { c ->
+                postApi.feed(sort = "new", authorId = userId, cursor = c, loopMix = "true").require().triple()
+            }
+        ) { it.toLegacy().toDomain() }
     }
 
     /** The server has no mentions endpoint, so this scans the newest posts and LoopMix clips. */
@@ -249,9 +269,12 @@ class PostRepositoryImpl @Inject constructor(
      */
     override suspend fun mediaPosts(type: String, page: Int): Result<PagedList<Post>> = safeCall {
         val sort = if (type.equals("NEW", ignoreCase = true)) "new" else "hot"
-        pager.load("loopmix:$sort", page, { c ->
-            postApi.feed(sort = sort, cursor = c, loopMix = "true").require().triple()
-        }) { it.toLegacy().toDomain() }
+        pager.load(
+            "loopmix:$sort", page,
+            { c ->
+                postApi.feed(sort = sort, cursor = c, loopMix = "true").require().triple()
+            }
+        ) { it.toLegacy().toDomain() }
     }
 
     override suspend fun related(postId: String) = safeCall {

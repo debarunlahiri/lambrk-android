@@ -70,7 +70,9 @@ class EncryptionViewModel @Inject constructor(
         }
     }
 
-    init { run {} }
+    init {
+        run {}
+    }
 
     private suspend fun reload() {
         // Setting up when the app started may not have got through; without a key there is no code to show.
@@ -89,7 +91,13 @@ class EncryptionViewModel @Inject constructor(
                 hasServerKey = server.publicKey != null,
                 hasBackup = server.backup != null,
                 peers = chat.members.filter { m -> m.userId != me }.map { m ->
-                    Peer(m.userId, m.name, m.publicKey, if (mine != null && m.publicKey != null) E2eeCrypto.safetyCode(mine, m.publicKey) else null, m.userId in changed)
+                    Peer(
+                        m.userId,
+                        m.name,
+                        m.publicKey,
+                        if (mine != null && m.publicKey != null) E2eeCrypto.safetyCode(mine, m.publicKey) else null,
+                        m.userId in changed
+                    )
                 },
             )
         }

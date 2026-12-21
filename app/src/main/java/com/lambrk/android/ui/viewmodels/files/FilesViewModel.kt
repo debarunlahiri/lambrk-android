@@ -40,14 +40,18 @@ class FilesViewModel @Inject constructor(
     private val _state = MutableStateFlow(FilesState())
     val state: StateFlow<FilesState> = _state.asStateFlow()
 
-    init { refresh() }
+    init {
+        refresh()
+    }
 
     fun refresh() {
         viewModelScope.launch { repo.stats().onSuccess { st -> _state.update { it.copy(stats = st) } } }
         load(reset = true)
     }
 
-    fun setFilter(f: String?) { _state.update { it.copy(filter = f, files = emptyList(), loading = true) }; load(reset = true) }
+    fun setFilter(f: String?) {
+        _state.update { it.copy(filter = f, files = emptyList(), loading = true) }; load(reset = true)
+    }
 
     fun load(reset: Boolean = false) {
         val s = _state.value
@@ -55,7 +59,17 @@ class FilesViewModel @Inject constructor(
         val page = if (reset) 0 else s.page + 1
         viewModelScope.launch {
             repo.myFiles(s.filter, page)
-                .onSuccess { p -> _state.update { it.copy(files = if (reset) p.items else it.files + p.items, page = page, last = p.isLast, loading = false, error = null) } }
+                .onSuccess { p ->
+                    _state.update {
+                        it.copy(
+                            files = if (reset) p.items else it.files + p.items,
+                            page = page,
+                            last = p.isLast,
+                            loading = false,
+                            error = null
+                        )
+                    }
+                }
                 .onFailure { e -> _state.update { it.copy(loading = false, error = e.message) } }
         }
     }

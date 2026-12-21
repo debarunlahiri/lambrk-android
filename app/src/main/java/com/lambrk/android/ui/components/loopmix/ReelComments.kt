@@ -126,8 +126,12 @@ class ReelCommentsViewModel @Inject constructor(
 
     fun vote(comment: Comment, vote: Vote) = requireLogin("vote on comments") {
         val newVote = if (comment.userVote == vote) Vote.NONE else vote
-        val likes = (comment.likeCount - (if (comment.userVote == Vote.LIKE) 1 else 0) + (if (newVote == Vote.LIKE) 1 else 0)).coerceAtLeast(0)
-        val dislikes = (comment.dislikeCount - (if (comment.userVote == Vote.DISLIKE) 1 else 0) + (if (newVote == Vote.DISLIKE) 1 else 0)).coerceAtLeast(0)
+        val likes =
+            (comment.likeCount - (if (comment.userVote == Vote.LIKE) 1 else 0) + (if (newVote == Vote.LIKE) 1 else 0)).coerceAtLeast(0)
+        val dislikes =
+            (comment.dislikeCount - (if (comment.userVote == Vote.DISLIKE) 1 else 0) + (if (newVote == Vote.DISLIKE) 1 else 0)).coerceAtLeast(
+                0
+            )
         replace(comment.copy(userVote = newVote, likeCount = likes, dislikeCount = dislikes))
         viewModelScope.launch {
             commentRepository.vote(comment.id, vote).onFailure { replace(comment); message(it.message ?: "Couldn't vote") }
@@ -160,7 +164,11 @@ fun ReelCommentsSheet(
     LaunchedEffect(postId) { vm.start(postId) }
     val list = rememberLazyListState()
     // Infinite scroll.
-    val nearEnd by remember { derivedStateOf { (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= list.layoutInfo.totalItemsCount - 3 } }
+    val nearEnd by remember {
+        derivedStateOf {
+            (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= list.layoutInfo.totalItemsCount - 3
+        }
+    }
     LaunchedEffect(nearEnd) { if (nearEnd) vm.load() }
 
     ModalBottomSheet(
@@ -187,10 +195,14 @@ fun ReelCommentsSheet(
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     s.loading && s.comments.isEmpty() -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = c.foreground)
-                    s.comments.isEmpty() && s.error != null -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                    s.comments.isEmpty() && s.error != null -> Column(
+                        Modifier.align(Alignment.Center),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                         Text(s.error ?: "", color = c.muted)
                         TextButton(onClick = { vm.load(reset = true) }) { Text("Try again", color = c.foreground) }
                     }
+
                     s.comments.isEmpty() -> Column(
                         Modifier.align(Alignment.Center).padding(horizontal = 24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -206,9 +218,18 @@ fun ReelCommentsSheet(
                             textAlign = TextAlign.Center,
                         )
                     }
+
                     else -> LazyColumn(state = list, contentPadding = PaddingValues(vertical = 8.dp)) {
                         items(s.comments, key = { it.id }) { comment ->
-                            Box(Modifier.animateItem()) { ReelComment(comment, depth = 0, nav = nav, onReply = vm::replyTo, onVote = vm::vote) }
+                            Box(Modifier.animateItem()) {
+                                ReelComment(
+                                    comment,
+                                    depth = 0,
+                                    nav = nav,
+                                    onReply = vm::replyTo,
+                                    onVote = vm::vote
+                                )
+                            }
                         }
                         if (s.loading) item {
                             Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
@@ -224,7 +245,12 @@ fun ReelCommentsSheet(
             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                 s.replyTo?.let { r ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Replying to @${r.author.username}", color = c.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        Text(
+                            "Replying to @${r.author.username}",
+                            color = c.muted,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f)
+                        )
                         TextButton(onClick = { vm.replyTo(null) }) { Text("Cancel", color = c.foreground) }
                     }
                 }
@@ -232,7 +258,8 @@ fun ReelCommentsSheet(
                     OutlinedTextField(
                         value = s.draft,
                         onValueChange = vm::onDraft,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), placeholder = { Text("Add a comment…", color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        placeholder = { Text("Add a comment…", color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         shape = RoundedCornerShape(24.dp),
                         maxLines = 4,
                         colors = OutlinedTextFieldDefaults.colors(
@@ -268,11 +295,18 @@ private fun ReelComment(
     val c = Lambrk.colors
     Column(Modifier.padding(start = (16 + depth * 40).dp, end = 16.dp, top = 10.dp)) {
         Row(verticalAlignment = Alignment.Top) {
-            UserAvatar(comment.author, if (depth == 0) 34.dp else 26.dp, Modifier.clip(CircleShape).clickable { nav.user(comment.author.username) })
+            UserAvatar(
+                comment.author,
+                if (depth == 0) 34.dp else 26.dp,
+                Modifier.clip(CircleShape).clickable { nav.user(comment.author.username) })
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(comment.author.username, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge, modifier = Modifier.clickable { nav.user(comment.author.username) })
+                    Text(
+                        comment.author.username,
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.clickable { nav.user(comment.author.username) })
                     Text("  ${timeAgo(comment.createdAt)}", color = c.muted, style = MaterialTheme.typography.labelSmall)
                 }
                 Text(

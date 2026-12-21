@@ -52,20 +52,31 @@ fun ExploreScreen(nav: AppNavigator, vm: ExploreViewModel = hiltViewModel()) {
             LambrkExtendedFab("Community", onClick = { nav.open(CreateCommunityRoute) }) { Icon(Fa.Plus, null, Modifier.size(18.dp)) }
         },
     ) { padding ->
-        PullToRefreshBox(isRefreshing = s.loading && s.trending.isNotEmpty(), onRefresh = vm::load, modifier = Modifier.padding(padding).fillMaxSize()) {
+        PullToRefreshBox(
+            isRefreshing = s.loading && s.trending.isNotEmpty(),
+            onRefresh = vm::load,
+            modifier = Modifier.padding(padding).fillMaxSize()
+        ) {
             LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
                 item {
                     OutlinedTextField(
-                        value = s.query, onValueChange = vm::onQuery, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), placeholder = { Text("Search Lambrk", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        value = s.query,
+                        onValueChange = vm::onQuery,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        placeholder = { Text("Search Lambrk", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         leadingIcon = { Icon(Fa.Search, null) },
                         trailingIcon = { if (s.query.isNotEmpty()) IconButton(onClick = { vm.onQuery("") }) { Icon(Fa.Close, "Clear") } },
-                        singleLine = true, shape = RoundedCornerShape(24.dp),
+                        singleLine = true,
+                        shape = RoundedCornerShape(24.dp),
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
                     )
                 }
                 if (s.query.isNotBlank()) {
                     item {
-                        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             searchTabs.forEach { (key, label) -> PillChip(label, s.searchType == key, { vm.selectSearchType(key) }) }
                         }
                     }
@@ -77,7 +88,10 @@ fun ExploreScreen(nav: AppNavigator, vm: ExploreViewModel = hiltViewModel()) {
                     }
                 } else {
                     if (s.categories.isNotEmpty()) item {
-                        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             PillChip("All", s.selectedCategory == null, { vm.selectCategory(null) })
                             s.categories.forEach { cat -> PillChip(cat.name, s.selectedCategory == cat.id, { vm.selectCategory(cat.id) }) }
                         }
@@ -85,7 +99,10 @@ fun ExploreScreen(nav: AppNavigator, vm: ExploreViewModel = hiltViewModel()) {
                     if (s.recommended.isNotEmpty()) {
                         item { SectionTitle("Recommended for you") }
                         item {
-                            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
                                 items(s.recommended, key = { "r" + it.id }) { c -> CommunityTile(c) { nav.community(c.name) } }
                             }
                         }
@@ -94,8 +111,21 @@ fun ExploreScreen(nav: AppNavigator, vm: ExploreViewModel = hiltViewModel()) {
                     when {
                         s.loading && s.trending.isEmpty() -> item { LoadingState() }
                         s.error != null && s.trending.isEmpty() -> item { ErrorState(s.error!!, vm::load) }
-                        s.visibleTrending.isEmpty() -> item { EmptyState("Nothing trending yet", "The next big thing could start with you. Check back soon", EmptyArt.Explore) }
-                        else -> items(s.visibleTrending, key = { it.id }) { c -> Box(Modifier.animateItem()) { CommunityRow(c, onClick = { nav.community(c.name) }) } }
+                        s.visibleTrending.isEmpty() -> item {
+                            EmptyState(
+                                "Nothing trending yet",
+                                "The next big thing could start with you. Check back soon",
+                                EmptyArt.Explore
+                            )
+                        }
+
+                        else -> items(s.visibleTrending, key = { it.id }) { c ->
+                            Box(Modifier.animateItem()) {
+                                CommunityRow(
+                                    c,
+                                    onClick = { nav.community(c.name) })
+                            }
+                        }
                     }
                 }
             }
@@ -124,7 +154,11 @@ fun DiscoverScreen(nav: AppNavigator, vm: DiscoverViewModel = hiltViewModel()) {
     val me by vm.currentUserId.collectAsStateWithLifecycle()
     CollectEvents(vm.events, nav)
     Scaffold(topBar = { LambrkTopBar("Discover", onBack = nav::back) }) { padding ->
-        PullToRefreshBox(isRefreshing = s.loading && s.forYou.isNotEmpty(), onRefresh = vm::load, modifier = Modifier.padding(padding).fillMaxSize()) {
+        PullToRefreshBox(
+            isRefreshing = s.loading && s.forYou.isNotEmpty(),
+            onRefresh = vm::load,
+            modifier = Modifier.padding(padding).fillMaxSize()
+        ) {
             LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
                 item { PageHeader("Discover", "something new", "Posts and communities picked for you") }
                 item {
@@ -134,7 +168,10 @@ fun DiscoverScreen(nav: AppNavigator, vm: DiscoverViewModel = hiltViewModel()) {
                     }
                 }
                 if (s.communities.isNotEmpty()) item {
-                    LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyRow(
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         items(s.communities, key = { it.id }) { c -> PillChip("c/${c.name}", false, { nav.community(c.name) }) }
                     }
                 }
@@ -142,7 +179,14 @@ fun DiscoverScreen(nav: AppNavigator, vm: DiscoverViewModel = hiltViewModel()) {
                 when {
                     s.loading && posts.isEmpty() -> item { LoadingState() }
                     s.error != null && posts.isEmpty() -> item { ErrorState(s.error!!, vm::load) }
-                    posts.isEmpty() -> item { EmptyState("Uncharted territory", "Nothing to discover just yet. Fresh finds are on their way", EmptyArt.Explore) }
+                    posts.isEmpty() -> item {
+                        EmptyState(
+                            "Uncharted territory",
+                            "Nothing to discover just yet. Fresh finds are on their way",
+                            EmptyArt.Explore
+                        )
+                    }
+
                     else -> items(posts, key = { it.id }) { p -> PostCard(p, me, nav.postActions(vm), Modifier.animateItem()) }
                 }
             }

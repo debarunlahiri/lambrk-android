@@ -41,7 +41,9 @@ internal fun groupAlbums(messages: List<ChatMessage>): Pair<Map<String, List<Cha
     val hidden = HashSet<String>()
     var i = 0
     while (i < messages.size) {
-        if (!isPhoto(messages[i])) { i++; continue }
+        if (!isPhoto(messages[i])) {
+            i++; continue
+        }
         var j = i
         while (j + 1 < messages.size && j - i + 1 < ALBUM_MAX && sentTogether(messages[j + 1], messages[j])) j++
         if (j > i) {
@@ -61,10 +63,16 @@ internal fun PhotoGrid(
     corner: @Composable (ChatMessage, Modifier) -> Unit,
 ) {
     val gap = 2.dp
+
     @Composable
     fun Tile(index: Int, modifier: Modifier, extra: Int = 0) {
         Box(modifier.combinedClickable(onClickLabel = "Open photo", onClick = { onOpen(index) }, onLongClick = onLongPress)) {
-            AsyncImage(photos[index].attachmentUrl, photos[index].fileName, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            AsyncImage(
+                photos[index].attachmentUrl,
+                photos[index].fileName,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
             if (extra > 0) {
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
                     Text("+$extra", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -78,6 +86,7 @@ internal fun PhotoGrid(
             Tile(0, Modifier.weight(1f).fillMaxHeight())
             Tile(1, Modifier.weight(1f).fillMaxHeight())
         }
+
         3 -> Column(Modifier.width(250.dp), verticalArrangement = Arrangement.spacedBy(gap)) {
             Tile(0, Modifier.fillMaxWidth().height(150.dp))
             Row(Modifier.fillMaxWidth().height(110.dp), horizontalArrangement = Arrangement.spacedBy(gap)) {
@@ -85,6 +94,7 @@ internal fun PhotoGrid(
                 Tile(2, Modifier.weight(1f).fillMaxHeight())
             }
         }
+
         else -> Column(Modifier.width(250.dp), verticalArrangement = Arrangement.spacedBy(gap)) {
             Row(Modifier.fillMaxWidth().height(124.dp), horizontalArrangement = Arrangement.spacedBy(gap)) {
                 Tile(0, Modifier.weight(1f).fillMaxHeight())

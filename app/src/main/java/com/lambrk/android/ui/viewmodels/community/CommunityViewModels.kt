@@ -73,7 +73,16 @@ class CommunityViewModel @Inject constructor(
         viewModelScope.launch {
             _state.update { it.copy(loadingMore = true) }
             postRepository.communityPosts(id, page)
-                .onSuccess { p -> _state.update { it.copy(posts = if (reset) p.items else it.posts + p.items, page = page, last = p.isLast, loadingMore = false) } }
+                .onSuccess { p ->
+                    _state.update {
+                        it.copy(
+                            posts = if (reset) p.items else it.posts + p.items,
+                            page = page,
+                            last = p.isLast,
+                            loadingMore = false
+                        )
+                    }
+                }
                 .onFailure { e -> _state.update { it.copy(loadingMore = false) }; message(e.message ?: "Couldn't load posts") }
         }
     }
@@ -133,7 +142,13 @@ class CommunityViewModel @Inject constructor(
             communityRepository.setSubscribed(c.id, target)
                 .onSuccess {
                     _state.update {
-                        it.copy(joining = false, community = c.copy(isSubscribed = target, memberCount = (c.memberCount + if (target) 1 else -1).coerceAtLeast(0)))
+                        it.copy(
+                            joining = false,
+                            community = c.copy(
+                                isSubscribed = target,
+                                memberCount = (c.memberCount + if (target) 1 else -1).coerceAtLeast(0)
+                            )
+                        )
                     }
                     loadGroups()
                 }
@@ -229,7 +244,9 @@ class EditCommunityViewModel @Inject constructor(
     private val _state = MutableStateFlow(CreateCommunityState(name = name, loading = true))
     val state: StateFlow<CreateCommunityState> = _state.asStateFlow()
 
-    init { load() }
+    init {
+        load()
+    }
 
     fun load() {
         viewModelScope.launch {

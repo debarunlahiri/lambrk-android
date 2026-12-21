@@ -79,6 +79,7 @@ fun EncryptionScreen(nav: AppNavigator, vm: EncryptionViewModel = hiltViewModel(
                             Text("Forgot the PIN? Start again", color = Lambrk.colors.error)
                         }
                     }
+
                     !s.ready -> Setup(s, vm::create)
                     else -> {
                         Panel {

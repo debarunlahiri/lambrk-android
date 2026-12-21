@@ -33,7 +33,9 @@ class PrivacySettingsViewModel @Inject constructor(
     private val _state = MutableStateFlow(PrivacySettingsState())
     val state: StateFlow<PrivacySettingsState> = _state.asStateFlow()
 
-    init { load() }
+    init {
+        load()
+    }
 
     fun load() {
         viewModelScope.launch {
@@ -51,7 +53,11 @@ class PrivacySettingsViewModel @Inject constructor(
         viewModelScope.launch {
             userRepository.updatePrivacy(field, value)
                 .onSuccess { p -> _state.update { it.copy(privacy = p, savingField = null) } }
-                .onFailure { e -> _state.update { it.copy(privacy = before, savingField = null) }; message(e.message ?: "Failed to update privacy setting") }
+                .onFailure { e ->
+                    _state.update { it.copy(privacy = before, savingField = null) }; message(
+                    e.message ?: "Failed to update privacy setting"
+                )
+                }
         }
     }
 }

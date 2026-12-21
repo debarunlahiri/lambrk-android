@@ -8,12 +8,15 @@ import retrofit2.http.GET
 import retrofit2.http.PUT
 import retrofit2.http.Path
 
-@Serializable data class VideoProgressDto(val positionMs: Long = 0, val durationMs: Long = 0)
+@Serializable
+data class VideoProgressDto(val positionMs: Long = 0, val durationMs: Long = 0)
 
 /** [watchedMs] is the watching since the last report. */
-@Serializable data class VideoProgressRequest(val positionMs: Long, val durationMs: Long, val watchedMs: Long)
+@Serializable
+data class VideoProgressRequest(val positionMs: Long, val durationMs: Long, val watchedMs: Long)
 
-@Serializable data class VideoSummaryDto(
+@Serializable
+data class VideoSummaryDto(
     val id: String,
     val title: String,
     val thumbnailUrl: String? = null,
@@ -25,10 +28,12 @@ import retrofit2.http.Path
 )
 
 /** One day of a creator's numbers; [date] is YYYY-MM-DD. */
-@Serializable data class DayDto(val date: String, val views: Int = 0, val watchMs: Long = 0, val likes: Int = 0, val comments: Int = 0)
+@Serializable
+data class DayDto(val date: String, val views: Int = 0, val watchMs: Long = 0, val likes: Int = 0, val comments: Int = 0)
 
 /** All of the signed-in creator's videos together. */
-@Serializable data class AnalyticsDto(
+@Serializable
+data class AnalyticsDto(
     val views: Int = 0,
     val viewers: Int = 0,
     val watchMs: Long = 0,
@@ -38,7 +43,8 @@ import retrofit2.http.Path
     val daily: List<DayDto> = emptyList(),
 )
 
-@Serializable data class VideoStatsDto(
+@Serializable
+data class VideoStatsDto(
     val title: String = "Video",
     val thumbnailUrl: String? = null,
     val durationMs: Long = 0,

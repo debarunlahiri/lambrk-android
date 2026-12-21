@@ -67,14 +67,17 @@ internal fun Composer(
         HorizontalDivider(color = c.border)
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
             items(matches, key = { it.id }) { user ->
-                UserRow(user.copy(bio = null), onClick = {
-                    val cursor = field.selection.start
-                    val start = cursor - wanted!!.length - 1
-                    val name = "@${user.username} "
-                    val text = field.text.replaceRange(start, cursor, name)
-                    field = TextFieldValue(text, TextRange(start + name.length))
-                    onDraft(text)
-                })
+                UserRow(
+                    user.copy(bio = null),
+                    onClick = {
+                        val cursor = field.selection.start
+                        val start = cursor - wanted!!.length - 1
+                        val name = "@${user.username} "
+                        val text = field.text.replaceRange(start, cursor, name)
+                        field = TextFieldValue(text, TextRange(start + name.length))
+                        onDraft(text)
+                    }
+                )
             }
         }
     }
@@ -92,7 +95,10 @@ internal fun Composer(
                 field = next
                 // Moving the cursor alone isn't typing.
                 if (typed) onDraft(next.text)
-            }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), placeholder = { Text("Message", maxLines = 1, overflow = TextOverflow.Ellipsis) }, maxLines = 5,
+            },
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            placeholder = { Text("Message", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            maxLines = 5,
             shape = RoundedCornerShape(24.dp),
             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
             colors = TextFieldDefaults.colors(
@@ -149,7 +155,10 @@ internal fun MentionActions(username: String, s: ChatState, nav: AppNavigator, v
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 20.dp)) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()
+                .padding(start = 12.dp, end = 12.dp, bottom = 20.dp)
+        ) {
             val person = if (isMe) me else member
             if (person != null) UserRow(person.copy(bio = null), onClick = { act { nav.user(person.username) } })
             else Text("@$username", fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
@@ -177,7 +186,12 @@ internal fun MentionActions(username: String, s: ChatState, nav: AppNavigator, v
         }
     }
     if (removing && member != null) {
-        ConfirmDialog("Remove ${member.displayName}?", "They won't get this group's messages any more.", "Remove", { act { vm.removeMember(member.id) } }, { removing = false })
+        ConfirmDialog(
+            "Remove ${member.displayName}?",
+            "They won't get this group's messages any more.",
+            "Remove",
+            { act { vm.removeMember(member.id) } },
+            { removing = false })
     }
 }
 
@@ -198,7 +212,12 @@ internal fun ContextBanner(title: String, text: String, onCancel: () -> Unit, pi
             Text(title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             Text(text, style = MaterialTheme.typography.bodySmall, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (picture != null) AsyncImage(picture, null, contentScale = ContentScale.Crop, modifier = Modifier.padding(start = 8.dp).size(40.dp).clip(RoundedCornerShape(8.dp)))
+        if (picture != null) AsyncImage(
+            picture,
+            null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.padding(start = 8.dp).size(40.dp).clip(RoundedCornerShape(8.dp))
+        )
         IconButton(onClick = onCancel) { Icon(Fa.Close, "Cancel", Modifier.size(14.dp)) }
     }
 }

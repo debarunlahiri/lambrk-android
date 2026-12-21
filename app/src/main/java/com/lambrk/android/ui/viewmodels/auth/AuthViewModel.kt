@@ -135,7 +135,13 @@ class AuthViewModel @Inject constructor(
             return
         }
         if (!USERNAME.matches(v)) {
-            _state.update { it.copy(regUsername = v, error = null, usernameStatus = UsernameStatus.Unavailable("Use 3-30 letters, numbers or underscores")) }
+            _state.update {
+                it.copy(
+                    regUsername = v,
+                    error = null,
+                    usernameStatus = UsernameStatus.Unavailable("Use 3-30 letters, numbers or underscores")
+                )
+            }
             return
         }
         _state.update { it.copy(regUsername = v, usernameStatus = UsernameStatus.Checking, error = null) }
@@ -145,7 +151,11 @@ class AuthViewModel @Inject constructor(
                 .onSuccess { r ->
                     if (_state.value.regUsername != v) return@onSuccess
                     _state.update {
-                        it.copy(usernameStatus = if (r.available) UsernameStatus.Available else UsernameStatus.Unavailable(r.message ?: "That username is already taken", r.suggestion))
+                        it.copy(
+                            usernameStatus = if (r.available) UsernameStatus.Available else UsernameStatus.Unavailable(
+                                r.message ?: "That username is already taken", r.suggestion
+                            )
+                        )
                     }
                 }
                 .onFailure { e ->
@@ -186,7 +196,11 @@ class AuthViewModel @Inject constructor(
                         it.copy(
                             loading = false,
                             // A username taken between the check and the submit.
-                            usernameStatus = if (e.message?.contains("username", ignoreCase = true) == true && e.message?.contains("taken", ignoreCase = true) == true) {
+                            usernameStatus = if (e.message?.contains("username", ignoreCase = true) == true && e.message?.contains(
+                                    "taken",
+                                    ignoreCase = true
+                                ) == true
+                            ) {
                                 UsernameStatus.Unavailable(e.message ?: "That username is already taken")
                             } else it.usernameStatus,
                             error = e.message,
@@ -204,7 +218,8 @@ class AuthViewModel @Inject constructor(
         if (digits.length == 6) verifyCode()
     }
 
-    fun onNewEmail(value: String) = _state.update { s -> s.verify?.let { s.copy(verify = it.copy(newEmail = value.trim(), error = null)) } ?: s }
+    fun onNewEmail(value: String) =
+        _state.update { s -> s.verify?.let { s.copy(verify = it.copy(newEmail = value.trim(), error = null)) } ?: s }
 
     private fun patchVerify(change: (VerifyUi) -> VerifyUi) = _state.update { s -> s.verify?.let { s.copy(verify = change(it)) } ?: s }
 
@@ -242,7 +257,15 @@ class AuthViewModel @Inject constructor(
             } else authRepository.resendCode(v.identifier)
             result
                 .onSuccess { sent ->
-                    patchVerify { it.copy(busy = false, email = sent.email ?: it.email, code = "", resendIn = sent.resendInSeconds, info = "We sent a new code.") }
+                    patchVerify {
+                        it.copy(
+                            busy = false,
+                            email = sent.email ?: it.email,
+                            code = "",
+                            resendIn = sent.resendInSeconds,
+                            info = "We sent a new code."
+                        )
+                    }
                     countDown()
                 }
                 .onFailure { e ->

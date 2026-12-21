@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Lambrk" parent="android:Theme.Material.Light.NoActionBar" />
 
-    <style name="Theme.Lambrk.Starting" parent="Theme.SplashScreen.IconBackground">
-        <item name="windowSplashScreenBackground">@color/lambrk_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
-        <item name="windowSplashScreenIconBackgroundColor">@color/ic_launcher_background</item>
-        <item name="postSplashScreenTheme">@style/Theme.Lambrk</item>
-    </style>
+  <style name="Theme.Lambrk" parent="android:Theme.Material.Light.NoActionBar" />
+
+  <style name="Theme.Lambrk.Starting" parent="Theme.SplashScreen.IconBackground">
+    <item name="windowSplashScreenBackground">@color/lambrk_background</item>
+    <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+    <item name="windowSplashScreenIconBackgroundColor">@color/ic_launcher_background</item>
+    <item name="postSplashScreenTheme">@style/Theme.Lambrk</item>
+  </style>
 </resources>

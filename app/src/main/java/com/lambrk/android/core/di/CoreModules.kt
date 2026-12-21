@@ -69,7 +69,8 @@ object NetworkModule {
         // So that work done with the app off screen doesn't show this account as online.
         .addInterceptor { chain ->
             val request = chain.request()
-            val onScreen = androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+            val onScreen =
+                androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
             if (onScreen || !request.url.encodedPath.contains("/api/")) chain.proceed(request)
             else chain.proceed(request.newBuilder().header("X-Background", "1").build())
         }
@@ -105,26 +106,78 @@ object NetworkModule {
         .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
         .build()
 
-    @Provides @Singleton fun updateApi(r: Retrofit): com.lambrk.android.core.network.api.UpdateApi = r.create(com.lambrk.android.core.network.api.UpdateApi::class.java)
-    @Provides @Singleton fun authApi(r: Retrofit): AuthApi = r.create(AuthApi::class.java)
-    @Provides @Singleton fun crashApi(r: Retrofit): com.lambrk.android.core.network.api.CrashApi = r.create(com.lambrk.android.core.network.api.CrashApi::class.java)
-    @Provides @Singleton fun e2eeApi(r: Retrofit): com.lambrk.android.core.network.api.E2eeApi = r.create(com.lambrk.android.core.network.api.E2eeApi::class.java)
-    @Provides @Singleton fun ageApi(r: Retrofit): com.lambrk.android.core.network.api.AgeApi = r.create(com.lambrk.android.core.network.api.AgeApi::class.java)
-    @Provides @Singleton fun analyticsApi(r: Retrofit): com.lambrk.android.core.network.api.AnalyticsApi = r.create(com.lambrk.android.core.network.api.AnalyticsApi::class.java)
-    @Provides @Singleton fun videoApi(r: Retrofit): com.lambrk.android.core.network.api.VideoApi = r.create(com.lambrk.android.core.network.api.VideoApi::class.java)
-    @Provides @Singleton fun linkApi(r: Retrofit): com.lambrk.android.core.network.api.LinkApi = r.create(com.lambrk.android.core.network.api.LinkApi::class.java)
-    @Provides @Singleton fun postApi(r: Retrofit): PostApi = r.create(PostApi::class.java)
-    @Provides @Singleton fun voteApi(r: Retrofit): VoteApi = r.create(VoteApi::class.java)
-    @Provides @Singleton fun commentApi(r: Retrofit): CommentApi = r.create(CommentApi::class.java)
-    @Provides @Singleton fun communityApi(r: Retrofit): CommunityApi = r.create(CommunityApi::class.java)
-    @Provides @Singleton fun notificationApi(r: Retrofit): NotificationApi = r.create(NotificationApi::class.java)
-    @Provides @Singleton fun bookmarkApi(r: Retrofit): BookmarkApi = r.create(BookmarkApi::class.java)
-    @Provides @Singleton fun mediaApi(r: Retrofit): MediaApi = r.create(MediaApi::class.java)
-    @Provides @Singleton fun reportApi(r: Retrofit): ReportApi = r.create(ReportApi::class.java)
-    @Provides @Singleton fun userApi(r: Retrofit): UserApi = r.create(UserApi::class.java)
-    @Provides @Singleton fun messageApi(r: Retrofit): MessageApi = r.create(MessageApi::class.java)
-    @Provides @Singleton fun searchApi(r: Retrofit): SearchApi = r.create(SearchApi::class.java)
-    @Provides @Singleton fun storyApi(r: Retrofit): StoryApi = r.create(StoryApi::class.java)
+    @Provides
+    @Singleton
+    fun updateApi(r: Retrofit): com.lambrk.android.core.network.api.UpdateApi =
+        r.create(com.lambrk.android.core.network.api.UpdateApi::class.java)
+
+    @Provides
+    @Singleton
+    fun authApi(r: Retrofit): AuthApi = r.create(AuthApi::class.java)
+    @Provides
+    @Singleton
+    fun crashApi(r: Retrofit): com.lambrk.android.core.network.api.CrashApi =
+        r.create(com.lambrk.android.core.network.api.CrashApi::class.java)
+
+    @Provides
+    @Singleton
+    fun e2eeApi(r: Retrofit): com.lambrk.android.core.network.api.E2eeApi =
+        r.create(com.lambrk.android.core.network.api.E2eeApi::class.java)
+
+    @Provides
+    @Singleton
+    fun ageApi(r: Retrofit): com.lambrk.android.core.network.api.AgeApi = r.create(com.lambrk.android.core.network.api.AgeApi::class.java)
+    @Provides
+    @Singleton
+    fun analyticsApi(r: Retrofit): com.lambrk.android.core.network.api.AnalyticsApi =
+        r.create(com.lambrk.android.core.network.api.AnalyticsApi::class.java)
+
+    @Provides
+    @Singleton
+    fun videoApi(r: Retrofit): com.lambrk.android.core.network.api.VideoApi =
+        r.create(com.lambrk.android.core.network.api.VideoApi::class.java)
+
+    @Provides
+    @Singleton
+    fun linkApi(r: Retrofit): com.lambrk.android.core.network.api.LinkApi =
+        r.create(com.lambrk.android.core.network.api.LinkApi::class.java)
+
+    @Provides
+    @Singleton
+    fun postApi(r: Retrofit): PostApi = r.create(PostApi::class.java)
+    @Provides
+    @Singleton
+    fun voteApi(r: Retrofit): VoteApi = r.create(VoteApi::class.java)
+    @Provides
+    @Singleton
+    fun commentApi(r: Retrofit): CommentApi = r.create(CommentApi::class.java)
+    @Provides
+    @Singleton
+    fun communityApi(r: Retrofit): CommunityApi = r.create(CommunityApi::class.java)
+    @Provides
+    @Singleton
+    fun notificationApi(r: Retrofit): NotificationApi = r.create(NotificationApi::class.java)
+    @Provides
+    @Singleton
+    fun bookmarkApi(r: Retrofit): BookmarkApi = r.create(BookmarkApi::class.java)
+    @Provides
+    @Singleton
+    fun mediaApi(r: Retrofit): MediaApi = r.create(MediaApi::class.java)
+    @Provides
+    @Singleton
+    fun reportApi(r: Retrofit): ReportApi = r.create(ReportApi::class.java)
+    @Provides
+    @Singleton
+    fun userApi(r: Retrofit): UserApi = r.create(UserApi::class.java)
+    @Provides
+    @Singleton
+    fun messageApi(r: Retrofit): MessageApi = r.create(MessageApi::class.java)
+    @Provides
+    @Singleton
+    fun searchApi(r: Retrofit): SearchApi = r.create(SearchApi::class.java)
+    @Provides
+    @Singleton
+    fun storyApi(r: Retrofit): StoryApi = r.create(StoryApi::class.java)
 }
 
 @Module
@@ -138,7 +191,10 @@ object DatabaseModule {
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
 
-    @Provides fun postDao(db: LambrkDatabase): PostDao = db.postDao()
-    @Provides fun searchDao(db: LambrkDatabase): SearchDao = db.searchDao()
-    @Provides fun conversationDao(db: LambrkDatabase): ConversationDao = db.conversationDao()
+    @Provides
+    fun postDao(db: LambrkDatabase): PostDao = db.postDao()
+    @Provides
+    fun searchDao(db: LambrkDatabase): SearchDao = db.searchDao()
+    @Provides
+    fun conversationDao(db: LambrkDatabase): ConversationDao = db.conversationDao()
 }

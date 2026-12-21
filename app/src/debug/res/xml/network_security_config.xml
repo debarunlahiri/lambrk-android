@@ -1,10 +1,9 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Debug: allow plain HTTP to any host, so the emulator (10.0.2.2) and your Mac's local IP work. -->
+<?xml version="1.0" encoding="utf-8"?><!-- Debug: allow plain HTTP to any host, so the emulator (10.0.2.2) and your Mac's local IP work. -->
 <network-security-config>
-    <base-config cleartextTrafficPermitted="true">
-        <trust-anchors>
-            <certificates src="system" />
-            <certificates src="user" />
-        </trust-anchors>
-    </base-config>
+  <base-config cleartextTrafficPermitted="true">
+    <trust-anchors>
+      <certificates src="system" />
+      <certificates src="user" />
+    </trust-anchors>
+  </base-config>
 </network-security-config>

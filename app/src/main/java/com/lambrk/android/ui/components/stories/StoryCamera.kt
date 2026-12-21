@@ -98,6 +98,7 @@ fun StoryCamera(
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         allowed = granted(context, Manifest.permission.CAMERA)
     }
+
     fun ask() = permissions.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO))
     LaunchedEffect(Unit) { if (!allowed || !granted(context, Manifest.permission.RECORD_AUDIO)) ask() }
     LightSystemBarIcons()
@@ -106,9 +107,16 @@ fun StoryCamera(
         if (allowed) {
             Viewfinder(full, newFile, onCaptured, onFailed, onGallery)
         } else {
-            Column(Modifier.align(Alignment.Center).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                Modifier.align(Alignment.Center).padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Text("Allow the camera to take photos and videos for your story.", color = Color.White, textAlign = TextAlign.Center)
-                Button(onClick = ::ask, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) { Text("Allow camera") }
+                Button(
+                    onClick = ::ask,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
+                ) { Text("Allow camera") }
                 TextButton(onClick = onGallery) { Text("Choose from gallery", color = Color.White) }
             }
         }
@@ -117,7 +125,8 @@ fun StoryCamera(
         error?.let {
             Text(
                 it, color = Color.White, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
-                modifier = Modifier.align(Alignment.Center).padding(24.dp).clip(RoundedCornerShape(14.dp)).background(Color.Black.copy(alpha = 0.7f)).padding(12.dp),
+                modifier = Modifier.align(Alignment.Center).padding(24.dp).clip(RoundedCornerShape(14.dp))
+                    .background(Color.Black.copy(alpha = 0.7f)).padding(12.dp),
             )
         }
     }
@@ -265,7 +274,13 @@ private fun BoxScope.Viewfinder(
             }
         }
     }
-    if (countdown > 0) Text("$countdown", color = Color.White, style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
+    if (countdown > 0) Text(
+        "$countdown",
+        color = Color.White,
+        style = MaterialTheme.typography.displayLarge,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.align(Alignment.Center)
+    )
 
     if (recording == null) {
         Column(
@@ -273,7 +288,9 @@ private fun BoxScope.Viewfinder(
             horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             // Crossed out while off, so the state shows without reading the label.
-            OptionChip(Fa.Bolt, flash.label, crossed = flash == Flash.OFF) { flash = Flash.entries[(flash.ordinal + 1) % Flash.entries.size] }
+            OptionChip(Fa.Bolt, flash.label, crossed = flash == Flash.OFF) {
+                flash = Flash.entries[(flash.ordinal + 1) % Flash.entries.size]
+            }
             OptionChip(Fa.Clock, if (timer == 0) "Timer off" else "${timer}s") {
                 timer = when (timer) {
                     0 -> 3
@@ -300,7 +317,11 @@ private fun BoxScope.Viewfinder(
             if (full) "You have the most stories allowed" else if (recording != null) "Let go to stop" else "Tap for photo, hold for video",
             color = Color.White, style = MaterialTheme.typography.labelMedium,
         )
-        Row(Modifier.fillMaxWidth().padding(horizontal = 32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 32.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
             // Both keep their place while recording, so the button doesn't move under the thumb.
             Box(Modifier.size(52.dp)) {
                 if (recording == null) RoundButton(Fa.Images, "Choose from gallery", onGallery)
@@ -353,7 +374,11 @@ private fun CaptureButton(recording: Boolean, progress: Float, onTap: () -> Unit
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = 5.dp.toPx()
-            drawCircle(Color.White.copy(alpha = if (recording) 0.35f else 1f), radius = size.minDimension / 2 - stroke / 2, style = Stroke(stroke))
+            drawCircle(
+                Color.White.copy(alpha = if (recording) 0.35f else 1f),
+                radius = size.minDimension / 2 - stroke / 2,
+                style = Stroke(stroke)
+            )
             if (recording) {
                 drawArc(
                     Color.Red, startAngle = -90f, sweepAngle = 360f * progress.coerceIn(0f, 1f), useCenter = false,
@@ -362,14 +387,18 @@ private fun CaptureButton(recording: Boolean, progress: Float, onTap: () -> Unit
                 )
             }
         }
-        Box(Modifier.size(if (recording) 36.dp else 66.dp).clip(if (recording) RoundedCornerShape(10.dp) else CircleShape).background(if (recording) Color.Red else Color.White))
+        Box(
+            Modifier.size(if (recording) 36.dp else 66.dp).clip(if (recording) RoundedCornerShape(10.dp) else CircleShape)
+                .background(if (recording) Color.Red else Color.White)
+        )
     }
 }
 
 @Composable
 private fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(52.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)).border(1.dp, Color.White.copy(alpha = 0.6f), CircleShape).clickable(onClick = onClick),
+        Modifier.size(52.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f))
+            .border(1.dp, Color.White.copy(alpha = 0.6f), CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, label, tint = Color.White, modifier = Modifier.size(22.dp)) }
 }
@@ -377,7 +406,8 @@ private fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit) {
 @Composable
 private fun OptionChip(icon: ImageVector, label: String, crossed: Boolean = false, onClick: () -> Unit) {
     Row(
-        Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)).clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(

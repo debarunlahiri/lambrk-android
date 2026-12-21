@@ -58,8 +58,24 @@ class ShareViewModel @Inject constructor(
                 s.copy(
                     loading = false,
                     error = people.exceptionOrNull()?.message,
-                    targets = groups.map { ShareTarget("g${it.conversationId}", it.title, it.iconUrl, conversationId = it.conversationId) } +
-                        people.getOrDefault(emptyList()).map { ShareTarget("u${it.user.id}", it.user.displayName, it.user.avatarUrl, username = it.user.username, online = it.user.online, lastSeenAt = it.user.lastSeenAt) },
+                    targets = groups.map {
+                        ShareTarget(
+                            "g${it.conversationId}",
+                            it.title,
+                            it.iconUrl,
+                            conversationId = it.conversationId
+                        )
+                    } +
+                        people.getOrDefault(emptyList()).map {
+                            ShareTarget(
+                                "u${it.user.id}",
+                                it.user.displayName,
+                                it.user.avatarUrl,
+                                username = it.user.username,
+                                online = it.user.online,
+                                lastSeenAt = it.user.lastSeenAt
+                            )
+                        },
                 )
             }
         }
@@ -83,7 +99,8 @@ class ShareViewModel @Inject constructor(
         viewModelScope.launch {
             var failure: String? = null
             val ids = s.targets.filter { it.key in s.selected }.mapNotNull { target ->
-                target.conversationId ?: messages.open(target.username.orEmpty()).onFailure { failure = it.message }.getOrNull()?.conversationId
+                target.conversationId ?: messages.open(target.username.orEmpty()).onFailure { failure = it.message }
+                    .getOrNull()?.conversationId
             }
             if (failure == null) messages.forward(chosen, ids).onFailure { failure = it.message }
             _state.update { it.copy(sending = false, error = failure, sent = failure == null) }
@@ -99,7 +116,8 @@ class ShareViewModel @Inject constructor(
             var failure: String? = null
             val delivered = mutableSetOf<String>()
             s.targets.filter { it.key in s.selected }.forEach { target ->
-                val id = target.conversationId ?: messages.open(target.username.orEmpty()).onFailure { failure = it.message }.getOrNull()?.conversationId
+                val id = target.conversationId ?: messages.open(target.username.orEmpty()).onFailure { failure = it.message }
+                    .getOrNull()?.conversationId
                 if (id != null) messages.send(id, text).onSuccess { delivered += target.key }.onFailure { failure = it.message }
             }
             _state.update { it.copy(sending = false, selected = it.selected - delivered, error = failure, sent = failure == null) }

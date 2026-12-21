@@ -90,8 +90,14 @@ class ExploreViewModel @Inject constructor(
         }
     }
 
-    fun onQuery(q: String) { _state.update { it.copy(query = q) }; queries.value = q }
-    fun selectSearchType(type: String) { _state.update { it.copy(searchType = type) }; types.value = type }
+    fun onQuery(q: String) {
+        _state.update { it.copy(query = q) }; queries.value = q
+    }
+
+    fun selectSearchType(type: String) {
+        _state.update { it.copy(searchType = type) }; types.value = type
+    }
+
     fun selectCategory(id: String?) = _state.update { it.copy(selectedCategory = if (it.selectedCategory == id) null else id) }
 
     override fun replacePost(post: Post) = _state.update { s ->
@@ -122,7 +128,9 @@ class DiscoverViewModel @Inject constructor(
     private val _state = MutableStateFlow(DiscoverState())
     val state: StateFlow<DiscoverState> = _state.asStateFlow()
 
-    init { load() }
+    init {
+        load()
+    }
 
     fun load() {
         viewModelScope.launch {
@@ -147,7 +155,9 @@ class DiscoverViewModel @Inject constructor(
     fun selectTab(i: Int) = _state.update { it.copy(tab = i) }
 
     override fun replacePost(post: Post) = _state.update { s ->
-        s.copy(forYou = s.forYou.map { if (it.id == post.id) post else it }, trending = s.trending.map { if (it.id == post.id) post else it })
+        s.copy(
+            forYou = s.forYou.map { if (it.id == post.id) post else it },
+            trending = s.trending.map { if (it.id == post.id) post else it })
     }
 
     override fun removePost(postId: String) = _state.update { s ->

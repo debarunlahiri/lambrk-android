@@ -34,10 +34,14 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
-    @Inject lateinit var authRepository: AuthRepository
-    @Inject lateinit var themeStore: ThemeStore
-    @Inject lateinit var videoPrefs: VideoPrefs
-    @Inject lateinit var links: com.lambrk.android.core.links.LinkRecorder
+    @Inject
+    lateinit var authRepository: AuthRepository
+    @Inject
+    lateinit var themeStore: ThemeStore
+    @Inject
+    lateinit var videoPrefs: VideoPrefs
+    @Inject
+    lateinit var links: com.lambrk.android.core.links.LinkRecorder
 
     /** Startup permissions are asked in one go: Android shows only one permission request at a time. */
     private val startupPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}

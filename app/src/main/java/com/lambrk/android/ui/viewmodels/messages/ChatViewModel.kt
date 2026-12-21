@@ -126,6 +126,7 @@ class ChatViewModel @Inject constructor(
     private var lastTypingSent = 0L
     val connected: StateFlow<Boolean> = realtime.connected
     val offline: StateFlow<Boolean> = repo.offline
+
     /** The history on screen came from the phone, and is read again once the server answers. */
     private var saved = false
 
@@ -135,7 +136,12 @@ class ChatViewModel @Inject constructor(
             opened
                 .onSuccess { conv ->
                     _state.update {
-                        it.withGroup(conv).copy(isGroup = conv.isGroup, conversationId = conv.conversationId, muted = conv.muted, unreadAtOpen = conv.unreadCount)
+                        it.withGroup(conv).copy(
+                            isGroup = conv.isGroup,
+                            conversationId = conv.conversationId,
+                            muted = conv.muted,
+                            unreadAtOpen = conv.unreadCount
+                        )
                     }
                     realtime.activeConversationId = conv.conversationId
                     if (conv.unreadCount > 0) realtime.decrementMessages(conv.unreadCount)
@@ -154,7 +160,13 @@ class ChatViewModel @Inject constructor(
         viewModelScope.launch {
             repo.liveMoves.collect { move ->
                 change(move.messageId) {
-                    it.copy(latitude = move.latitude, longitude = move.longitude, speed = move.speed, locationAge = 0, locationUpdatedAt = move.at)
+                    it.copy(
+                        latitude = move.latitude,
+                        longitude = move.longitude,
+                        speed = move.speed,
+                        locationAge = 0,
+                        locationUpdatedAt = move.at
+                    )
                 }
             }
         }
@@ -195,25 +207,55 @@ class ChatViewModel @Inject constructor(
                 val pushed = parseInstant(old?.locationUpdatedAt)
                 val answered = parseInstant(new.locationUpdatedAt)
                 if (old == null || pushed == null || answered == null || !pushed.isAfter(answered) || new.isDeleted) new
-                else new.copy(latitude = old.latitude, longitude = old.longitude, speed = old.speed, locationAge = old.locationAge, locationUpdatedAt = old.locationUpdatedAt)
+                else new.copy(
+                    latitude = old.latitude,
+                    longitude = old.longitude,
+                    speed = old.speed,
+                    locationAge = old.locationAge,
+                    locationUpdatedAt = old.locationUpdatedAt
+                )
             }
             val known = _state.value.messages.mapTo(HashSet()) { it.id }
             val arrived = if (_state.value.outgoing.isEmpty()) latest
             else latest.filterNot { it.id !in known && it.senderUsername == me && it.attachmentUrl != null }
             _state.update { s ->
-                s.copy(messages = (arrived + s.messages).distinctBy { it.id }.sortedByDescending { it.createdAt }, typing = update.typing, members = update.members.ifEmpty { s.members }, adminIds = if (update.members.isEmpty()) s.adminIds else update.adminIds, readAt = update.readAt.ifEmpty { s.readAt }, deliveredAt = update.deliveredAt.ifEmpty { s.deliveredAt })
+                s.copy(
+                    messages = (arrived + s.messages).distinctBy { it.id }.sortedByDescending { it.createdAt },
+                    typing = update.typing,
+                    members = update.members.ifEmpty { s.members },
+                    adminIds = if (update.members.isEmpty()) s.adminIds else update.adminIds,
+                    readAt = update.readAt.ifEmpty { s.readAt },
+                    deliveredAt = update.deliveredAt.ifEmpty { s.deliveredAt })
             }
             if (latest.any { it.id !in known && it.senderUsername != me }) repo.markRead(id)
             // A share still running further up isn't in the newest page, so it is asked for by itself.
             val fresh = latest.mapTo(HashSet()) { it.id }
             _state.value.messages
-                .filter { it.id !in fresh && it.type == MessageType.LIVE_LOCATION && !it.liveEnded && parseInstant(it.liveUntil)?.isAfter(java.time.Instant.now()) == true }
+                .filter {
+                    it.id !in fresh && it.type == MessageType.LIVE_LOCATION && !it.liveEnded && parseInstant(it.liveUntil)?.isAfter(
+                        java.time.Instant.now()
+                    ) == true
+                }
                 .forEach { old -> repo.message(old.id).onSuccess { now -> change(now.id) { now } } }
         }
     }
 
     private fun ChatState.withGroup(conv: com.lambrk.android.domain.model.Conversation) =
-        copy(title = conv.title, members = conv.members, iconUrl = conv.iconUrl, adminIds = conv.adminIds, createdById = conv.createdById, creatorVote = conv.creatorVote, community = conv.community, muted = conv.muted, mutedUntil = conv.mutedUntil, joinRequests = conv.joinRequests, readAt = conv.readAt, deliveredAt = conv.deliveredAt, encrypted = conv.encrypted)
+        copy(
+            title = conv.title,
+            members = conv.members,
+            iconUrl = conv.iconUrl,
+            adminIds = conv.adminIds,
+            createdById = conv.createdById,
+            creatorVote = conv.creatorVote,
+            community = conv.community,
+            muted = conv.muted,
+            mutedUntil = conv.mutedUntil,
+            joinRequests = conv.joinRequests,
+            readAt = conv.readAt,
+            deliveredAt = conv.deliveredAt,
+            encrypted = conv.encrypted
+        )
 
     fun rename(title: String) = changeGroup("Couldn't rename the group") { repo.renameGroup(it, title.trim()) }
 
@@ -234,7 +276,11 @@ class ChatViewModel @Inject constructor(
         viewModelScope.launch {
             repo.joinRequests(id)
                 .onSuccess { found -> _state.update { it.copy(requesters = found) } }
-                .onFailure { e -> _state.update { it.copy(requesters = it.requesters.orEmpty()) }; message(e.message ?: "Couldn't load requests") }
+                .onFailure { e ->
+                    _state.update { it.copy(requesters = it.requesters.orEmpty()) }; message(
+                    e.message ?: "Couldn't load requests"
+                )
+                }
         }
     }
 
@@ -244,7 +290,11 @@ class ChatViewModel @Inject constructor(
         viewModelScope.launch {
             _state.update { it.copy(savingGroup = true) }
             repo.answerJoinRequest(id, userId, approve)
-                .onSuccess { conv -> _state.update { s -> s.withGroup(conv).copy(savingGroup = false, requesters = s.requesters?.filterNot { it.id == userId }) } }
+                .onSuccess { conv ->
+                    _state.update { s ->
+                        s.withGroup(conv).copy(savingGroup = false, requesters = s.requesters?.filterNot { it.id == userId })
+                    }
+                }
                 .onFailure { e -> _state.update { it.copy(savingGroup = false) }; message(e.message ?: "Couldn't answer the request") }
         }
     }
@@ -312,7 +362,8 @@ class ChatViewModel @Inject constructor(
             repo.suggestions(id).onSuccess { found ->
                 val messageId = found.messageId
                 // Out of AI replies this month: the same simple ones the notification shows.
-                val replies = if (found.basic) com.lambrk.android.core.push.Notifications.keywordSuggestions(newest.content).map { it.toString() } else found.replies
+                val replies = if (found.basic) com.lambrk.android.core.push.Notifications.keywordSuggestions(newest.content)
+                    .map { it.toString() } else found.replies
                 if (messageId == newest.id) _state.update { st -> if (st.suggestionsFor == newest.id) st.copy(suggestions = replies) else st }
             }
         }
@@ -469,9 +520,18 @@ class ChatViewModel @Inject constructor(
             repo.delete(m.id)
                 .onSuccess {
                     _state.update { s ->
-                        s.copy(messages = s.messages.map {
-                            if (it.id == m.id) it.copy(isDeleted = true, type = MessageType.TEXT, attachmentUrl = null, content = "This message was deleted", reactions = emptyList(), replyTo = null) else it
-                        })
+                        s.copy(
+                            messages = s.messages.map {
+                                if (it.id == m.id) it.copy(
+                                    isDeleted = true,
+                                    type = MessageType.TEXT,
+                                    attachmentUrl = null,
+                                    content = "This message was deleted",
+                                    reactions = emptyList(),
+                                    replyTo = null
+                                ) else it
+                            }
+                        )
                     }
                 }
                 .onFailure { message(it.message ?: "Couldn't delete") }
@@ -502,7 +562,9 @@ class ChatViewModel @Inject constructor(
                 var percent = -1
                 repo.sendFile(id, file.uri, file.caption.trim()) { p ->
                     val now = (p * 100).toInt()
-                    if (now != percent) { percent = now; progress(key, p) }
+                    if (now != percent) {
+                        percent = now; progress(key, p)
+                    }
                 }
                     .onSuccess { m ->
                         if (album) {
@@ -559,7 +621,14 @@ class ChatViewModel @Inject constructor(
                 .onSuccess {
                     LiveLocationService.stop(context, m.id)
                     val now = java.time.Instant.now().toString()
-                    _state.update { s -> s.copy(messages = s.messages.map { if (it.id == m.id) it.copy(liveUntil = now, liveEnded = true) else it }) }
+                    _state.update { s ->
+                        s.copy(messages = s.messages.map {
+                            if (it.id == m.id) it.copy(
+                                liveUntil = now,
+                                liveEnded = true
+                            ) else it
+                        })
+                    }
                 }
                 .onFailure { message(it.message ?: "Couldn't stop sharing") }
         }

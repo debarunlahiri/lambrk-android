@@ -72,7 +72,13 @@ private fun AttachTile(icon: ImageVector, label: String, onClick: () -> Unit) {
 }
 
 @Composable
-internal fun SheetRow(icon: ImageVector, title: String, tint: Color = Lambrk.colors.foreground, trailing: String? = null, onClick: () -> Unit) {
+internal fun SheetRow(
+    icon: ImageVector,
+    title: String,
+    tint: Color = Lambrk.colors.foreground,
+    trailing: String? = null,
+    onClick: () -> Unit
+) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -119,27 +119,30 @@ fun VideoUploadScreen(nav: AppNavigator, vm: ComposeViewModel = hiltViewModel())
             }
             // The form scrolls under the video, which stays put.
             if (!full.active) Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            if (video != null) TextButton(onClick = ::pick, modifier = Modifier.align(Alignment.End).padding(top = 8.dp, end = 8.dp)) { Text("Change video") }
+                if (video != null) TextButton(
+                    onClick = ::pick,
+                    modifier = Modifier.align(Alignment.End).padding(top = 8.dp, end = 8.dp)
+                ) { Text("Change video") }
 
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                OutlinedTextField(
-                    value = s.videoTitle, onValueChange = vm::onTitle, label = { Text("Title (required)") },
-                    supportingText = { Text("${s.videoTitle.length}/$MAX_TITLE_CHARS") },
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    maxLines = 3, modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = s.content, onValueChange = { vm.onContent(it.take(MAX_POST_CHARS)) }, label = { Text("Description") },
-                    supportingText = { Text("${s.content.length}/$MAX_POST_CHARS") },
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    minLines = 3, modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            PickRow(Fa.Hashtag, "Category", category?.name ?: "Choose") { choosing = Choosing.CATEGORY; vm.loadCategories() }
-            PickRow(Fa.Globe, "Community", community?.let { "c/${it.name}" } ?: "None") { choosing = Choosing.COMMUNITY }
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                WordsField("Tags", s.tags, s.tagDraft, vm::onTagDraft, vm::addTags, vm::removeTag)
-            }
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    OutlinedTextField(
+                        value = s.videoTitle, onValueChange = vm::onTitle, label = { Text("Title (required)") },
+                        supportingText = { Text("${s.videoTitle.length}/$MAX_TITLE_CHARS") },
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        maxLines = 3, modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = s.content, onValueChange = { vm.onContent(it.take(MAX_POST_CHARS)) }, label = { Text("Description") },
+                        supportingText = { Text("${s.content.length}/$MAX_POST_CHARS") },
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        minLines = 3, modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                PickRow(Fa.Hashtag, "Category", category?.name ?: "Choose") { choosing = Choosing.CATEGORY; vm.loadCategories() }
+                PickRow(Fa.Globe, "Community", community?.let { "c/${it.name}" } ?: "None") { choosing = Choosing.COMMUNITY }
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    WordsField("Tags", s.tags, s.tagDraft, vm::onTagDraft, vm::addTags, vm::removeTag)
+                }
             }
         }
     }
@@ -150,10 +153,15 @@ fun VideoUploadScreen(nav: AppNavigator, vm: ComposeViewModel = hiltViewModel())
             empty = "Couldn't load categories. Close this and try again.",
             onPick = { vm.selectCategory(it); choosing = null },
         ) { choosing = null }
+
         Choosing.COMMUNITY -> ChoiceSheet(
-            "Community", listOf<Pair<String?, String>>(null to "No community") + s.communities.map { it.id to "c/${it.name}" }, s.communityId,
-            empty = "", onPick = { vm.selectCommunity(it); choosing = null },
+            "Community",
+            listOf<Pair<String?, String>>(null to "No community") + s.communities.map { it.id to "c/${it.name}" },
+            s.communityId,
+            empty = "",
+            onPick = { vm.selectCommunity(it); choosing = null },
         ) { choosing = null }
+
         null -> Unit
     }
 }
@@ -161,7 +169,10 @@ fun VideoUploadScreen(nav: AppNavigator, vm: ComposeViewModel = hiltViewModel())
 @Composable
 private fun PickRow(icon: ImageVector, label: String, value: String, onClick: () -> Unit) {
     val c = Lambrk.colors
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Icon(icon, null, tint = c.muted, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(14.dp))
         Text(label, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -210,7 +221,14 @@ private fun WordsField(
                 supportingText = { Text("${words.size}/$MAX_WORDS · press Done or type a comma to add") },
                 colors = colors,
                 contentPadding = OutlinedTextFieldDefaults.contentPadding(top = 8.dp, bottom = 8.dp),
-                container = { OutlinedTextFieldDefaults.Container(enabled = true, isError = false, interactionSource = interaction, colors = colors) },
+                container = {
+                    OutlinedTextFieldDefaults.Container(
+                        enabled = true,
+                        isError = false,
+                        interactionSource = interaction,
+                        colors = colors
+                    )
+                },
             )
         },
     )
@@ -225,7 +243,12 @@ private fun <T> ChoiceSheet(
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
+            )
             when {
                 options == null -> LoadingState()
                 options.isEmpty() -> Text(empty, color = Lambrk.colors.muted, modifier = Modifier.padding(24.dp))

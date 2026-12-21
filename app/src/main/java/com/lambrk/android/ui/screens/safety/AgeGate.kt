@@ -33,7 +33,10 @@ fun AgeGate(vm: AgeViewModel = hiltViewModel()) {
         return
     }
     if (!s.needed) return
-    Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false)) {
+    Dialog(
+        onDismissRequest = {},
+        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false)
+    ) {
         Surface(Modifier.fillMaxSize()) {
             Column(
                 Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -41,12 +44,20 @@ fun AgeGate(vm: AgeViewModel = hiltViewModel()) {
             ) {
                 Text("Your date of birth", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
-                Text("We need it to keep Lambrk safe. It is private and never shown on your profile.", color = Lambrk.colors.muted, textAlign = TextAlign.Center)
+                Text(
+                    "We need it to keep Lambrk safe. It is private and never shown on your profile.",
+                    color = Lambrk.colors.muted,
+                    textAlign = TextAlign.Center
+                )
                 Spacer(Modifier.height(24.dp))
                 BirthDateField(s.dateOfBirth, vm::choose)
                 s.note?.let { Spacer(Modifier.height(8.dp)); Text(it, color = Lambrk.colors.error) }
                 Spacer(Modifier.height(24.dp))
-                Button(onClick = vm::save, enabled = s.dateOfBirth.isNotEmpty() && !s.busy, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("Continue") }
+                Button(
+                    onClick = vm::save,
+                    enabled = s.dateOfBirth.isNotEmpty() && !s.busy,
+                    modifier = Modifier.fillMaxWidth().height(50.dp)
+                ) { Text("Continue") }
             }
         }
     }

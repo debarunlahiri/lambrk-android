@@ -112,8 +112,11 @@ internal fun ChatMembersScreen(nav: AppNavigator, vm: ChatViewModel) {
     }
     blocking?.let { user ->
         ConfirmDialog(
-            "Block @${user.username}?", "They won't be able to message you, and neither of you will see the other's posts. You both stay in this group.",
-            "Block", { vm.block(user, true) }, { blocking = null },
+            "Block @${user.username}?",
+            "They won't be able to message you, and neither of you will see the other's posts. You both stay in this group.",
+            "Block",
+            { vm.block(user, true) },
+            { blocking = null },
         )
     }
     reporting?.let { user ->
@@ -139,7 +142,12 @@ internal fun ChatMembersScreen(nav: AppNavigator, vm: ChatViewModel) {
         )
     }
     removing?.let { user ->
-        ConfirmDialog("Remove ${user.displayName}?", "They won't get this group's messages any more.", "Remove", { vm.removeMember(user.id) }, { removing = null })
+        ConfirmDialog(
+            "Remove ${user.displayName}?",
+            "They won't get this group's messages any more.",
+            "Remove",
+            { vm.removeMember(user.id) },
+            { removing = null })
     }
     if (confirmVote) ConfirmDialog(
         "Vote to remove the creator?",
@@ -160,7 +168,10 @@ private fun CreatorVoteCard(
     onWithdraw: () -> Unit,
 ) {
     val c = Lambrk.colors
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(18.dp)).background(c.surface).padding(16.dp)) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(18.dp)).background(c.surface)
+            .padding(16.dp)
+    ) {
         Text(if (amCreator) "Vote to remove you" else "Remove the creator", fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(4.dp))
         Text(
@@ -174,7 +185,11 @@ private fun CreatorVoteCard(
         )
         if (!amCreator) {
             TextButton(onClick = if (mine) onWithdraw else onVote, enabled = !busy) {
-                Text(if (mine) "Withdraw my vote" else "Vote to remove", color = if (mine) c.foreground else c.error, fontWeight = FontWeight.Bold)
+                Text(
+                    if (mine) "Withdraw my vote" else "Vote to remove",
+                    color = if (mine) c.foreground else c.error,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     }
@@ -184,8 +199,12 @@ private fun CreatorVoteCard(
 internal fun RoleLabel(creator: Boolean, admin: Boolean) {
     if (!creator && !admin) return
     Text(
-        if (creator) "Creator" else "Admin", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Lambrk.colors.foreground,
-        modifier = Modifier.clip(RoundedCornerShape(50)).background(Lambrk.colors.foreground.copy(alpha = 0.1f)).padding(horizontal = 10.dp, vertical = 4.dp),
+        if (creator) "Creator" else "Admin",
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        color = Lambrk.colors.foreground,
+        modifier = Modifier.clip(RoundedCornerShape(50)).background(Lambrk.colors.foreground.copy(alpha = 0.1f))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
     )
 }
 
@@ -255,9 +274,20 @@ internal fun ChatRequestsScreen(nav: AppNavigator, vm: ChatViewModel) {
                 else -> items(waiting, key = { it.id }) { user ->
                     Column {
                         UserRow(user.copy(bio = null), onClick = { nav.user(user.username) })
-                        Row(Modifier.fillMaxWidth().padding(start = 72.dp, end = 16.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Button(onClick = { vm.answerRequest(user.id, true) }, enabled = !s.savingGroup, modifier = Modifier.weight(1f)) { Text("Approve") }
-                            OutlinedButton(onClick = { vm.answerRequest(user.id, false) }, enabled = !s.savingGroup, modifier = Modifier.weight(1f)) { Text("Decline") }
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 72.dp, end = 16.dp, bottom = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Button(
+                                onClick = { vm.answerRequest(user.id, true) },
+                                enabled = !s.savingGroup,
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Approve") }
+                            OutlinedButton(
+                                onClick = { vm.answerRequest(user.id, false) },
+                                enabled = !s.savingGroup,
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Decline") }
                         }
                         HorizontalDivider(color = c.border)
                     }

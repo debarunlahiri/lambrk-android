@@ -48,14 +48,17 @@ class ChatDownloads @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _saved = MutableStateFlow(prefs.getStringSet(KEY, null).orEmpty().toSet())
+
     /** Ids of the messages whose file is on the phone already. */
     val saved = _saved.asStateFlow()
 
     private val _active = MutableStateFlow(emptySet<String>())
+
     /** Ids waiting or being saved. */
     val active = _active.asStateFlow()
 
     private val _progress = MutableStateFlow(emptyMap<String, Float>())
+
     /** How far each file being saved has got, 0 to 1. */
     val progress = _progress.asStateFlow()
 
@@ -82,7 +85,8 @@ class ChatDownloads @Inject constructor(
         while (true) {
             val next = take() ?: return
             progress(next)
-            val ok = runCatching { keep(next, messages.download(next) { p -> _progress.update { it + (next.id to p) } }.getOrThrow()) }.isSuccess
+            val ok =
+                runCatching { keep(next, messages.download(next) { p -> _progress.update { it + (next.id to p) } }.getOrThrow()) }.isSuccess
             finished(next, ok)
         }
     }

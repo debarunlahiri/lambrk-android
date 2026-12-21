@@ -22,7 +22,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
-val searchTabs = listOf("all" to "All", "users" to "People", "posts" to "Posts", "loopmix" to "LoopMix", "communities" to "Communities", "comments" to "Comments")
+val searchTabs = listOf(
+    "all" to "All",
+    "users" to "People",
+    "posts" to "Posts",
+    "loopmix" to "LoopMix",
+    "communities" to "Communities",
+    "comments" to "Comments"
+)
 
 data class SearchState(
     val query: String = "",
@@ -43,22 +50,29 @@ class SearchViewModel @Inject constructor(
 
     private val _state = MutableStateFlow(SearchState(query = savedStateHandle.toRoute<SearchRoute>().query))
     val state: StateFlow<SearchState> = _state.asStateFlow()
-    val recent: StateFlow<List<String>> = searchRepository.recentSearches.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val recent: StateFlow<List<String>> =
+        searchRepository.recentSearches.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     private var suggestJob: Job? = null
 
-    init { if (_state.value.query.isNotBlank()) search() }
+    init {
+        if (_state.value.query.isNotBlank()) search()
+    }
 
     fun onQuery(q: String) {
         _state.update { it.copy(query = q) }
         suggestJob?.cancel()
-        if (q.length < 2) { _state.update { it.copy(suggestions = emptyList()) }; return }
+        if (q.length < 2) {
+            _state.update { it.copy(suggestions = emptyList()) }; return
+        }
         suggestJob = viewModelScope.launch {
             delay(250)
             searchRepository.suggestions(q).onSuccess { s -> _state.update { it.copy(suggestions = s.take(6)) } }
         }
     }
 
-    fun selectType(t: String) { _state.update { it.copy(type = t) }; if (_state.value.results != null) search() }
+    fun selectType(t: String) {
+        _state.update { it.copy(type = t) }; if (_state.value.results != null) search()
+    }
 
     fun search(query: String = _state.value.query) {
         if (query.isBlank()) return
@@ -72,12 +86,18 @@ class SearchViewModel @Inject constructor(
     }
 
     fun clear() = _state.update { SearchState(type = it.type) }
-    fun removeRecent(q: String) { viewModelScope.launch { searchRepository.removeRecent(q) } }
-    fun clearRecent() { viewModelScope.launch { searchRepository.clearRecent() } }
+    fun removeRecent(q: String) {
+        viewModelScope.launch { searchRepository.removeRecent(q) }
+    }
+
+    fun clearRecent() {
+        viewModelScope.launch { searchRepository.clearRecent() }
+    }
 
     override fun replacePost(post: Post) = _state.update { s ->
         s.copy(results = s.results?.let { r -> r.copy(posts = r.posts.map { if (it.id == post.id) post else it }) })
     }
+
     override fun removePost(postId: String) = _state.update { s ->
         s.copy(results = s.results?.let { r -> r.copy(posts = r.posts.filterNot { it.id == postId }) })
     }

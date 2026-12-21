@@ -106,7 +106,12 @@ internal fun LoopTopBar(
         }
         Row(Modifier.align(Alignment.CenterEnd)) {
             IconButton(onClick = onToggleMute) {
-                Icon(if (muted) Fa.VolumeOff else Fa.VolumeOn, if (muted) "Unmute" else "Mute", tint = Color.White, modifier = Modifier.size(18.dp))
+                Icon(
+                    if (muted) Fa.VolumeOff else Fa.VolumeOn,
+                    if (muted) "Unmute" else "Mute",
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
             }
             IconButton(onClick = onCreate) {
                 Icon(Fa.Camera, "Create a LoopMix", tint = Color.White, modifier = Modifier.size(20.dp))
@@ -189,7 +194,12 @@ internal fun RailAction(
             modifier = Modifier.scale(press.value),
         ) { Icon(icon, description, tint = tint, modifier = Modifier.size(22.dp)) }
         if (label != null) {
-            Text(label, color = Color.White, style = MaterialTheme.typography.labelMedium.copy(shadow = OverlayShadow), fontWeight = FontWeight.SemiBold)
+            Text(
+                label,
+                color = Color.White,
+                style = MaterialTheme.typography.labelMedium.copy(shadow = OverlayShadow),
+                fontWeight = FontWeight.SemiBold
+            )
         }
     }
 }

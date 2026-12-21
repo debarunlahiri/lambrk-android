@@ -15,8 +15,10 @@ import javax.inject.Singleton
 
 sealed interface RefreshResult {
     data class Success(val tokens: NodeTokensDto) : RefreshResult
+
     /** The server no longer accepts this login. */
     data object Rejected : RefreshResult
+
     /** Network or server trouble; the login may still be fine. */
     data object Unreachable : RefreshResult
 }
@@ -37,6 +39,7 @@ class TokenService @Inject constructor(
             when {
                 res.isSuccessful -> json.decodeFromString(Envelope.serializer(NodeTokensDto.serializer()), res.body.string())
                     .data?.let { RefreshResult.Success(it) } ?: RefreshResult.Unreachable
+
                 res.code in listOf(400, 401, 403) -> RefreshResult.Rejected
                 else -> RefreshResult.Unreachable
             }

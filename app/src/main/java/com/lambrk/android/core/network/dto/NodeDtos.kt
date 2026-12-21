@@ -17,7 +17,8 @@ data class Envelope<T>(
 )
 
 /** Returns [Envelope.data] or fails with the server message. */
-fun <T> Envelope<T>.require(): T = data ?: throw com.lambrk.android.core.common.AppException(com.lambrk.android.core.common.UserMessages.forStatus(0, message))
+fun <T> Envelope<T>.require(): T =
+    data ?: throw com.lambrk.android.core.common.AppException(com.lambrk.android.core.common.UserMessages.forStatus(0, message))
 
 // ─── Auth ───
 
@@ -71,7 +72,8 @@ data class NodeEmailVerificationDto(
     val blocked: Boolean = false,
 )
 
-@Serializable data class NodeFollowResultDto(val following: Boolean = false, val followerCount: Int = 0)
+@Serializable
+data class NodeFollowResultDto(val following: Boolean = false, val followerCount: Int = 0)
 
 @Serializable
 data class NodeUserListDto(
@@ -91,51 +93,94 @@ data class NodeAuthDto(
     val emailVerification: NodeEmailVerificationDto? = null,
 )
 
-@Serializable data class NodeTokensDto(val accessToken: String, val refreshToken: String)
-@Serializable data class NodeWatchRequest(val watchedMs: Long, val durationMs: Long? = null)
+@Serializable
+data class NodeTokensDto(val accessToken: String, val refreshToken: String)
+@Serializable
+data class NodeWatchRequest(val watchedMs: Long, val durationMs: Long? = null)
 
-@Serializable data class NodePlaceDto(val id: String, val description: String)
+@Serializable
+data class NodePlaceDto(val id: String, val description: String)
 
-@Serializable data class NodePlacesDto(val places: List<NodePlaceDto> = emptyList())
+@Serializable
+data class NodePlacesDto(val places: List<NodePlaceDto> = emptyList())
 
-@Serializable data class NodeUpdateProfileRequest(val displayName: String, val bio: String? = null, val location: String? = null, val website: String? = null, val username: String? = null)
+@Serializable
+data class NodeUpdateProfileRequest(
+    val displayName: String,
+    val bio: String? = null,
+    val location: String? = null,
+    val website: String? = null,
+    val username: String? = null
+)
 
-@Serializable data class NodeProfileDto(val user: NodeUserDto)
-@Serializable data class NodePrivacyDto(val privacy: PrivacySettingsDto)
-@Serializable data class NodeRestrictRequest(val kind: String, val on: Boolean)
-@Serializable data class NodeRestrictionDto(val kind: String, val user: NodeUserDto)
-@Serializable data class NodeRestrictionsDto(val restrictions: List<NodeRestrictionDto> = emptyList())
-@Serializable data class NodeFeedbackRequest(val kind: String)
+@Serializable
+data class NodeProfileDto(val user: NodeUserDto)
+@Serializable
+data class NodePrivacyDto(val privacy: PrivacySettingsDto)
+@Serializable
+data class NodeRestrictRequest(val kind: String, val on: Boolean)
+@Serializable
+data class NodeRestrictionDto(val kind: String, val user: NodeUserDto)
+@Serializable
+data class NodeRestrictionsDto(val restrictions: List<NodeRestrictionDto> = emptyList())
+@Serializable
+data class NodeFeedbackRequest(val kind: String)
 
-@Serializable data class NodeLoginRequest(val username: String, val password: String, val rememberMe: Boolean = true)
+@Serializable
+data class NodeLoginRequest(val username: String, val password: String, val rememberMe: Boolean = true)
+
 /** [username] holds whatever was typed: a username or an email address. */
-@Serializable data class NodeRegisterRequest(val username: String, val email: String, val password: String, val displayName: String? = null, val dateOfBirth: String? = null)
+@Serializable
+data class NodeRegisterRequest(
+    val username: String,
+    val email: String,
+    val password: String,
+    val displayName: String? = null,
+    val dateOfBirth: String? = null
+)
+
 /** A code was emailed. [email] is masked, e.g. d*****@gmail.com. */
-@Serializable data class NodeCodeSentDto(
+@Serializable
+data class NodeCodeSentDto(
     val email: String? = null,
     val username: String? = null,
     val expiresAt: String? = null,
     val resendAvailableAt: String? = null,
     val sent: Boolean = true,
 )
-@Serializable data class NodeVerifyRequest(val identifier: String, val code: String)
+
+@Serializable
+data class NodeVerifyRequest(val identifier: String, val code: String)
+
 /** Tokens come back only when the code finished a brand-new sign-up. */
-@Serializable data class NodeVerifyDto(
+@Serializable
+data class NodeVerifyDto(
     val verified: Boolean = false,
     val user: NodeUserDto? = null,
     val accessToken: String? = null,
     val refreshToken: String? = null,
 )
-@Serializable data class NodeResendRequest(val identifier: String)
-@Serializable data class NodeAddEmailRequest(val identifier: String, val password: String, val email: String)
-@Serializable data class NodeEmailCodeRequest(val email: String? = null)
-@Serializable data class NodeEmailConfirmRequest(val code: String)
-@Serializable data class NodeSignupRequest(val customUsername: String? = null, val displayName: String? = null, val bio: String? = null)
-@Serializable data class NodeUsernameCheckDto(val available: Boolean = false, val message: String? = null, val suggestion: String? = null)
-@Serializable data class NodeRefreshRequest(val refreshToken: String)
-@Serializable data class NodeLogoutRequest(val refreshToken: String?)
-@Serializable data class NodeChangePasswordRequest(val currentPassword: String, val newPassword: String)
-@Serializable data class NodeGoogleRequest(val idToken: String)
+
+@Serializable
+data class NodeResendRequest(val identifier: String)
+@Serializable
+data class NodeAddEmailRequest(val identifier: String, val password: String, val email: String)
+@Serializable
+data class NodeEmailCodeRequest(val email: String? = null)
+@Serializable
+data class NodeEmailConfirmRequest(val code: String)
+@Serializable
+data class NodeSignupRequest(val customUsername: String? = null, val displayName: String? = null, val bio: String? = null)
+@Serializable
+data class NodeUsernameCheckDto(val available: Boolean = false, val message: String? = null, val suggestion: String? = null)
+@Serializable
+data class NodeRefreshRequest(val refreshToken: String)
+@Serializable
+data class NodeLogoutRequest(val refreshToken: String?)
+@Serializable
+data class NodeChangePasswordRequest(val currentPassword: String, val newPassword: String)
+@Serializable
+data class NodeGoogleRequest(val idToken: String)
 
 // ─── Communities ───
 
@@ -158,7 +203,8 @@ data class NodeCommunityDto(
     val createdAt: String? = null,
 )
 
-@Serializable data class NodeCommunityWrapperDto(val community: NodeCommunityDto)
+@Serializable
+data class NodeCommunityWrapperDto(val community: NodeCommunityDto)
 
 @Serializable
 data class NodeCommunitiesDto(
@@ -225,10 +271,13 @@ data class NodePostDto(
     val tags: List<String> = emptyList(),
 )
 
-@Serializable data class NodeVideoCategoryDto(val id: String, val name: String)
-@Serializable data class NodeVideoCategoriesDto(val categories: List<NodeVideoCategoryDto> = emptyList())
+@Serializable
+data class NodeVideoCategoryDto(val id: String, val name: String)
+@Serializable
+data class NodeVideoCategoriesDto(val categories: List<NodeVideoCategoryDto> = emptyList())
 
-@Serializable data class NodePostWrapperDto(val post: NodePostDto)
+@Serializable
+data class NodePostWrapperDto(val post: NodePostDto)
 
 @Serializable
 data class NodeFeedDto(
@@ -237,11 +286,16 @@ data class NodeFeedDto(
     val hasMore: Boolean = false,
 )
 
-@Serializable data class NodePostVoteRequest(val postId: String, val voteType: String)
-@Serializable data class NodeVoteRequest(val voteType: String)
-@Serializable data class NodeSaveRequest(val postId: String)
-@Serializable data class NodeSavedDto(val isSaved: Boolean = false)
-@Serializable data class NodeReportRequest(val postId: String, val reason: String)
+@Serializable
+data class NodePostVoteRequest(val postId: String, val voteType: String)
+@Serializable
+data class NodeVoteRequest(val voteType: String)
+@Serializable
+data class NodeSaveRequest(val postId: String)
+@Serializable
+data class NodeSavedDto(val isSaved: Boolean = false)
+@Serializable
+data class NodeReportRequest(val postId: String, val reason: String)
 
 // ─── Comments ───
 
@@ -262,7 +316,8 @@ data class NodeCommentDto(
     val userVote: JsonElement? = null,
 )
 
-@Serializable data class NodeCommentWrapperDto(val comment: NodeCommentDto)
+@Serializable
+data class NodeCommentWrapperDto(val comment: NodeCommentDto)
 
 @Serializable
 data class NodeCommentsDto(
@@ -271,7 +326,8 @@ data class NodeCommentsDto(
     val hasMore: Boolean = false,
 )
 
-@Serializable data class NodeCreateCommentRequest(val postId: String, val content: String, val parentId: String? = null)
+@Serializable
+data class NodeCreateCommentRequest(val postId: String, val content: String, val parentId: String? = null)
 
 // ─── Notifications ───
 
@@ -337,8 +393,10 @@ data class NodeConversationDto(
     val joinRequests: Int = 0,
 )
 
-@Serializable data class NodeCommunityRefDto(val id: String, val name: String)
-@Serializable data class NodeCommunityGroupDto(
+@Serializable
+data class NodeCommunityRefDto(val id: String, val name: String)
+@Serializable
+data class NodeCommunityGroupDto(
     val id: String,
     val title: String,
     val iconUrl: String? = null,
@@ -346,12 +404,18 @@ data class NodeConversationDto(
     val isMember: Boolean = false,
     val requested: Boolean = false,
 )
-@Serializable data class NodeJoinRequestsDto(val users: List<NodeUserDto> = emptyList())
-@Serializable data class NodeJoinAnswerRequest(val approve: Boolean)
-@Serializable data class NodeCommunityGroupListDto(val groups: List<NodeCommunityGroupDto> = emptyList())
-@Serializable data class NodeGroupCommunityRequest(val communityId: String?)
 
-@Serializable data class NodeCreatorVoteDto(val count: Int = 0, val needed: Int = 0, val mine: Boolean = false)
+@Serializable
+data class NodeJoinRequestsDto(val users: List<NodeUserDto> = emptyList())
+@Serializable
+data class NodeJoinAnswerRequest(val approve: Boolean)
+@Serializable
+data class NodeCommunityGroupListDto(val groups: List<NodeCommunityGroupDto> = emptyList())
+@Serializable
+data class NodeGroupCommunityRequest(val communityId: String?)
+
+@Serializable
+data class NodeCreatorVoteDto(val count: Int = 0, val needed: Int = 0, val mine: Boolean = false)
 
 @Serializable
 data class NodeMessageDto(
@@ -384,17 +448,23 @@ data class NodeMessageDto(
     val createdAt: String,
 )
 
-@Serializable data class NodeLinkPreviewDto(
+@Serializable
+data class NodeLinkPreviewDto(
     val url: String,
     val title: String,
     val description: String? = null,
     val image: String? = null,
     val siteName: String = "",
 )
-@Serializable data class NodeLinkPreviewWrapperDto(val preview: NodeLinkPreviewDto? = null)
 
-@Serializable data class NodeConversationListDto(val conversations: List<NodeConversationDto> = emptyList())
-@Serializable data class NodeConversationWrapperDto(val conversation: NodeConversationDto)
+@Serializable
+data class NodeLinkPreviewWrapperDto(val preview: NodeLinkPreviewDto? = null)
+
+@Serializable
+data class NodeConversationListDto(val conversations: List<NodeConversationDto> = emptyList())
+@Serializable
+data class NodeConversationWrapperDto(val conversation: NodeConversationDto)
+
 @Serializable
 data class NodeMessageListDto(
     val messages: List<NodeMessageDto> = emptyList(),
@@ -405,32 +475,48 @@ data class NodeMessageListDto(
     /** Everyone in the chat, for who is online. */
     val members: List<NodeUserDto> = emptyList(),
 )
-@Serializable data class NodeTypingRequest(val typing: Boolean)
+
+@Serializable
+data class NodeTypingRequest(val typing: Boolean)
 /** Tap-to-send replies for the chat's newest message (empty when none fit). */
 /** [basic] is set when the user's AI replies for the month are used up: the app writes its own. */
-@Serializable data class NodeSuggestionsDto(val messageId: String? = null, val replies: List<String> = emptyList(), val basic: Boolean = false)
-@Serializable data class NodePostSummaryDto(val summary: String? = null, val tooShort: Boolean = false)
-@Serializable data class NodeCatchUpDto(val count: Int = 0, val summary: String? = null)
-@Serializable data class NodeAiFeaturesDto(
+@Serializable
+data class NodeSuggestionsDto(val messageId: String? = null, val replies: List<String> = emptyList(), val basic: Boolean = false)
+@Serializable
+data class NodePostSummaryDto(val summary: String? = null, val tooShort: Boolean = false)
+@Serializable
+data class NodeCatchUpDto(val count: Int = 0, val summary: String? = null)
+@Serializable
+data class NodeAiFeaturesDto(
     val summaries: Boolean = true,
     val catchup: Boolean = true,
     val search: Boolean = true,
     val recommendations: Boolean = true,
 )
-@Serializable data class NodeAiUsageDto(
+
+@Serializable
+data class NodeAiUsageDto(
     val used: Int = 0,
     val limit: Int = 0,
     val enabled: Boolean = true,
     val resetsAt: String? = null,
     val features: NodeAiFeaturesDto = NodeAiFeaturesDto(),
 )
-@Serializable data class NodeAiFeatureRequest(val feature: String, val enabled: Boolean)
-@Serializable data class NodeAiRepliesRequest(val enabled: Boolean)
+
+@Serializable
+data class NodeAiFeatureRequest(val feature: String, val enabled: Boolean)
+@Serializable
+data class NodeAiRepliesRequest(val enabled: Boolean)
+
 /** Chat id -> usernames typing there right now. */
-@Serializable data class NodeTypingNowDto(val typing: Map<String, List<String>> = emptyMap())
-@Serializable data class NodeMessageWrapperDto(val message: NodeMessageDto)
-@Serializable data class NodeUnreadCountDto(val count: Int = 0)
-@Serializable data class NodeDirectRequest(val username: String)
+@Serializable
+data class NodeTypingNowDto(val typing: Map<String, List<String>> = emptyMap())
+@Serializable
+data class NodeMessageWrapperDto(val message: NodeMessageDto)
+@Serializable
+data class NodeUnreadCountDto(val count: Int = 0)
+@Serializable
+data class NodeDirectRequest(val username: String)
 
 /** [relation] is "Mutual", "Following", "Follows you" or null. */
 @Serializable
@@ -444,16 +530,34 @@ data class NodePersonDto(
     val lastSeenAt: String? = null,
 )
 
-@Serializable data class NodePeopleDto(val people: List<NodePersonDto> = emptyList())
-@Serializable data class NodeGroupRequest(val usernames: List<String>, val title: String? = null, val communityId: String? = null)
-@Serializable data class NodeSendMessageRequest(val content: String, val replyTo: String? = null, val forwardCount: Int? = null)
-@Serializable data class NodeSealedDto(val content: String, val senderId: String)
-@Serializable data class NodeReplyDto(val id: String, val senderUsername: String, val text: String = "", val type: String = "TEXT", val imageUrl: String? = null, val sealed: NodeSealedDto? = null)
-@Serializable data class NodeReactionDto(val emoji: String, val count: Int, val mine: Boolean = false)
-@Serializable data class NodeEditRequest(val content: String)
-@Serializable data class NodeReactRequest(val emoji: String?)
-@Serializable data class NodeForwardRequest(val conversationIds: List<String>)
-@Serializable data class NodeLocationRequest(
+@Serializable
+data class NodePeopleDto(val people: List<NodePersonDto> = emptyList())
+@Serializable
+data class NodeGroupRequest(val usernames: List<String>, val title: String? = null, val communityId: String? = null)
+@Serializable
+data class NodeSendMessageRequest(val content: String, val replyTo: String? = null, val forwardCount: Int? = null)
+@Serializable
+data class NodeSealedDto(val content: String, val senderId: String)
+@Serializable
+data class NodeReplyDto(
+    val id: String,
+    val senderUsername: String,
+    val text: String = "",
+    val type: String = "TEXT",
+    val imageUrl: String? = null,
+    val sealed: NodeSealedDto? = null
+)
+
+@Serializable
+data class NodeReactionDto(val emoji: String, val count: Int, val mine: Boolean = false)
+@Serializable
+data class NodeEditRequest(val content: String)
+@Serializable
+data class NodeReactRequest(val emoji: String?)
+@Serializable
+data class NodeForwardRequest(val conversationIds: List<String>)
+@Serializable
+data class NodeLocationRequest(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val liveMinutes: Int? = null,
@@ -462,13 +566,21 @@ data class NodePersonDto(
     val content: String? = null,
     val forwardCount: Int? = null,
 )
-@Serializable data class NodeMuteRequest(val muted: Boolean, val hours: Int? = null)
-@Serializable data class NodeChatReportRequest(val reason: String, val evidence: String? = null, val block: Boolean? = null)
-@Serializable data class NodeRenameRequest(val title: String)
-@Serializable data class NodeAdminRequest(val userId: String, val admin: Boolean)
-@Serializable data class NodeAddMembersRequest(val usernames: List<String>)
-@Serializable data class NodeCreatorVoteRequest(val remove: Boolean)
-@Serializable data class NodeDeviceRequest(val token: String)
+
+@Serializable
+data class NodeMuteRequest(val muted: Boolean, val hours: Int? = null)
+@Serializable
+data class NodeChatReportRequest(val reason: String, val evidence: String? = null, val block: Boolean? = null)
+@Serializable
+data class NodeRenameRequest(val title: String)
+@Serializable
+data class NodeAdminRequest(val userId: String, val admin: Boolean)
+@Serializable
+data class NodeAddMembersRequest(val usernames: List<String>)
+@Serializable
+data class NodeCreatorVoteRequest(val remove: Boolean)
+@Serializable
+data class NodeDeviceRequest(val token: String)
 
 // ─── Search ───
 

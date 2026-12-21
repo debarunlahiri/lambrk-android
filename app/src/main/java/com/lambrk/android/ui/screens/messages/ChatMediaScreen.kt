@@ -79,16 +79,26 @@ internal fun ChatMediaScreen(nav: AppNavigator, vm: ChatViewModel) {
                                         Icon(Fa.Play, "Video", tint = c.foreground, modifier = Modifier.size(28.dp))
                                     }
                                 } else {
-                                    AsyncImage(m.attachmentUrl, m.fileName, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                    AsyncImage(
+                                        m.attachmentUrl,
+                                        m.fileName,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
                                 }
                                 // Gone once the file is on the phone.
                                 if (m.senderUsername != vm.me && m.id !in saved) {
                                     Box(
-                                        Modifier.align(Alignment.BottomEnd).padding(6.dp).size(32.dp).background(c.background.copy(alpha = 0.85f), CircleShape)
+                                        Modifier.align(Alignment.BottomEnd).padding(6.dp).size(32.dp)
+                                            .background(c.background.copy(alpha = 0.85f), CircleShape)
                                             .clickable(onClickLabel = "Download") { download(listOf(m)) },
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        if (m.id in saving) CircularProgressIndicator(Modifier.size(14.dp), color = c.foreground, strokeWidth = 2.dp)
+                                        if (m.id in saving) CircularProgressIndicator(
+                                            Modifier.size(14.dp),
+                                            color = c.foreground,
+                                            strokeWidth = 2.dp
+                                        )
                                         else Icon(Fa.Download, "Download", tint = c.foreground, modifier = Modifier.size(14.dp))
                                     }
                                 }
@@ -106,8 +116,18 @@ internal fun ChatMediaScreen(nav: AppNavigator, vm: ChatViewModel) {
                                 trailing = fileSize(m.fileSize),
                             ) { vm.open(m) }
                         }
-                        if (m.id in saving) CircularProgressIndicator(Modifier.padding(12.dp).size(16.dp), color = c.foreground, strokeWidth = 2.dp)
-                        else if (m.senderUsername != vm.me && m.id !in saved) IconButton(onClick = { download(listOf(m)) }) { Icon(Fa.Download, "Download", Modifier.size(16.dp)) }
+                        if (m.id in saving) CircularProgressIndicator(
+                            Modifier.padding(12.dp).size(16.dp),
+                            color = c.foreground,
+                            strokeWidth = 2.dp
+                        )
+                        else if (m.senderUsername != vm.me && m.id !in saved) IconButton(onClick = { download(listOf(m)) }) {
+                            Icon(
+                                Fa.Download,
+                                "Download",
+                                Modifier.size(16.dp)
+                            )
+                        }
                     }
                 }
             }

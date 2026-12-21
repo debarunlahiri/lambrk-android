@@ -136,7 +136,11 @@ object Notifications {
             .setAutoCancel(true)
             .setContentIntent(open(context, id, data))
             .addAction(
-                NotificationCompat.Action.Builder(R.drawable.ic_notification, "Reply", action(context, ACTION_REPLY, id, data, mutable = true))
+                NotificationCompat.Action.Builder(
+                    R.drawable.ic_notification,
+                    "Reply",
+                    action(context, ACTION_REPLY, id, data, mutable = true)
+                )
                     .addRemoteInput(reply)
                     // Only the suggestions below (AI-written, in the message's language): none from the phone mixed in.
                     .setAllowGeneratedReplies(false)
@@ -195,7 +199,12 @@ object Notifications {
         val replies: List<String> = when {
             t.isEmpty() -> listOf("Sure", "Okay", "Thanks!")
             has("mentioned you") -> listOf("On it", "Thanks for the tag", "Looking now")
-            has("congrats", "congratulations", "won", "promoted", "passed", "got the job") -> listOf("Thank you!", "Thanks so much!", "Means a lot")
+            has("congrats", "congratulations", "won", "promoted", "passed", "got the job") -> listOf(
+                "Thank you!",
+                "Thanks so much!",
+                "Means a lot"
+            )
+
             has("sorry", "apologies", "my bad") -> listOf("No worries", "It's okay", "All good")
             has("thanks", "thank you", "thx", "appreciate") -> listOf("You're welcome!", "Anytime", "No problem")
             has("hi", "hello", "hey", "hii", "yo") && t.length < 25 -> listOf("Hey!", "Hi, what's up?", "Hello!")
@@ -205,17 +214,49 @@ object Notifications {
             has("where") && t.endsWith("?") -> listOf("On my way", "Let me check", "I'll send the location")
             has("when", "what time") && t.endsWith("?") -> listOf("Not sure yet", "Let me check", "I'll let you know")
             has("call", "free", "available", "busy") && t.endsWith("?") -> listOf("Yes, I'm free", "Give me 5 minutes", "Can't right now")
-            has("how are you", "how r u", "how are u", "what's up", "whats up", "wassup", "sup") -> listOf("Doing good, you?", "All good!", "Not much, you?")
-            has("did you", "do you", "are you", "can you", "could you", "will you", "would you", "have you", "is it", "is that") && t.endsWith("?") ->
+            has("how are you", "how r u", "how are u", "what's up", "whats up", "wassup", "sup") -> listOf(
+                "Doing good, you?",
+                "All good!",
+                "Not much, you?"
+            )
+
+            has(
+                "did you",
+                "do you",
+                "are you",
+                "can you",
+                "could you",
+                "will you",
+                "would you",
+                "have you",
+                "is it",
+                "is that"
+            ) && t.endsWith("?") ->
                 listOf("Yes", "No", "Let me check")
+
             t.endsWith("?") -> listOf("Yes", "No", "Not sure")
-            has("lol", "haha", "hahaha", "lmao", "funny") || t.contains("😂") || t.contains("🤣") -> listOf("That's funny", "Haha, true", "Same")
+            has("lol", "haha", "hahaha", "lmao", "funny") || t.contains("😂") || t.contains("🤣") -> listOf(
+                "That's funny",
+                "Haha, true",
+                "Same"
+            )
+
             has("love", "miss you") || t.contains("❤") || t.contains("😍") -> listOf("Love it", "Love you too", "Aww")
             has("please", "pls", "plz", "urgent", "asap", "need") -> listOf("On it", "Will do", "Give me a bit")
             has("ok", "okay", "sure", "alright", "fine", "done", "sent", "got it") -> listOf("Sounds good", "Great!", "Perfect")
-            has("photo", "pic", "picture", "video", "check this", "look at") || t.startsWith("http") -> listOf("Nice!", "Looks great", "Will check it out")
+            has("photo", "pic", "picture", "video", "check this", "look at") || t.startsWith("http") -> listOf(
+                "Nice!",
+                "Looks great",
+                "Will check it out"
+            )
+
             has("meet", "tomorrow", "tonight", "today", "later", "plan") -> listOf("Sounds good", "What time?", "Works for me")
-            has("sad", "tired", "sick", "upset", "bad day", "stressed") -> listOf("Hope you feel better", "I'm here for you", "Want to talk?")
+            has("sad", "tired", "sick", "upset", "bad day", "stressed") -> listOf(
+                "Hope you feel better",
+                "I'm here for you",
+                "Want to talk?"
+            )
+
             t.length > 120 -> listOf("Got it, thanks", "Will read properly", "Let me think")
             else -> listOf("Sure", "Okay", "Got it")
         }
@@ -228,7 +269,7 @@ object Notifications {
         channel(context, ACTIVITY, "Activity", NotificationManager.IMPORTANCE_DEFAULT)
         // News about one post, or from one person, gathers in one place.
         val about = data["postId"]?.ifBlank { null } ?: data["conversationId"]?.ifBlank { null }
-            ?: data["actorUsername"]?.ifBlank { null } ?: data["body"].orEmpty()
+        ?: data["actorUsername"]?.ifBlank { null } ?: data["body"].orEmpty()
         val id = "activity:$about".hashCode()
         val preview = data["preview"].orEmpty()
         val line = data["body"].orEmpty() + if (preview.isBlank()) "" else ": “$preview”"
@@ -256,14 +297,27 @@ object Notifications {
             // Comments and replies can be answered without opening the app.
             if (data["type"] in listOf("post_comment", "comment_reply", "comment_mention") && !data["postId"].isNullOrBlank()) {
                 builder.addAction(
-                    NotificationCompat.Action.Builder(R.drawable.ic_notification, "Reply", action(context, ACTION_REPLY, id, data, mutable = true))
+                    NotificationCompat.Action.Builder(
+                        R.drawable.ic_notification,
+                        "Reply",
+                        action(context, ACTION_REPLY, id, data, mutable = true)
+                    )
                         .addRemoteInput(RemoteInput.Builder(KEY_REPLY).setLabel("Reply").setChoices(suggestions(preview)).build())
                         .setAllowGeneratedReplies(true)
                         .setShowsUserInterface(false)
                         .build(),
                 )
             }
-            builder.addAction(button(context, "Mark as read", ACTION_READ, NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ, id, data))
+            builder.addAction(
+                button(
+                    context,
+                    "Mark as read",
+                    ACTION_READ,
+                    NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ,
+                    id,
+                    data
+                )
+            )
         }
         post(context, id, builder)
     }

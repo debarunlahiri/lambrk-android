@@ -23,5 +23,7 @@ class VideoPrefs @Inject constructor(@ApplicationContext context: Context) {
         _autoplay.value = on
     }
 
-    private companion object { const val AUTOPLAY = "autoplay" }
+    private companion object {
+        const val AUTOPLAY = "autoplay"
+    }
 }

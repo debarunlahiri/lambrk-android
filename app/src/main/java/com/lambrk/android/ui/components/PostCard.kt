@@ -112,7 +112,8 @@ fun PostCard(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     post.flairText, style = MaterialTheme.typography.labelSmall, color = c.accent,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(c.accent.copy(alpha = 0.1f)).padding(horizontal = 8.dp, vertical = 2.dp),
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(c.accent.copy(alpha = 0.1f))
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
                 )
             }
             if (post.content.isNotBlank()) {
@@ -167,7 +168,9 @@ fun PostCard(
                             post.author.displayName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false).clickable { actions.onAuthor(post.author.username) },
                         )
-                        if (post.author.isVerified) { Spacer(Modifier.width(4.dp)); VerifiedBadge() }
+                        if (post.author.isVerified) {
+                            Spacer(Modifier.width(4.dp)); VerifiedBadge()
+                        }
                     }
                     Text(
                         "@${post.author.username} · ${timeAgo(post.createdAt)}", color = c.muted,
@@ -197,13 +200,20 @@ fun PostCard(
 }
 
 @Composable
-private fun ActionButton(icon: ImageVector, label: String?, tint: androidx.compose.ui.graphics.Color, description: String, onClick: () -> Unit) {
+private fun ActionButton(
+    icon: ImageVector,
+    label: String?,
+    tint: androidx.compose.ui.graphics.Color,
+    description: String,
+    onClick: () -> Unit
+) {
     val source = remember { MutableInteractionSource() }
     val color by animateColorAsState(tint, label = "action")
     // The solid icons are the "on" ones.
     val on = icon == Fa.ThumbsUpSolid || icon == Fa.ThumbsDownSolid || icon == Fa.BookmarkSolid
     Row(
-        Modifier.pressScale(source, 0.88f).clip(RoundedCornerShape(50)).clickable(source, LocalIndication.current, onClick = onClick).padding(horizontal = 8.dp, vertical = 9.dp),
+        Modifier.pressScale(source, 0.88f).clip(RoundedCornerShape(50)).clickable(source, LocalIndication.current, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, description, tint = color, modifier = Modifier.popWhen(on).size(17.dp))
@@ -216,12 +226,16 @@ private fun ActionButton(icon: ImageVector, label: String?, tint: androidx.compo
 
 /** Told when a post has been on screen; provided by the app root, which knows which screen that is. */
 val LocalPostSeen = staticCompositionLocalOf<(String) -> Unit> { {} }
+
 /** Opens the share sheet; provided by the app root, which hosts it. */
 val LocalSharePost = staticCompositionLocalOf<(Post) -> Unit> { {} }
+
 /** The share sheet for a link that has been prepared already. */
 val LocalShareItem = staticCompositionLocalOf<(com.lambrk.android.ui.components.share.ShareItem) -> Unit> { {} }
+
 /** Opens someone's profile, from their picture or name. */
 val LocalOpenProfile = staticCompositionLocalOf<(String) -> Unit> { {} }
+
 /** Opens a post's video page, at the tapped video. */
 val LocalWatchVideo = staticCompositionLocalOf<(String, Int) -> Unit> { { _, _ -> } }
 val LocalShareProfile = staticCompositionLocalOf<(com.lambrk.android.domain.model.User) -> Unit> { {} }

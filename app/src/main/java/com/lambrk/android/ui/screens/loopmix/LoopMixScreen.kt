@@ -101,6 +101,7 @@ fun LoopMixScreen(nav: AppNavigator, vm: LoopMixViewModel = hiltViewModel()) {
                 onAction = vm::retry,
                 modifier = Modifier.align(Alignment.Center),
             )
+
             s.posts.isEmpty() -> LoopMessage(
                 icon = Fa.PlayCircle,
                 title = "No loops yet",
@@ -109,6 +110,7 @@ fun LoopMixScreen(nav: AppNavigator, vm: LoopMixViewModel = hiltViewModel()) {
                 onAction = { nav.open(ComposeRoute(ComposeKind.LOOPMIX)) },
                 modifier = Modifier.align(Alignment.Center),
             )
+
             else -> PullToRefreshBox(
                 isRefreshing = s.refreshing,
                 onRefresh = vm::refresh,

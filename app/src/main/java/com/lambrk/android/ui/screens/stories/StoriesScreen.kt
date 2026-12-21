@@ -61,7 +61,14 @@ fun StoryViewerScreen(nav: AppNavigator, vm: StoryViewerViewModel = hiltViewMode
                 Text(s.error ?: "No stories right now", color = Color.White)
                 TextButton(onClick = nav::back) { Text("Close", color = Color.White) }
             }
-            else -> Player(s, vm, onProfile = nav::user, onFinish = ::finish, onClose = nav::back, onAdd = { nav.controller.popBackStack(); nav.open(com.lambrk.android.ui.navigation.ComposeRoute(com.lambrk.android.ui.navigation.ComposeKind.STORY)) })
+
+            else -> Player(
+                s,
+                vm,
+                onProfile = nav::user,
+                onFinish = ::finish,
+                onClose = nav::back,
+                onAdd = { nav.controller.popBackStack(); nav.open(com.lambrk.android.ui.navigation.ComposeRoute(com.lambrk.android.ui.navigation.ComposeKind.STORY)) })
         }
     }
 
@@ -92,7 +99,14 @@ fun StoryViewerScreen(nav: AppNavigator, vm: StoryViewerViewModel = hiltViewMode
 }
 
 @Composable
-private fun Player(s: StoryViewerState, vm: StoryViewerViewModel, onProfile: (String) -> Unit, onFinish: () -> Unit, onClose: () -> Unit, onAdd: () -> Unit) {
+private fun Player(
+    s: StoryViewerState,
+    vm: StoryViewerViewModel,
+    onProfile: (String) -> Unit,
+    onFinish: () -> Unit,
+    onClose: () -> Unit,
+    onAdd: () -> Unit
+) {
     val stories = s.stories
     var index by rememberSaveable { mutableIntStateOf(stories.indexOfFirst { !it.seen }.coerceAtLeast(0)) }
     if (index > stories.lastIndex) index = stories.lastIndex.coerceAtLeast(0)
@@ -107,7 +121,10 @@ private fun Player(s: StoryViewerState, vm: StoryViewerViewModel, onProfile: (St
     val inspecting = zoom.zoomed || dragAway > 0f
     val paused = holding || confirmDelete || sheetOpen || menuOpen || inspecting
     val progress = remember(story.id) { Animatable(0f) }
-    val total = if (story.isVideo) (story.durationMs ?: DEFAULT_VIDEO_MS).coerceIn(1_000, com.lambrk.android.domain.model.StoryLimits.MAX_VIDEO_MS.toInt()) else IMAGE_MS
+    val total = if (story.isVideo) (story.durationMs ?: DEFAULT_VIDEO_MS).coerceIn(
+        1_000,
+        com.lambrk.android.domain.model.StoryLimits.MAX_VIDEO_MS.toInt()
+    ) else IMAGE_MS
 
     LaunchedEffect(story.id) { vm.seen(story) }
     LaunchedEffect(story.id, paused) {
@@ -118,7 +135,8 @@ private fun Player(s: StoryViewerState, vm: StoryViewerViewModel, onProfile: (St
 
     // Swiped away: carry on from where the finger left it, off the screen, then close with a fade (see StoryDismissal).
     val scope = rememberCoroutineScope()
-    val screenHeight = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp.toPx() }
+    val screenHeight =
+        with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp.toPx() }
     var leaving by remember { mutableStateOf(false) }
     fun swipeAway() {
         if (leaving) return
@@ -126,14 +144,23 @@ private fun Player(s: StoryViewerState, vm: StoryViewerViewModel, onProfile: (St
         scope.launch {
             val from = zoom.dragY
             val to = if (from < 0f) -screenHeight else screenHeight
-            androidx.compose.animation.core.animate(from, to, animationSpec = tween(180, easing = androidx.compose.animation.core.FastOutLinearInEasing)) { v, _ -> zoom.dragY = v }
+            androidx.compose.animation.core.animate(
+                from,
+                to,
+                animationSpec = tween(180, easing = androidx.compose.animation.core.FastOutLinearInEasing)
+            ) { v, _ -> zoom.dragY = v }
             com.lambrk.android.ui.navigation.StoryDismissal.byGesture = true
             onClose()
         }
     }
 
-    fun back() { if (index > 0) index -= 1 else onClose() }
-    fun forward() { if (index < stories.lastIndex) index += 1 else onFinish() }
+    fun back() {
+        if (index > 0) index -= 1 else onClose()
+    }
+
+    fun forward() {
+        if (index < stories.lastIndex) index += 1 else onFinish()
+    }
 
     ZoomableBox(
         zoom,
@@ -156,76 +183,94 @@ private fun Player(s: StoryViewerState, vm: StoryViewerViewModel, onProfile: (St
                 )
             },
     ) {
-        if (story.isVideo) VideoPlayer(story.mediaUrl, playWhenReady = !paused, modifier = Modifier.fillMaxSize(), loop = false, zoom = zoom, inList = true)
+        if (story.isVideo) VideoPlayer(
+            story.mediaUrl,
+            playWhenReady = !paused,
+            modifier = Modifier.fillMaxSize(),
+            loop = false,
+            zoom = zoom,
+            inList = true
+        )
         else AsyncImage(story.mediaUrl, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().zoomed(zoom))
 
         // Out of the way while the picture is being looked at.
         if (!inspecting) {
-        // Progress bars + header
-        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                stories.forEachIndexed { i, _ ->
-                    LinearProgressIndicator(
-                        progress = { when { i < index -> 1f; i == index -> progress.value; else -> 0f } },
-                        modifier = Modifier.weight(1f).height(3.dp).clip(CircleShape),
+            // Progress bars + header
+            Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    stories.forEachIndexed { i, _ ->
+                        LinearProgressIndicator(
+                            progress = {
+                                when {
+                                    i < index -> 1f; i == index -> progress.value; else -> 0f
+                                }
+                            },
+                            modifier = Modifier.weight(1f).height(3.dp).clip(CircleShape),
+                            color = Color.White,
+                            trackColor = Color.White.copy(alpha = 0.35f),
+                            drawStopIndicator = {},
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    s.author?.let {
+                        Row(
+                            Modifier.clip(CircleShape).clickable(onClickLabel = "View profile") { onProfile(it.username) },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Avatar(it.avatarUrl, it.initials, 36.dp)
+                            Spacer(Modifier.width(10.dp))
+                            Text(it.displayName, color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(ago(story.createdAt), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (s.isMe) Box {
+                        IconButton(onClick = { menuOpen = true }) { Icon(Fa.More, "More", tint = Color.White) }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Add to your story") },
+                                leadingIcon = { Icon(Fa.Plus, null, Modifier.size(18.dp)) },
+                                onClick = { menuOpen = false; onAdd() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Delete story", color = Lambrk.colors.error) },
+                                leadingIcon = { Icon(Fa.TrashSolid, null, Modifier.size(18.dp), tint = Lambrk.colors.error) },
+                                onClick = { menuOpen = false; confirmDelete = true },
+                            )
+                        }
+                    }
+                    IconButton(onClick = onClose) { Icon(Fa.Close, "Close", tint = Color.White) }
+                }
+            }
+
+            // Caption and (for your own story) view count
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                story.caption?.takeIf { it.isNotBlank() }?.let {
+                    Text(
+                        it,
                         color = Color.White,
-                        trackColor = Color.White.copy(alpha = 0.35f),
-                        drawStopIndicator = {},
+                        modifier = Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                            .padding(12.dp),
                     )
                 }
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                s.author?.let {
+                if (s.isMe) {
                     Row(
-                        Modifier.clip(CircleShape).clickable(onClickLabel = "View profile") { onProfile(it.username) },
+                        Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)).clickable { vm.loadViewers(story) }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Avatar(it.avatarUrl, it.initials, 36.dp)
-                        Spacer(Modifier.width(10.dp))
-                        Text(it.displayName, color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Text(ago(story.createdAt), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
-                }
-                Spacer(Modifier.weight(1f))
-                if (s.isMe) Box {
-                    IconButton(onClick = { menuOpen = true }) { Icon(Fa.More, "More", tint = Color.White) }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text("Add to your story") },
-                            leadingIcon = { Icon(Fa.Plus, null, Modifier.size(18.dp)) },
-                            onClick = { menuOpen = false; onAdd() },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Delete story", color = Lambrk.colors.error) },
-                            leadingIcon = { Icon(Fa.TrashSolid, null, Modifier.size(18.dp), tint = Lambrk.colors.error) },
-                            onClick = { menuOpen = false; confirmDelete = true },
-                        )
+                        Icon(Fa.Eye, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("${story.viewCount ?: 0} views", color = Color.White, fontWeight = FontWeight.SemiBold)
                     }
                 }
-                IconButton(onClick = onClose) { Icon(Fa.Close, "Close", tint = Color.White) }
             }
-        }
-
-        // Caption and (for your own story) view count
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            story.caption?.takeIf { it.isNotBlank() }?.let {
-                Text(
-                    it, color = Color.White, modifier = Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(14.dp)).padding(12.dp),
-                )
-            }
-            if (s.isMe) {
-                Row(
-                    Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)).clickable { vm.loadViewers(story) }.padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Fa.Eye, null, tint = Color.White, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("${story.viewCount ?: 0} views", color = Color.White, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
         }
     }
 

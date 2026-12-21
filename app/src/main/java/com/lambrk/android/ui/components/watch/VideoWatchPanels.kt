@@ -74,7 +74,10 @@ internal fun RelatedRow(video: Post) {
             Column(Modifier.weight(1f)) {
                 Text(
                     video.title?.takeIf { it.isNotBlank() } ?: video.content.ifBlank { "Video" },
-                    fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     "${video.author.displayName} · ${compact(video.viewCount)} views · ${timeAgo(video.createdAt)}",
@@ -122,9 +125,11 @@ internal fun EndScreen(upNext: List<Post>, onReplay: () -> Unit) {
                 items(upNext, key = { it.id }) { next ->
                     val index = next.media.indexOfFirst { it.isVideo }
                     if (index >= 0) {
-                        Column(Modifier
-                            .width(140.dp)
-                            .clickable { watch(next.id, index) }) {
+                        Column(
+                            Modifier
+                                .width(140.dp)
+                                .clickable { watch(next.id, index) }
+                        ) {
                             AsyncImage(
                                 next.media[index].thumbnailUrl, null, contentScale = ContentScale.Crop,
                                 modifier = Modifier
@@ -209,7 +214,9 @@ internal fun CommentsPanel(
         Row(
             Modifier.fillMaxWidth().pointerInput(Unit) {
                 var pulled = 0f
-                detectVerticalDragGestures(onDragStart = { pulled = 0f }, onDragEnd = { if (pulled > 48.dp.toPx()) close() }) { change, amount ->
+                detectVerticalDragGestures(
+                    onDragStart = { pulled = 0f },
+                    onDragEnd = { if (pulled > 48.dp.toPx()) close() }) { change, amount ->
                     change.consume()
                     pulled += amount
                 }
@@ -219,21 +226,29 @@ internal fun CommentsPanel(
             Box(Modifier.weight(1f)) { SectionTitle("Comments (${s.post?.commentCount ?: 0})") }
             IconButton(onClick = onDismiss) { Icon(Fa.Close, "Close comments", modifier = Modifier.size(16.dp)) }
         }
-            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CommentSort.entries.forEach { sort ->
-                    FilterChip(selected = s.sort == sort, onClick = { vm.setSort(sort) }, label = { Text(sort.label) })
-                }
+        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CommentSort.entries.forEach { sort ->
+                FilterChip(selected = s.sort == sort, onClick = { vm.setSort(sort) }, label = { Text(sort.label) })
             }
-            LazyColumn(state = list, modifier = Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 12.dp)) {
-                if (s.comments.isEmpty() && !s.commentsLoading) {
-                    item { EmptyState("Be the first to chime in", "No comments yet. Say something nice, smart or funny", EmptyArt.Comments) }
-                }
-                items(s.comments, key = { it.id }) { comment ->
-                    CommentItem(comment, depth = 0, me = me, nav = nav, onReply = vm::replyTo, onVote = vm::voteComment, onDelete = vm::deleteComment)
-                }
-                if (s.commentsLoading) item { LoadingState() }
+        }
+        LazyColumn(state = list, modifier = Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 12.dp)) {
+            if (s.comments.isEmpty() && !s.commentsLoading) {
+                item { EmptyState("Be the first to chime in", "No comments yet. Say something nice, smart or funny", EmptyArt.Comments) }
             }
-            CommentComposer(s.draft, s.replyTo, s.sending, vm::onDraft, vm::sendComment, commentBox) { vm.replyTo(null) }
+            items(s.comments, key = { it.id }) { comment ->
+                CommentItem(
+                    comment,
+                    depth = 0,
+                    me = me,
+                    nav = nav,
+                    onReply = vm::replyTo,
+                    onVote = vm::voteComment,
+                    onDelete = vm::deleteComment
+                )
+            }
+            if (s.commentsLoading) item { LoadingState() }
+        }
+        CommentComposer(s.draft, s.replyTo, s.sending, vm::onDraft, vm::sendComment, commentBox) { vm.replyTo(null) }
     }
 }
 
@@ -244,10 +259,12 @@ internal fun Details(post: Post) {
     var open by rememberSaveable { mutableStateOf(false) }
     // A post with no title of its own is named by the start of its text.
     val title = post.title?.takeIf { it.isNotBlank() } ?: post.content.lineSequence().firstOrNull { it.isNotBlank() } ?: "Video"
-    Column(Modifier
-        .fillMaxWidth()
-        .clickable { open = !open }
-        .padding(horizontal = 16.dp, vertical = 12.dp)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clickable { open = !open }
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
         Text(
             title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
             maxLines = if (open) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
@@ -350,9 +367,12 @@ internal fun AuthorRow(author: User, profile: User?, me: String?, busy: Boolean,
 
 @Composable
 internal fun Actions(post: Post, onVote: (Vote) -> Unit, onShare: () -> Unit, onSave: () -> Unit) {
-    Row(Modifier
-        .fillMaxWidth()
-        .padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
         val liked = post.userVote == Vote.LIKE
         val disliked = post.userVote == Vote.DISLIKE
         Pill(if (liked) Fa.ThumbsUpSolid else Fa.ThumbsUp, compact(post.likeCount), "Like", liked) { onVote(Vote.LIKE) }

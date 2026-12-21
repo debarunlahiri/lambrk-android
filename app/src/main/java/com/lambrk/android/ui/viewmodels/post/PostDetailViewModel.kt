@@ -66,15 +66,19 @@ class PostDetailViewModel @Inject constructor(
     // Both the post page and the video page are reached with a postId.
     // A short link brings a share code here; the post's real id replaces it once it has loaded.
     private var postId: String = checkNotNull(savedStateHandle["postId"])
+
     /** Where the video page's player had got to. */
     var resumeAt: Long = savedStateHandle["startMs"] ?: 0L
+
     /** Only the video page's route has a start position. */
     private val videoPage = savedStateHandle.contains("startMs")
     private var commentsJob: Job? = null
     private val _state = MutableStateFlow(PostDetailState())
     val state: StateFlow<PostDetailState> = _state.asStateFlow()
 
-    init { load() }
+    init {
+        load()
+    }
 
     fun load() {
         viewModelScope.launch {

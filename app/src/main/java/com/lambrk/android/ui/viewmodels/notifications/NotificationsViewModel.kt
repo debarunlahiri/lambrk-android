@@ -51,22 +51,42 @@ class NotificationsViewModel @Inject constructor(
         viewModelScope.launch {
             var last = realtime.unreadNotifications.value
             realtime.unreadNotifications.drop(1).collect { count ->
-                if (count > last) { load(reset = true, silent = true); markSeen() }
+                if (count > last) {
+                    load(reset = true, silent = true); markSeen()
+                }
                 last = count
             }
         }
     }
 
-    fun setUnreadOnly(v: Boolean) { _state.update { it.copy(unreadOnly = v) }; load(reset = true) }
+    fun setUnreadOnly(v: Boolean) {
+        _state.update { it.copy(unreadOnly = v) }; load(reset = true)
+    }
 
     fun load(reset: Boolean = false, silent: Boolean = false) {
         val s = _state.value
         if (!reset && (s.last || s.loading)) return
         val page = if (reset) 0 else s.page + 1
         viewModelScope.launch {
-            _state.update { it.copy(loading = !silent && it.items.isEmpty(), refreshing = reset && !silent && it.items.isNotEmpty(), error = null) }
+            _state.update {
+                it.copy(
+                    loading = !silent && it.items.isEmpty(),
+                    refreshing = reset && !silent && it.items.isNotEmpty(),
+                    error = null
+                )
+            }
             repo.list(page, s.unreadOnly)
-                .onSuccess { p -> _state.update { it.copy(items = if (reset) p.items else it.items + p.items, page = page, last = p.isLast, loading = false, refreshing = false) } }
+                .onSuccess { p ->
+                    _state.update {
+                        it.copy(
+                            items = if (reset) p.items else it.items + p.items,
+                            page = page,
+                            last = p.isLast,
+                            loading = false,
+                            refreshing = false
+                        )
+                    }
+                }
                 .onFailure { e -> _state.update { it.copy(loading = false, refreshing = false, error = e.message) } }
         }
     }

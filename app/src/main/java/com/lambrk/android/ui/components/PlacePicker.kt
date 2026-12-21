@@ -56,7 +56,11 @@ fun PlaceField(
     ) {
         Column(Modifier.weight(1f)) {
             Text(label, color = c.muted, style = MaterialTheme.typography.labelSmall)
-            Text(value.ifBlank { "Choose a place" }, color = if (value.isBlank()) c.muted else c.foreground, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                value.ifBlank { "Choose a place" },
+                color = if (value.isBlank()) c.muted else c.foreground,
+                style = MaterialTheme.typography.bodyLarge
+            )
         }
         if (value.isNotBlank()) {
             IconButton(onClick = { onPick("") }) { Icon(Fa.Close, "Remove $label", tint = c.muted, modifier = Modifier.size(14.dp)) }
@@ -68,7 +72,13 @@ fun PlaceField(
 }
 
 @Composable
-private fun PlaceDialog(label: String, detail: PlaceDetail, onPick: (String) -> Unit, onDismiss: () -> Unit, vm: PlacePickerViewModel = hiltViewModel()) {
+private fun PlaceDialog(
+    label: String,
+    detail: PlaceDetail,
+    onPick: (String) -> Unit,
+    onDismiss: () -> Unit,
+    vm: PlacePickerViewModel = hiltViewModel()
+) {
     val s by vm.state.collectAsStateWithLifecycle()
     val c = Lambrk.colors
     val context = LocalContext.current
@@ -105,7 +115,12 @@ private fun PlaceDialog(label: String, detail: PlaceDetail, onPick: (String) -> 
                 s.note?.let { note -> item { Text(note, color = c.muted, modifier = Modifier.padding(16.dp)) } }
                 // Google requires its name beside suggestions shown without a map.
                 if (s.places.isNotEmpty()) item {
-                    Text("Google Maps", style = MaterialTheme.typography.labelSmall, color = c.muted, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
+                    Text(
+                        "Google Maps",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = c.muted,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
                 }
             }
         }
@@ -115,7 +130,10 @@ private fun PlaceDialog(label: String, detail: PlaceDetail, onPick: (String) -> 
 @Composable
 private fun PlaceRow(name: String, busy: Boolean = false, onClick: () -> Unit) {
     val c = Lambrk.colors
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         if (busy) CircularProgressIndicator(Modifier.size(16.dp), color = c.foreground, strokeWidth = 2.dp)
         else Icon(Fa.MapPin, null, tint = c.muted, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(12.dp))

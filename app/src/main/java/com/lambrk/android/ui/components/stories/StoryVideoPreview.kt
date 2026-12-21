@@ -37,19 +37,23 @@ fun StoryVideoPreview(uri: Uri, filter: StoryFilter, modifier: Modifier = Modifi
             // Only the part that will be posted is played.
             val media = MediaItem.Builder().setUri(uri)
             if (endMs > startMs) {
-                media.setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setStartPositionMs(startMs).setEndPositionMs(endMs).build())
+                media.setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder().setStartPositionMs(startMs).setEndPositionMs(endMs).build()
+                )
             }
             setMediaItem(media.build())
             repeatMode = Player.REPEAT_MODE_ONE
             volume = 0f
             // Effects must be set before prepare() for later filter changes to apply.
             if (filtered) setVideoEffects(listOf(filter.videoEffect()))
-            addListener(object : Player.Listener {
-                override fun onPlayerError(error: PlaybackException) {
-                    failed = true
-                    Log.w("StoryPreview", "Couldn't play the picked video", error)
+            addListener(
+                object : Player.Listener {
+                    override fun onPlayerError(error: PlaybackException) {
+                        failed = true
+                        Log.w("StoryPreview", "Couldn't play the picked video", error)
+                    }
                 }
-            })
+            )
             prepare()
             play()
         }

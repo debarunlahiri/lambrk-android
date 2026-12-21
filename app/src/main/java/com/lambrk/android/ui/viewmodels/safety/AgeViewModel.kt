@@ -60,7 +60,12 @@ class AgeViewModel @Inject constructor(
                 _state.update { AgeState(closed = it.closed) }
                 if (id != null) safeCall { api.age().require() }.onSuccess { age ->
                     _state.update {
-                        it.copy(needed = age.dateOfBirth == null, dateOfBirth = age.dateOfBirth.orEmpty(), canChange = age.canChange, changeUntil = age.changeUntil?.take(10))
+                        it.copy(
+                            needed = age.dateOfBirth == null,
+                            dateOfBirth = age.dateOfBirth.orEmpty(),
+                            canChange = age.canChange,
+                            changeUntil = age.changeUntil?.take(10)
+                        )
                     }
                 }
             }
@@ -77,7 +82,15 @@ class AgeViewModel @Inject constructor(
             // Under age closes the account: the server does that, then this phone signs out.
             safeCall { api.setBirthDate(SetBirthDateRequest(date)).require() }
                 .onSuccess { age ->
-                    _state.update { it.copy(busy = false, needed = false, note = "Saved", canChange = age.canChange, changeUntil = age.changeUntil?.take(10)) }
+                    _state.update {
+                        it.copy(
+                            busy = false,
+                            needed = false,
+                            note = "Saved",
+                            canChange = age.canChange,
+                            changeUntil = age.changeUntil?.take(10)
+                        )
+                    }
                 }
                 .onFailure { e ->
                     if (!isAdult(date) && _state.value.canChange) {

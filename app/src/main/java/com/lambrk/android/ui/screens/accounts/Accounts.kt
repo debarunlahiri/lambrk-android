@@ -85,7 +85,12 @@ fun AccountSheet(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Accounts", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(
+                    "Accounts",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
                 if (accounts.isNotEmpty()) TextButton(onClick = { managing = !managing }) { Text(if (managing) "Done" else "Manage") }
             }
 

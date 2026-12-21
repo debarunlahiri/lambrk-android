@@ -40,14 +40,23 @@ fun EditProfileScreen(nav: AppNavigator, vm: EditProfileViewModel = hiltViewMode
     CollectEvents(vm.events, nav)
     LaunchedEffect(s.saved) { if (s.saved) nav.back() }
     val imageOnly = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-    val pickAvatar = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> u?.let { vm.update { s -> s.copy(newAvatar = it) } } }
-    val pickHeader = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> u?.let { vm.update { s -> s.copy(newHeader = it) } } }
+    val pickAvatar =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> u?.let { vm.update { s -> s.copy(newAvatar = it) } } }
+    val pickHeader =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> u?.let { vm.update { s -> s.copy(newHeader = it) } } }
 
-    Scaffold(topBar = {
-        LambrkTopBar("Edit profile", onBack = nav::back) {
-            TextButton(onClick = vm::save, enabled = !s.saving) { if (s.saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Save") }
+    Scaffold(
+        topBar = {
+            LambrkTopBar("Edit profile", onBack = nav::back) {
+                TextButton(onClick = vm::save, enabled = !s.saving) {
+                    if (s.saving) CircularProgressIndicator(
+                        Modifier.size(18.dp),
+                        strokeWidth = 2.dp
+                    ) else Text("Save")
+                }
+            }
         }
-    }) { padding ->
+    ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().imePadding().verticalScroll(rememberScrollState())) {
             // Cover: soft grey with a hint when empty; the photo (with a small camera chip) once chosen.
             val cover = s.newHeader ?: s.headerUrl
@@ -85,16 +94,29 @@ fun EditProfileScreen(nav: AppNavigator, vm: EditProfileViewModel = hiltViewMode
                         if (avatar != null) {
                             AsyncImage(avatar, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
                         } else {
-                            Text(vm.initials, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = c.foreground)
+                            Text(
+                                vm.initials,
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = c.foreground
+                            )
                         }
                     }
                     EditBadge("Change photo", Modifier.align(Alignment.BottomEnd))
                 }
             }
-            Column(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                Modifier.padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 val shape = RoundedCornerShape(16.dp)
                 OutlinedTextField(
-                    s.username, vm::onUsernameChange, label = { Text("Username") }, singleLine = true, shape = shape, modifier = Modifier.fillMaxWidth(),
+                    s.username,
+                    vm::onUsernameChange,
+                    label = { Text("Username") },
+                    singleLine = true,
+                    shape = shape,
+                    modifier = Modifier.fillMaxWidth(),
                     prefix = { Text("@") },
                     isError = s.usernameError != null,
                     keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Ascii),
@@ -108,11 +130,34 @@ fun EditProfileScreen(nav: AppNavigator, vm: EditProfileViewModel = hiltViewMode
                         )
                     },
                 )
-                OutlinedTextField(s.displayName, { v -> vm.update { it.copy(displayName = v.take(50)) } }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words), label = { Text("Display name") }, singleLine = true, shape = shape, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(s.bio, { v -> vm.update { it.copy(bio = v.take(160)) } }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), label = { Text("Bio") }, minLines = 3, shape = shape, modifier = Modifier.fillMaxWidth(),
-                    supportingText = { Text("${s.bio.length}/160") })
+                OutlinedTextField(
+                    s.displayName,
+                    { v -> vm.update { it.copy(displayName = v.take(50)) } },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                    label = { Text("Display name") },
+                    singleLine = true,
+                    shape = shape,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    s.bio,
+                    { v -> vm.update { it.copy(bio = v.take(160)) } },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    label = { Text("Bio") },
+                    minLines = 3,
+                    shape = shape,
+                    modifier = Modifier.fillMaxWidth(),
+                    supportingText = { Text("${s.bio.length}/160") }
+                )
                 PlaceField("Location", s.location, vm::onPlacePicked)
-                OutlinedTextField(s.website, { v -> vm.update { it.copy(website = v.take(100)) } }, label = { Text("Website") }, singleLine = true, shape = shape, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    s.website,
+                    { v -> vm.update { it.copy(website = v.take(100)) } },
+                    label = { Text("Website") },
+                    singleLine = true,
+                    shape = shape,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 s.error?.let { Text(it, color = c.error) }
             }
         }
@@ -138,7 +183,12 @@ private fun EditBadge(description: String, modifier: Modifier = Modifier) {
 internal fun ProfileCover(url: String?) {
     Box(Modifier.fillMaxWidth().height(120.dp).background(Lambrk.colors.surface)) {
         if (!url.isNullOrBlank()) {
-            coil3.compose.AsyncImage(model = url, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            coil3.compose.AsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
         }
     }
 }

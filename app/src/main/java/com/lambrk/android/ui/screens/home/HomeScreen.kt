@@ -164,34 +164,39 @@ fun HomeScreen(
         topBar = {
             // The status bar keeps its space when the header goes.
             Column(Modifier.statusBarsPadding()) {
-            AnimatedVisibility(!barsHidden, enter = expandVertically(barMotion()), exit = shrinkVertically(barMotion())) {
-            TopAppBar(
-                windowInsets = WindowInsets(0),
-                // The drawer is still a swipe from the left edge.
-                title = { BrandText("Lambrk", MaterialTheme.typography.headlineSmall) },
-                actions = {
-                    // Signed-out users get the sign-in sheet.
-                    IconButton(onClick = { if (isLoggedIn) showCreate = true else nav.login() }) {
-                        Icon(Fa.Plus, "Create post", Modifier.size(22.dp))
-                    }
-                    if (isLoggedIn) {
-                        // The badge sits outside the button: IconButton clips its content to a circle.
-                        BadgedBox(
-                            badge = {
-                                if (unreadNotifications > 0) {
-                                    Badge(Modifier.offset(x = (-12).dp, y = 10.dp)) { Text(if (unreadNotifications > 99) "99+" else "$unreadNotifications") }
-                                }
-                            },
-                        ) {
-                            IconButton(onClick = { nav.open(NotificationsRoute) }) {
-                                Icon(Fa.Bell, "Alerts", Modifier.size(22.dp))
+                AnimatedVisibility(!barsHidden, enter = expandVertically(barMotion()), exit = shrinkVertically(barMotion())) {
+                    TopAppBar(
+                        windowInsets = WindowInsets(0),
+                        // The drawer is still a swipe from the left edge.
+                        title = { BrandText("Lambrk", MaterialTheme.typography.headlineSmall) },
+                        actions = {
+                            // Signed-out users get the sign-in sheet.
+                            IconButton(onClick = { if (isLoggedIn) showCreate = true else nav.login() }) {
+                                Icon(Fa.Plus, "Create post", Modifier.size(22.dp))
                             }
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
-            }
+                            if (isLoggedIn) {
+                                // The badge sits outside the button: IconButton clips its content to a circle.
+                                BadgedBox(
+                                    badge = {
+                                        if (unreadNotifications > 0) {
+                                            Badge(
+                                                Modifier.offset(
+                                                    x = (-12).dp,
+                                                    y = 10.dp
+                                                )
+                                            ) { Text(if (unreadNotifications > 99) "99+" else "$unreadNotifications") }
+                                        }
+                                    },
+                                ) {
+                                    IconButton(onClick = { nav.open(NotificationsRoute) }) {
+                                        Icon(Fa.Bell, "Alerts", Modifier.size(22.dp))
+                                    }
+                                }
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                    )
+                }
             }
         },
         contentWindowInsets = WindowInsets(0),
@@ -223,7 +228,10 @@ fun HomeScreen(
                         if (user != null) item(key = "stories") {
                             Column {
                                 Spacer(Modifier.height(12.dp))
-                                com.lambrk.android.ui.components.stories.StoryTray(user, nav, onAdd = { nav.open(ComposeRoute(ComposeKind.STORY)) })
+                                com.lambrk.android.ui.components.stories.StoryTray(
+                                    user,
+                                    nav,
+                                    onAdd = { nav.open(ComposeRoute(ComposeKind.STORY)) })
                                 Spacer(Modifier.height(10.dp))
                                 HorizontalDivider(color = Lambrk.colors.border)
                             }
@@ -240,7 +248,11 @@ fun HomeScreen(
         CreateOptionsSheet(
             onDismiss = { showCreate = false },
             draftCount = draftCount.size,
-            onSelect = { kind -> if (kind == ComposeKind.DRAFTS) nav.open(com.lambrk.android.ui.navigation.DraftsRoute) else nav.open(ComposeRoute(kind)) },
+            onSelect = { kind ->
+                if (kind == ComposeKind.DRAFTS) nav.open(com.lambrk.android.ui.navigation.DraftsRoute) else nav.open(
+                    ComposeRoute(kind)
+                )
+            },
         )
     }
 }
@@ -290,7 +302,11 @@ private fun FeedPicker(pager: PagerState, onSelect: (Int) -> Unit) {
                         leadingIcon = { Icon(tab.icon, null, Modifier.size(18.dp), tint = if (selected) c.accent else c.muted) },
                         text = {
                             Column(Modifier.padding(vertical = 8.dp)) {
-                                Text(tab.label, style = MaterialTheme.typography.titleSmall, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                                Text(
+                                    tab.label,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                )
                                 Text(tab.hint, style = MaterialTheme.typography.bodySmall, color = c.muted)
                             }
                         },
@@ -314,7 +330,14 @@ fun LazyListScope.feedBody(
     when {
         page.posts.isEmpty() && !page.loadedOnce -> item { LoadingState() }
         page.posts.isEmpty() && page.error != null -> item { ErrorState(page.error, onRetry) }
-        page.posts.isEmpty() -> item { EmptyState("It's quiet in here… for now", "Your feed is a blank canvas. Drop the first post and get the conversation rolling", EmptyArt.Posts) }
+        page.posts.isEmpty() -> item {
+            EmptyState(
+                "It's quiet in here… for now",
+                "Your feed is a blank canvas. Drop the first post and get the conversation rolling",
+                EmptyArt.Posts
+            )
+        }
+
         else -> {
             if (page.error != null) {
                 item {

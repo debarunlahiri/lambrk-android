@@ -184,7 +184,15 @@ internal fun ShareStep(
                     TextField(
                         value = state.content,
                         onValueChange = onCaption,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), placeholder = { Text("Write a caption… add #hashtags", color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        placeholder = {
+                            Text(
+                                "Write a caption… add #hashtags",
+                                color = c.muted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp),
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = Color.Transparent,
@@ -277,7 +285,8 @@ private fun VideoThumb(video: Uri, modifier: Modifier, onClick: () -> Unit) {
         }
     }
     Box(
-        modifier.clip(RoundedCornerShape(12.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(12.dp)).clickable(onClick = onClick),
+        modifier.clip(RoundedCornerShape(12.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         frame?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
@@ -296,7 +305,8 @@ private fun VideoThumb(video: Uri, modifier: Modifier, onClick: () -> Unit) {
 private fun ShareRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, value: String, onClick: (() -> Unit)?) {
     val c = Lambrk.colors
     Row(
-        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 16.dp, vertical = 16.dp),
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = c.foreground)

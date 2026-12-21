@@ -76,7 +76,11 @@ internal fun DistanceFromMe(latitude: Double, longitude: Double) {
             fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp),
         )
     }
-    OutlinedButton(onClick = { openRoute(context, latitude, longitude) }, shape = CircleShape, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+    OutlinedButton(
+        onClick = { openRoute(context, latitude, longitude) },
+        shape = CircleShape,
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+    ) {
         Text("Route from me in Google Maps")
     }
 }

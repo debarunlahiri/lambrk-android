@@ -46,8 +46,18 @@ fun ForwardSheet(messages: List<ChatMessage>, onDismiss: () -> Unit, vm: ShareVi
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) {
-            Text("Forward to", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
-            if (onlyOne) Text("Forwarded many times, so it can go to one chat at a time.", color = c.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            Text(
+                "Forward to",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 20.dp)
+            )
+            if (onlyOne) Text(
+                "Forwarded many times, so it can go to one chat at a time.",
+                color = c.muted,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
+            )
             when {
                 s.loading -> LoadingState(Modifier.height(220.dp))
                 s.targets.isEmpty() -> Text("No one to forward to yet.", color = c.muted, modifier = Modifier.padding(20.dp))
@@ -55,10 +65,24 @@ fun ForwardSheet(messages: List<ChatMessage>, onDismiss: () -> Unit, vm: ShareVi
                     GridCells.Fixed(4), modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
                     contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(s.targets, key = { it.key }) { target -> TargetCell(target, target.key in s.selected) { vm.toggle(target.key, onlyOne) } }
+                    items(s.targets, key = { it.key }) { target ->
+                        TargetCell(target, target.key in s.selected) {
+                            vm.toggle(
+                                target.key,
+                                onlyOne
+                            )
+                        }
+                    }
                 }
             }
-            s.error?.let { Text(it, color = c.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp)) }
+            s.error?.let {
+                Text(
+                    it,
+                    color = c.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
             Button(
                 onClick = { vm.forward(messages) }, enabled = s.selected.isNotEmpty() && !s.sending, shape = CircleShape,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).height(50.dp),

@@ -90,6 +90,7 @@ private fun ShareLocation(nav: AppNavigator, vm: ChatViewModel) {
                         spot.latitude, spot.longitude, vm.myUser?.avatarUrl, vm.me.orEmpty(),
                         Modifier.fillMaxSize(), zoomable = true,
                     )
+
                     searching -> CircularProgressIndicator()
                     else -> Column(Modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
@@ -108,10 +109,20 @@ private fun ShareLocation(nav: AppNavigator, vm: ChatViewModel) {
                 Button(onClick = { share(null) }, enabled = ready, shape = CircleShape, modifier = Modifier.fillMaxWidth()) {
                     Text("Send current location", fontWeight = FontWeight.SemiBold)
                 }
-                Text("Share live location for", style = MaterialTheme.typography.labelMedium, color = Lambrk.colors.muted, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+                Text(
+                    "Share live location for",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Lambrk.colors.muted,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 6.dp)
+                )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("15 minutes" to 15, "1 hour" to 60, "8 hours" to 480).forEach { (label, minutes) ->
-                        OutlinedButton(onClick = { share(minutes) }, enabled = ready, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp)) {
+                        OutlinedButton(
+                            onClick = { share(minutes) },
+                            enabled = ready,
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 4.dp)
+                        ) {
                             Text(label, maxLines = 1)
                         }
                     }
@@ -138,7 +149,9 @@ private fun SharedLocation(nav: AppNavigator, vm: ChatViewModel, messageId: Stri
     val owner = LocalLifecycleOwner.current
     LaunchedEffect(owner, connected) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) { delay(if (connected) 30_000 else 5_000); vm.poll() }
+            while (true) {
+                delay(if (connected) 30_000 else 5_000); vm.poll()
+            }
         }
     }
     val live = m.type == MessageType.LIVE_LOCATION
@@ -151,7 +164,17 @@ private fun SharedLocation(nav: AppNavigator, vm: ChatViewModel, messageId: Stri
 
     Scaffold(topBar = { LambrkTopBar(title, onBack = nav::back) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            GoogleMap(lat, lon, m.senderAvatarUrl, m.senderUsername, Modifier.fillMaxWidth().weight(1f), zoomable = true, followable = active, status = if (active) movement(m) else null, speed = if (active) m.liveSpeed else null)
+            GoogleMap(
+                lat,
+                lon,
+                m.senderAvatarUrl,
+                m.senderUsername,
+                Modifier.fillMaxWidth().weight(1f),
+                zoomable = true,
+                followable = active,
+                status = if (active) movement(m) else null,
+                speed = if (active) m.liveSpeed else null
+            )
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 Text("Shared by @${m.senderUsername}", fontWeight = FontWeight.SemiBold)
                 Text(
@@ -168,7 +191,12 @@ private fun SharedLocation(nav: AppNavigator, vm: ChatViewModel, messageId: Stri
                     Text("Open in Google Maps", fontWeight = FontWeight.SemiBold)
                 }
                 if (active && m.senderUsername == vm.me) {
-                    TextButton(onClick = { vm.stopLive(m) }, modifier = Modifier.fillMaxWidth()) { Text("Stop sharing", color = Lambrk.colors.error) }
+                    TextButton(onClick = { vm.stopLive(m) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            "Stop sharing",
+                            color = Lambrk.colors.error
+                        )
+                    }
                 }
             }
         }

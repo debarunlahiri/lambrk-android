@@ -30,7 +30,9 @@ class AiRepliesViewModel @Inject constructor(
     private val _state = MutableStateFlow(AiRepliesState())
     val state: StateFlow<AiRepliesState> = _state.asStateFlow()
 
-    init { load() }
+    init {
+        load()
+    }
 
     private fun shown(u: AiUsage) {
         store.set(u.features)

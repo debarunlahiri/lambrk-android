@@ -22,10 +22,12 @@ class StoryRepository @Inject constructor(
     private val uploader: UriUploader,
 ) {
     /** Last tray fetched; the viewer uses it to move on to the next person. */
-    @Volatile var lastTray: List<StoryTrayItem> = emptyList()
+    @Volatile
+    var lastTray: List<StoryTrayItem> = emptyList()
         private set
 
-    private fun NodeStoryUserDto.toAuthor() = StoryAuthor(id, username, displayName?.takeIf { it.isNotBlank() } ?: username, absoluteUrl(avatarUrl))
+    private fun NodeStoryUserDto.toAuthor() =
+        StoryAuthor(id, username, displayName?.takeIf { it.isNotBlank() } ?: username, absoluteUrl(avatarUrl))
 
     suspend fun tray() = safeCall {
         api.tray().require().items.map { StoryTrayItem(it.user.toAuthor(), it.storyCount, it.hasUnseen) }
@@ -53,7 +55,16 @@ class StoryRepository @Inject constructor(
         api.userStories(userId).require().stories.also { list ->
             list.firstOrNull()?.user?.let { authors[userId] = it.toAuthor() }
         }.map {
-            Story(it.id, absoluteUrl(it.mediaUrl).orEmpty(), it.mediaType == "VIDEO", it.caption, it.durationMs, it.createdAt, it.seen, it.viewCount)
+            Story(
+                it.id,
+                absoluteUrl(it.mediaUrl).orEmpty(),
+                it.mediaType == "VIDEO",
+                it.caption,
+                it.durationMs,
+                it.createdAt,
+                it.seen,
+                it.viewCount
+            )
         }
     }
 
@@ -102,7 +113,12 @@ class StoryRepository @Inject constructor(
 
     suspend fun viewers(id: String) = safeCall {
         api.viewers(id).require().viewers.map {
-            StoryViewer(StoryAuthor(it.id, it.username, it.displayName?.takeIf { n -> n.isNotBlank() } ?: it.username, absoluteUrl(it.avatarUrl)), it.viewedAt)
+            StoryViewer(
+                StoryAuthor(
+                    it.id,
+                    it.username,
+                    it.displayName?.takeIf { n -> n.isNotBlank() } ?: it.username,
+                    absoluteUrl(it.avatarUrl)), it.viewedAt)
         }
     }
 

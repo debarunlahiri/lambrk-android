@@ -1,8 +1,13 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Only chat attachments, post media being shared and story captures are exposed to other apps. -->
+<?xml version="1.0" encoding="utf-8"?><!-- Only chat attachments, post media being shared and story captures are exposed to other apps. -->
 <paths>
-    <cache-path name="chat" path="chat/" />
-    <cache-path name="share" path="share/" />
-    <!-- Camera captures and filtered copies for stories. -->
-    <cache-path name="story" path="story/" />
+  <cache-path
+    name="chat"
+    path="chat/" />
+  <cache-path
+    name="share"
+    path="share/" />
+  <!-- Camera captures and filtered copies for stories. -->
+  <cache-path
+    name="story"
+    path="story/" />
 </paths>

@@ -17,7 +17,14 @@ fun LoginRequiredDialog(action: String, onDismiss: () -> Unit, onSignIn: () -> U
 }
 
 @Composable
-fun ConfirmDialog(title: String, message: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, destructive: Boolean = true) {
+fun ConfirmDialog(
+    title: String,
+    message: String,
+    confirm: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    destructive: Boolean = true
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },

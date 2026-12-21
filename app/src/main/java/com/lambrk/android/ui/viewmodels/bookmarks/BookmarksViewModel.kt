@@ -34,7 +34,9 @@ class BookmarksViewModel @Inject constructor(
     private val _state = MutableStateFlow(PagedPostsState())
     val state: StateFlow<PagedPostsState> = _state.asStateFlow()
 
-    init { load(reset = true) }
+    init {
+        load(reset = true)
+    }
 
     fun load(reset: Boolean = false) {
         val s = _state.value
@@ -43,7 +45,17 @@ class BookmarksViewModel @Inject constructor(
         viewModelScope.launch {
             _state.update { it.copy(loading = it.posts.isEmpty(), refreshing = reset && it.posts.isNotEmpty(), error = null) }
             postRepository.bookmarks(page)
-                .onSuccess { p -> _state.update { it.copy(posts = if (reset) p.items else it.posts + p.items, page = page, last = p.isLast, loading = false, refreshing = false) } }
+                .onSuccess { p ->
+                    _state.update {
+                        it.copy(
+                            posts = if (reset) p.items else it.posts + p.items,
+                            page = page,
+                            last = p.isLast,
+                            loading = false,
+                            refreshing = false
+                        )
+                    }
+                }
                 .onFailure { e -> _state.update { it.copy(loading = false, refreshing = false, error = e.message) } }
         }
     }
@@ -53,5 +65,6 @@ class BookmarksViewModel @Inject constructor(
         if (!post.isBookmarked) s.copy(posts = s.posts.filterNot { it.id == post.id })
         else s.copy(posts = s.posts.map { if (it.id == post.id) post else it })
     }
+
     override fun removePost(postId: String) = _state.update { s -> s.copy(posts = s.posts.filterNot { it.id == postId }) }
 }

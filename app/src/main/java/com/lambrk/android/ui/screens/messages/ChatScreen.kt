@@ -106,16 +106,20 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
 
     var toDelete by remember { mutableStateOf<ChatMessage?>(null) }
     var actionsFor by remember { mutableStateOf<ChatMessage?>(null) }
+
     /** Waiting for chats to be picked, oldest first. */
     var forwarding by remember { mutableStateOf<List<ChatMessage>?>(null) }
+
     /** Message ids ticked for forwarding together; empty when not selecting. */
     var selected by remember { mutableStateOf(emptySet<String>()) }
+
     /** The username tapped in a message. */
     var mentioned by remember { mutableStateOf<String?>(null) }
     var highlighted by remember { mutableStateOf<String?>(null) }
     var showAttach by rememberSaveable { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<Media?>(null) }
     val albums = remember(s.messages) { groupAlbums(s.messages) }
+
     // An album is ticked and forwarded as a whole.
     fun idsOf(m: ChatMessage) = albums.first[m.id]?.map { it.id }?.toSet() ?: setOf(m.id)
     fun toggle(m: ChatMessage) {
@@ -169,7 +173,9 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
     LaunchedEffect(owner) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             // Changes arrive as nudges from the socket; this only catches what one missed, or all of it while offline.
-            while (true) { delay(if (connected) 20_000 else 2_500); vm.poll() }
+            while (true) {
+                delay(if (connected) 20_000 else 2_500); vm.poll()
+            }
         }
     }
     // A downloaded video plays in the app; a document goes to whatever can open it.
@@ -185,18 +191,32 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
 
     // Picked and waiting on the preview for captions; nothing is uploaded until Send.
     var picked by rememberSaveable { mutableStateOf(ArrayList<String>()) }
-    fun preview(uris: List<Uri>) { picked = ArrayList(uris.map { it.toString() }) }
+    fun preview(uris: List<Uri>) {
+        picked = ArrayList(uris.map { it.toString() })
+    }
+
     val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_PICKED)) { uris -> preview(uris) }
     val gifs = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> uri?.let { preview(listOf(it)) } }
     val documents = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { preview(listOf(it)) } }
     Scaffold(
         topBar = {
             Column(Modifier.background(c.background).statusBarsPadding()) {
-                if (selected.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (selected.isNotEmpty()) Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     IconButton(onClick = { selected = emptySet() }) { Icon(Fa.Close, "Cancel selection", Modifier.size(18.dp)) }
-                    Text("${selected.size} selected", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                    Text(
+                        "${selected.size} selected",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f).padding(start = 8.dp)
+                    )
                 }
-                else Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                else Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     IconButton(onClick = nav::back) { Icon(Fa.Back, "Back", Modifier.size(20.dp)) }
                     Row(
                         Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(enabled = s.conversationId != null) {
@@ -213,16 +233,34 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
                         Column {
                             // A person's name on top and when they were around underneath.
                             val displayName = if (s.isGroup) "" else s.members.firstOrNull()?.displayName.orEmpty()
-                            Text(displayName.ifBlank { name }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                displayName.ifBlank { name },
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                             val subtitle = when {
                                 s.typing.isNotEmpty() -> if (s.isGroup) typingLine(s) else "typing…"
                                 s.isGroup -> "${s.members.size + 1} members"
                                 else -> presence(other?.online == true, other?.lastSeenAt).orEmpty()
                             }
-                            if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (subtitle.isNotBlank()) Text(
+                                subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = c.muted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
-                    IconButton(onClick = { nav.open(ChatDetailsRoute) }, enabled = s.conversationId != null) { Icon(Fa.More, "Chat details", Modifier.size(18.dp)) }
+                    IconButton(onClick = { nav.open(ChatDetailsRoute) }, enabled = s.conversationId != null) {
+                        Icon(
+                            Fa.More,
+                            "Chat details",
+                            Modifier.size(18.dp)
+                        )
+                    }
                 }
                 HorizontalDivider(color = c.border)
             }
@@ -242,15 +280,29 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
             }
             else Column(Modifier.background(c.background).navigationBarsPadding().imePadding()) {
                 if (offline) OfflineNote()
-                if (s.locating) Text("Finding your location…", style = MaterialTheme.typography.labelMedium, color = c.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                if (s.locating) Text(
+                    "Finding your location…",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = c.muted,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                )
                 if (aiFeatures.catchup && s.unreadAtOpen >= CATCH_UP_FROM && !s.catchUpDismissed) {
                     CatchUpCard(s.unreadAtOpen, s.catchUp, s.catchUpLoading, onAsk = vm::loadCatchUp, onDismiss = vm::dismissCatchUp)
                 }
                 s.replyingTo?.let {
-                    val picture = if (it.type == MessageType.IMAGE || it.type == MessageType.GIF) it.attachmentUrl else linkPicture(s.messages, s.previews, it.id)
+                    val picture = if (it.type == MessageType.IMAGE || it.type == MessageType.GIF) it.attachmentUrl else linkPicture(
+                        s.messages,
+                        s.previews,
+                        it.id
+                    )
                     // Answering an album: it says how many photos, the newest one stands in as the picture.
                     val photos = albums.first[it.id]?.size
-                    ContextBanner("Replying to @${it.senderUsername}", if (photos != null) "$photos photos" else summary(it, s.previews), vm::cancelReplyOrEdit, picture)
+                    ContextBanner(
+                        "Replying to @${it.senderUsername}",
+                        if (photos != null) "$photos photos" else summary(it, s.previews),
+                        vm::cancelReplyOrEdit,
+                        picture
+                    )
                 }
                 s.editing?.let { ContextBanner("Editing message", it.content, vm::cancelReplyOrEdit) }
                 // Replies to the newest message, one-to-one only: hidden while typing or when answering/editing.
@@ -285,9 +337,13 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
         when {
             s.loading -> LoadingState(Modifier.padding(padding))
             s.error != null && s.messages.isEmpty() -> ErrorState(s.error!!, null, Modifier.padding(padding))
-            s.messages.isEmpty() && s.typing.isEmpty() && s.outgoing.isEmpty() -> Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
+            s.messages.isEmpty() && s.typing.isEmpty() && s.outgoing.isEmpty() -> Box(
+                Modifier.padding(padding).fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
                 EmptyState("Say hi to $name", "Every great conversation starts with a hello.", EmptyArt.Messages)
             }
+
             else -> LazyColumn(
                 state = list, reverseLayout = true, modifier = Modifier.padding(padding).fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
@@ -312,104 +368,121 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
                     val newTime = older == null || pauseBetween(older, m)
                     val startsRun = newTime || older?.senderUsername != m.senderUsername
                     val endsRun = newer == null || pauseBetween(m, newer) || newer.senderUsername != m.senderUsername
-                    val flash by animateColorAsState(if (highlighted == m.id) c.foreground.copy(alpha = 0.12f) else Color.Transparent, label = "found")
+                    val flash by animateColorAsState(
+                        if (highlighted == m.id) c.foreground.copy(alpha = 0.12f) else Color.Transparent,
+                        label = "found"
+                    )
                     val ticked = m.id in selected
                     Box(Modifier.animateItem().fillMaxWidth()) {
-                    Column(Modifier.fillMaxWidth().background(flash, RoundedCornerShape(16.dp))) {
-                        if (newTime) TimeLabel(m.createdAt)
-                        Spacer(Modifier.height(if (startsRun) 10.dp else 2.dp))
-                        SwipeToReply(enabled = !m.isDeleted, onReply = { vm.reply(m) }) {
-                        Row(
-                            Modifier.fillMaxWidth()
-                                // A flat band from edge to edge, so ticked neighbours read as one selection.
-                                .drawBehind {
-                                    if (ticked) {
-                                        val edge = 12.dp.toPx()
-                                        drawRect(c.foreground.copy(alpha = 0.08f), Offset(-edge, 0f), Size(size.width + edge * 2, size.height))
+                        Column(Modifier.fillMaxWidth().background(flash, RoundedCornerShape(16.dp))) {
+                            if (newTime) TimeLabel(m.createdAt)
+                            Spacer(Modifier.height(if (startsRun) 10.dp else 2.dp))
+                            SwipeToReply(enabled = !m.isDeleted, onReply = { vm.reply(m) }) {
+                                Row(
+                                    Modifier.fillMaxWidth()
+                                        // A flat band from edge to edge, so ticked neighbours read as one selection.
+                                        .drawBehind {
+                                            if (ticked) {
+                                                val edge = 12.dp.toPx()
+                                                drawRect(
+                                                    c.foreground.copy(alpha = 0.08f),
+                                                    Offset(-edge, 0f),
+                                                    Size(size.width + edge * 2, size.height)
+                                                )
+                                            }
+                                        }
+                                        .padding(vertical = if (selected.isNotEmpty()) 4.dp else 0.dp),
+                                    verticalAlignment = Alignment.Bottom,
+                                ) {
+                                    AnimatedVisibility(selected.isNotEmpty() && !m.isDeleted, Modifier.align(Alignment.CenterVertically)) {
+                                        SelectionMark(ticked)
+                                    }
+                                    // Their face appears once, beside the last message of a run.
+                                    if (m.senderUsername != me) {
+                                        Box(Modifier.width(28.dp)) {
+                                            if (endsRun) Avatar(
+                                                m.senderAvatarUrl, m.senderUsername.take(1).uppercase(), 28.dp,
+                                                Modifier.clip(CircleShape)
+                                                    .clickable(onClickLabel = "View profile") { nav.user(m.senderUsername) },
+                                            )
+                                        }
+                                        Spacer(Modifier.width(8.dp))
+                                    }
+                                    Box(Modifier.weight(1f)) {
+                                        Bubble(
+                                            m = m,
+                                            mine = m.senderUsername == me,
+                                            senderName = if (s.isGroup && m.senderUsername != me && startsRun) {
+                                                s.members.firstOrNull { it.username == m.senderUsername }?.firstName() ?: m.senderUsername
+                                            } else null,
+                                            startsRun = startsRun,
+                                            endsRun = endsRun,
+                                            opening = s.openingId == m.id,
+                                            onImage = {
+                                                viewing = Media(m.attachmentUrl.orEmpty(), null, false, m.type == MessageType.GIF)
+                                            },
+                                            album = album,
+                                            onAlbum = { index ->
+                                                viewingAlbum =
+                                                    album.orEmpty().map { Media(it.attachmentUrl.orEmpty(), null, false, false) } to index
+                                            },
+                                            onOpen = { vm.open(m) },
+                                            previews = s.previews,
+                                            onPreview = vm::preview,
+                                            webPreviews = s.webPreviews,
+                                            onWebPreview = vm::previewWeb,
+                                            onMention = { mentioned = it },
+                                            onLink = { link ->
+                                                when (val preview = s.previews[link.url]) {
+                                                    is LinkPreview.OfPost -> nav.openPost(preview.post)
+                                                    else -> if (link.isProfile) nav.user(link.value) else nav.post(link.value)
+                                                }
+                                            },
+                                            onStopLive = { vm.stopLive(m) },
+                                            onLocation = { nav.open(ChatLocationRoute(m.id)) },
+                                            onLongPress = { actionsFor = m },
+                                            saved = savedFiles,
+                                            saving = savingFiles,
+                                            downloading = downloadProgress,
+                                            openingProgress = s.openingProgress,
+                                            onDownload = download,
+                                            onReact = { vm.react(m, it) },
+                                            // If the answered message is on this phone and was a shared link, its card gives the picture.
+                                            quotedImage = m.replyTo?.let { quoted ->
+                                                quoted.imageUrl ?: linkPicture(
+                                                    s.messages,
+                                                    s.previews,
+                                                    quoted.id
+                                                )
+                                            },
+                                            onQuote = { m.replyTo?.let { vm.jumpTo(it.id) } },
+                                        )
                                     }
                                 }
-                                .padding(vertical = if (selected.isNotEmpty()) 4.dp else 0.dp),
-                            verticalAlignment = Alignment.Bottom,
-                        ) {
-                            AnimatedVisibility(selected.isNotEmpty() && !m.isDeleted, Modifier.align(Alignment.CenterVertically)) {
-                                SelectionMark(ticked)
                             }
-                            // Their face appears once, beside the last message of a run.
-                            if (m.senderUsername != me) {
-                                Box(Modifier.width(28.dp)) {
-                                    if (endsRun) Avatar(
-                                        m.senderAvatarUrl, m.senderUsername.take(1).uppercase(), 28.dp,
-                                        Modifier.clip(CircleShape).clickable(onClickLabel = "View profile") { nav.user(m.senderUsername) },
+                            if (m.id == myLatest) {
+                                val seen = if (s.isGroup) seenBy(s, m) else emptyList()
+                                val label = when {
+                                    !s.isGroup -> "Seen".takeIf { m.isRead }
+                                    seen.isEmpty() -> null
+                                    seen.size == s.members.size -> "Seen by everyone"
+                                    else -> "Seen by " + seen.joinToString { it.firstName() }
+                                }
+                                if (label != null) {
+                                    Text(
+                                        label,
+                                        style = MaterialTheme.typography.labelSmall, color = c.muted, textAlign = TextAlign.End,
+                                        modifier = Modifier.fillMaxWidth().padding(top = 3.dp, end = 4.dp),
                                     )
                                 }
-                                Spacer(Modifier.width(8.dp))
                             }
-                            Box(Modifier.weight(1f)) {
-                            Bubble(
-                                m = m,
-                                mine = m.senderUsername == me,
-                                senderName = if (s.isGroup && m.senderUsername != me && startsRun) {
-                                    s.members.firstOrNull { it.username == m.senderUsername }?.firstName() ?: m.senderUsername
-                                } else null,
-                                startsRun = startsRun,
-                                endsRun = endsRun,
-                                opening = s.openingId == m.id,
-                                onImage = { viewing = Media(m.attachmentUrl.orEmpty(), null, false, m.type == MessageType.GIF) },
-                                album = album,
-                                onAlbum = { index ->
-                                    viewingAlbum = album.orEmpty().map { Media(it.attachmentUrl.orEmpty(), null, false, false) } to index
-                                },
-                                onOpen = { vm.open(m) },
-                                previews = s.previews,
-                                onPreview = vm::preview,
-                                webPreviews = s.webPreviews,
-                                onWebPreview = vm::previewWeb,
-                                onMention = { mentioned = it },
-                                onLink = { link ->
-                                    when (val preview = s.previews[link.url]) {
-                                        is LinkPreview.OfPost -> nav.openPost(preview.post)
-                                        else -> if (link.isProfile) nav.user(link.value) else nav.post(link.value)
-                                    }
-                                },
-                                onStopLive = { vm.stopLive(m) },
-                                onLocation = { nav.open(ChatLocationRoute(m.id)) },
-                                onLongPress = { actionsFor = m },
-                                saved = savedFiles,
-                                saving = savingFiles,
-                                downloading = downloadProgress,
-                                openingProgress = s.openingProgress,
-                                onDownload = download,
-                                onReact = { vm.react(m, it) },
-                                // If the answered message is on this phone and was a shared link, its card gives the picture.
-                                quotedImage = m.replyTo?.let { quoted -> quoted.imageUrl ?: linkPicture(s.messages, s.previews, quoted.id) },
-                                onQuote = { m.replyTo?.let { vm.jumpTo(it.id) } },
+                        }
+                        // While selecting, a tap anywhere on the row ticks it instead of opening what's there.
+                        if (selected.isNotEmpty() && !m.isDeleted) {
+                            Box(
+                                Modifier.matchParentSize().toggleable(value = ticked, role = Role.Checkbox, onValueChange = { toggle(m) }),
                             )
-                            }
                         }
-                        }
-                        if (m.id == myLatest) {
-                            val seen = if (s.isGroup) seenBy(s, m) else emptyList()
-                            val label = when {
-                                !s.isGroup -> "Seen".takeIf { m.isRead }
-                                seen.isEmpty() -> null
-                                seen.size == s.members.size -> "Seen by everyone"
-                                else -> "Seen by " + seen.joinToString { it.firstName() }
-                            }
-                            if (label != null) {
-                                Text(
-                                    label,
-                                    style = MaterialTheme.typography.labelSmall, color = c.muted, textAlign = TextAlign.End,
-                                    modifier = Modifier.fillMaxWidth().padding(top = 3.dp, end = 4.dp),
-                                )
-                            }
-                        }
-                    }
-                    // While selecting, a tap anywhere on the row ticks it instead of opening what's there.
-                    if (selected.isNotEmpty() && !m.isDeleted) {
-                        Box(
-                            Modifier.matchParentSize().toggleable(value = ticked, role = Role.Checkbox, onValueChange = { toggle(m) }),
-                        )
-                    }
                     }
                 }
             }
@@ -442,7 +515,12 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
         }
     }
     viewing?.let { media -> MediaViewer(listOf(media), 0, actions = { saveButton(media)() }) { viewing = null } }
-    viewingAlbum?.let { (items, start) -> MediaViewer(items, start, actions = { page -> items.getOrNull(page)?.let { saveButton(it)() } }) { viewingAlbum = null } }
+    viewingAlbum?.let { (items, start) ->
+        MediaViewer(
+            items,
+            start,
+            actions = { page -> items.getOrNull(page)?.let { saveButton(it)() } }) { viewingAlbum = null }
+    }
     actionsFor?.let { m ->
         MessageActions(
             m = m,
@@ -454,7 +532,8 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
             onCopy = { copyMessage(context, m) },
             onForward = { forwarding = albums.first[m.id] ?: listOf(m) },
             onSelect = { toggle(m) },
-            downloads = (albums.first[m.id] ?: listOf(m)).filter { it.isDownloadable && it.senderUsername != vm.me && it.id !in savedFiles },
+            downloads = (albums.first[m.id]
+                ?: listOf(m)).filter { it.isDownloadable && it.senderUsername != vm.me && it.id !in savedFiles },
             onDownload = download,
             onDeleteForMe = { vm.deleteForMe(m) },
             onDeleteForEveryone = { toDelete = m },
@@ -463,5 +542,12 @@ fun ChatScreen(nav: AppNavigator, vm: ChatViewModel = hiltViewModel()) {
     }
     mentioned?.let { username -> MentionActions(username, s, nav, vm, onDismiss = { mentioned = null }) }
     forwarding?.let { chosen -> ForwardSheet(chosen, onDismiss = { forwarding = null; selected = emptySet() }) }
-    toDelete?.let { m -> ConfirmDialog("Delete for everyone?", "It will be removed for everyone in this chat.", "Delete", { vm.delete(m) }, { toDelete = null }) }
+    toDelete?.let { m ->
+        ConfirmDialog(
+            "Delete for everyone?",
+            "It will be removed for everyone in this chat.",
+            "Delete",
+            { vm.delete(m) },
+            { toDelete = null })
+    }
 }

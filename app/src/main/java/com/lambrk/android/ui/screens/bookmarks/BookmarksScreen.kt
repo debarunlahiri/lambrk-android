@@ -28,12 +28,25 @@ fun BookmarksScreen(nav: AppNavigator, vm: BookmarksViewModel = hiltViewModel())
     val list = rememberLazyListState()
     list.OnNearEnd { vm.load() }
     Scaffold(topBar = { LambrkTopBar("Bookmarks", onBack = nav::back) }) { padding ->
-        PullToRefreshBox(isRefreshing = s.refreshing, onRefresh = { vm.load(reset = true) }, modifier = Modifier.padding(padding).fillMaxSize()) {
+        PullToRefreshBox(
+            isRefreshing = s.refreshing,
+            onRefresh = { vm.load(reset = true) },
+            modifier = Modifier
+                .padding(padding)
+                .fillMaxSize(),
+        ) {
             LazyColumn(state = list, contentPadding = PaddingValues(bottom = 96.dp)) {
                 when {
                     s.loading -> item { LoadingState() }
                     s.error != null && s.posts.isEmpty() -> item { ErrorState(s.error!!, { vm.load(reset = true) }) }
-                    s.posts.isEmpty() -> item { EmptyState("Nothing saved yet", "Tap the bookmark on any post to keep it here for later", EmptyArt.Bookmarks) }
+                    s.posts.isEmpty() -> item {
+                        EmptyState(
+                            "Nothing saved yet",
+                            "Tap the bookmark on any post to keep it here for later",
+                            EmptyArt.Bookmarks,
+                        )
+                    }
+
                     else -> items(s.posts, key = { it.id }) { p -> PostCard(p, me, nav.postActions(vm), Modifier.animateItem()) }
                 }
             }

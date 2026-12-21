@@ -74,15 +74,22 @@ class TokenAuthenticator @Inject constructor(
                 is RefreshResult.Success -> {
                     val tokens = result.tokens
                     sessionManager.saveBlocking(
-                        AuthResponseDto(accessToken = tokens.accessToken, refreshToken = tokens.refreshToken, expiresIn = 15 * 60, user = user),
+                        AuthResponseDto(
+                            accessToken = tokens.accessToken,
+                            refreshToken = tokens.refreshToken,
+                            expiresIn = 15 * 60,
+                            user = user
+                        ),
                     )
                     response.request.newBuilder().header("Authorization", "Bearer ${tokens.accessToken}").build()
                 }
+
                 RefreshResult.Rejected -> {
                     accounts.expire(user.id)
                     sessionManager.clearBlocking()
                     null
                 }
+
                 RefreshResult.Unreachable -> null
             }
         }

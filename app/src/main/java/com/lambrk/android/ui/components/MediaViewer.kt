@@ -57,9 +57,24 @@ fun MediaViewer(
                         }
                         val ready = source
                         when {
-                            ready == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
-                            ready.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Couldn't load this video", color = Color.White) }
-                            else -> VideoPlayer(ready, playWhenReady = page == pager.currentPage, showControls = true, modifier = Modifier.fillMaxSize(), zoom = zoom)
+                            ready == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(
+                                    color = Color.White
+                                )
+                            }
+
+                            ready.isEmpty() -> Box(
+                                Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) { Text("Couldn't load this video", color = Color.White) }
+
+                            else -> VideoPlayer(
+                                ready,
+                                playWhenReady = page == pager.currentPage,
+                                showControls = true,
+                                modifier = Modifier.fillMaxSize(),
+                                zoom = zoom
+                            )
                         }
                     }
                 } else {

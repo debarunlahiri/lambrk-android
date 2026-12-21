@@ -20,11 +20,16 @@ import javax.inject.Inject
 /** Reply, "Mark as read" and "Mute", used from a notification without opening the app. */
 @AndroidEntryPoint
 class NotificationActionReceiver : BroadcastReceiver() {
-    @Inject lateinit var messages: MessageRepository
-    @Inject lateinit var notifications: NotificationRepository
-    @Inject lateinit var comments: CommentRepository
-    @Inject lateinit var session: SessionManager
-    @Inject lateinit var realtime: RealtimeManager
+    @Inject
+    lateinit var messages: MessageRepository
+    @Inject
+    lateinit var notifications: NotificationRepository
+    @Inject
+    lateinit var comments: CommentRepository
+    @Inject
+    lateinit var session: SessionManager
+    @Inject
+    lateinit var realtime: RealtimeManager
 
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getIntExtra("id", 0)
@@ -57,17 +62,20 @@ class NotificationActionReceiver : BroadcastReceiver() {
                                 }
                                 // Left in place, so the text can be tried again from the app.
                                 .onFailure { shade.cancel(id) }
+
                             conversationId != null -> {
                                 val sent = messages.send(conversationId, reply).isSuccess
                                 if (sent) messages.markRead(conversationId)
                                 Notifications.replied(context, conversationId, reply, sent)
                             }
                         }
+
                         Notifications.ACTION_READ -> {
                             if (conversationId != null) messages.markRead(conversationId)
                             notificationId?.let { notifications.markRead(it) }
                             shade.cancel(id)
                         }
+
                         Notifications.ACTION_MUTE -> if (conversationId != null) {
                             messages.setMuted(conversationId, true, Notifications.MUTE_HOURS).onSuccess { shade.cancel(id) }
                         }

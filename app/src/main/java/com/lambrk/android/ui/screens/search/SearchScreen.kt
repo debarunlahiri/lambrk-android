@@ -52,10 +52,13 @@ fun SearchScreen(nav: AppNavigator, vm: SearchViewModel = hiltViewModel()) {
             Row(Modifier.statusBarsPadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = nav::back) { Icon(Fa.Back, "Back") }
                 OutlinedTextField(
-                    value = s.query, onValueChange = vm::onQuery, placeholder = { Text("Search Lambrk", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    value = s.query,
+                    onValueChange = vm::onQuery,
+                    placeholder = { Text("Search Lambrk", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     leadingIcon = { Icon(Fa.Search, null) },
                     trailingIcon = { if (s.query.isNotEmpty()) IconButton(onClick = vm::clear) { Icon(Fa.Close, "Clear") } },
-                    singleLine = true, shape = RoundedCornerShape(24.dp),
+                    singleLine = true,
+                    shape = RoundedCornerShape(24.dp),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { vm.search() }),
                     modifier = Modifier.weight(1f).focusRequester(focus),
@@ -66,13 +69,21 @@ fun SearchScreen(nav: AppNavigator, vm: SearchViewModel = hiltViewModel()) {
         val selectedTab = searchTabs.indexOfFirst { it.first == s.type }.coerceAtLeast(0)
         Column(Modifier.padding(padding)) {
             ScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 12.dp, containerColor = c.background) {
-                searchTabs.forEach { (key, label) -> Tab(selected = s.type == key, onClick = { vm.selectType(key) }, text = { Text(label) }) }
+                searchTabs.forEach { (key, label) ->
+                    Tab(
+                        selected = s.type == key,
+                        onClick = { vm.selectType(key) },
+                        text = { Text(label) })
+                }
             }
             SlidingTabContent(selectedIndex = selectedTab) {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp)) {
                     if (s.suggestions.isNotEmpty()) {
                         items(s.suggestions) { sug ->
-                            ListItem(headlineContent = { Text(sug) }, leadingContent = { Icon(Fa.Search, null) }, modifier = Modifier.clickable { vm.search(sug) })
+                            ListItem(
+                                headlineContent = { Text(sug) },
+                                leadingContent = { Icon(Fa.Search, null) },
+                                modifier = Modifier.clickable { vm.search(sug) })
                         }
                     }
                     val r = s.results
@@ -94,8 +105,15 @@ fun SearchScreen(nav: AppNavigator, vm: SearchViewModel = hiltViewModel()) {
                                         modifier = Modifier.clickable { vm.search(q) },
                                     )
                                 }
-                            } else item { EmptyState("What are you curious about?", "Find posts, people and communities. Type something to start exploring", EmptyArt.Search) }
+                            } else item {
+                                EmptyState(
+                                    "What are you curious about?",
+                                    "Find posts, people and communities. Type something to start exploring",
+                                    EmptyArt.Search
+                                )
+                            }
                         }
+
                         else -> searchResults(r, s.query, nav, me, nav.postActions(vm))
                     }
                 }

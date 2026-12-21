@@ -53,6 +53,7 @@ sealed interface UploadEvent {
         /** Set for a story: whose viewer to open. */
         val storyUserId: String? = null,
     ) : UploadEvent
+
     /** The draft is kept; [thumbnail] is its local photo, if any. */
     data class Failed(val message: String, val draftId: String, val thumbnail: Uri?) : UploadEvent
 }
@@ -91,7 +92,14 @@ class UploadManager @Inject constructor(
     }
 
     /** Saves the item as a draft (copying its media) and queues it. Returns right away. */
-    fun enqueue(kind: String, caption: String, communityId: String?, communityName: String?, media: List<Uri>, video: VideoDetails? = null) {
+    fun enqueue(
+        kind: String,
+        caption: String,
+        communityId: String?,
+        communityName: String?,
+        media: List<Uri>,
+        video: VideoDetails? = null
+    ) {
         val label = labelFor(kind)
         val tempId = "pending-${System.nanoTime()}"
         _active.update { it + ActiveUpload(tempId, label, 0f, preparing = true) }
@@ -145,7 +153,14 @@ class UploadManager @Inject constructor(
                 drafts.delete(id)
                 finish(UploadEvent.Published("Your story is live", photo, null, false, auth.currentUser.value?.id), "Story shared")
             } else {
-                val post = posts.createPost(draft.caption, draft.communityId, uris, loopMix = draft.kind == ComposeKind.LOOPMIX, onProgress = onProgress, video = draft.video).getOrThrow()
+                val post = posts.createPost(
+                    draft.caption,
+                    draft.communityId,
+                    uris,
+                    loopMix = draft.kind == ComposeKind.LOOPMIX,
+                    onProgress = onProgress,
+                    video = draft.video
+                ).getOrThrow()
                 val photo = post.media.firstOrNull()?.let { it.thumbnailUrl ?: it.url }
                 drafts.delete(id)
                 val what = if (draft.kind == ComposeKind.LOOPMIX) "LoopMix" else "Post"
@@ -192,7 +207,9 @@ class UploadManager @Inject constructor(
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
         val open = PendingIntent.getActivity(
-            context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            context,
+            0,
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val n = NotificationCompat.Builder(context, CHANNEL_RESULT)

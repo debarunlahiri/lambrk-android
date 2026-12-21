@@ -55,6 +55,7 @@ data class Outgoing(val key: Int, val file: Attachment, val progress: Float = 0f
 
 private val Attachment.isImage get() = mime.startsWith("image/")
 private val Attachment.isVideo get() = mime.startsWith("video/")
+
 /** Still photos sent together are shown as one album. */
 val Attachment.isAlbumPhoto get() = isImage && mime != "image/gif"
 
@@ -103,7 +104,15 @@ private fun Thumbnail(file: Attachment, modifier: Modifier) {
     Box(modifier.background(Color.Gray.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
         when {
             file.isImage -> AsyncImage(file.uri, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
-            file.isVideo -> rememberFrame(file.uri)?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize()) }
+            file.isVideo -> rememberFrame(file.uri)?.let {
+                Image(
+                    it,
+                    null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize()
+                )
+            }
+
             else -> Icon(Fa.Folder, null, tint = Color.White, modifier = Modifier.size(20.dp))
         }
     }
@@ -114,7 +123,13 @@ private fun Thumbnail(file: Attachment, modifier: Modifier) {
  * Send is pressed.
  */
 @Composable
-internal fun AttachmentPreview(uris: List<Uri>, sendingTo: String, busy: Boolean, onDismiss: () -> Unit, onSend: (List<Attachment>) -> Unit) {
+internal fun AttachmentPreview(
+    uris: List<Uri>,
+    sendingTo: String,
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onSend: (List<Attachment>) -> Unit
+) {
     val context = LocalContext.current
     val files by produceState<List<Attachment>?>(null, uris) { value = withContext(Dispatchers.IO) { uris.map { describe(context, it) } } }
     var captions by rememberSaveable(uris.map { it.toString() }) { mutableStateOf(ArrayList(uris.map { "" })) }
@@ -128,12 +143,26 @@ internal fun AttachmentPreview(uris: List<Uri>, sendingTo: String, busy: Boolean
         Column(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onDismiss) { Icon(Fa.Close, "Cancel", tint = Color.White) }
-                Text("Send to $sendingTo", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                if (kept.size > 1) Text("${pager.currentPage + 1}/${kept.size}", color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(end = 12.dp))
+                Text(
+                    "Send to $sendingTo",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                if (kept.size > 1) Text(
+                    "${pager.currentPage + 1}/${kept.size}",
+                    color = Color.White.copy(alpha = 0.7f),
+                    modifier = Modifier.padding(end = 12.dp)
+                )
             }
             val ready = files
             if (ready == null) {
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
+                Box(
+                    Modifier.weight(1f).fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) { CircularProgressIndicator(color = Color.White) }
                 return@Column
             }
             HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), key = { kept[it] }) { page ->
@@ -141,7 +170,11 @@ internal fun AttachmentPreview(uris: List<Uri>, sendingTo: String, busy: Boolean
             }
             val at = kept.getOrNull(pager.currentPage) ?: return@Column
             if (kept.size > 1) {
-                LazyRow(Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyRow(
+                    Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     itemsIndexed(kept) { page, index ->
                         val shape = RoundedCornerShape(10.dp)
                         Box(Modifier.size(56.dp).clip(shape).clickable { scope.launch { pager.animateScrollToPage(page) } }) {
@@ -176,7 +209,12 @@ internal fun AttachmentPreview(uris: List<Uri>, sendingTo: String, busy: Boolean
                     colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = Color.Black),
                 ) { Icon(Fa.Send, "Send", Modifier.size(20.dp)) }
             }
-            if (busy) Text("Wait for the current upload to finish", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.CenterHorizontally))
+            if (busy) Text(
+                "Wait for the current upload to finish",
+                color = Color.White.copy(alpha = 0.7f),
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            )
         }
     }
 }
@@ -187,10 +225,18 @@ private fun FullPreview(file: Attachment, active: Boolean) {
         when {
             file.isImage -> AsyncImage(file.uri, file.name, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
             file.isVideo -> if (active) VideoPreview(file.uri) else Thumbnail(file, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-            else -> Column(Modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            else -> Column(
+                Modifier.padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Icon(Fa.Folder, null, tint = Color.White, modifier = Modifier.size(64.dp))
                 Text(file.name, color = Color.White, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
-                if (file.size >= 0) Text(fileSize(file.size), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelMedium)
+                if (file.size >= 0) Text(
+                    fileSize(file.size),
+                    color = Color.White.copy(alpha = 0.7f),
+                    style = MaterialTheme.typography.labelMedium
+                )
             }
         }
     }
@@ -211,7 +257,13 @@ private fun VideoPreview(uri: Uri) {
 @Composable
 internal fun ProgressRing(progress: Float, modifier: Modifier = Modifier) {
     Box(modifier.size(56.dp).background(Color.Black.copy(alpha = 0.55f), CircleShape), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(progress = { progress }, modifier = Modifier.size(48.dp), color = Color.White, trackColor = Color.White.copy(alpha = 0.25f), strokeWidth = 3.dp)
+        CircularProgressIndicator(
+            progress = { progress },
+            modifier = Modifier.size(48.dp),
+            color = Color.White,
+            trackColor = Color.White.copy(alpha = 0.25f),
+            strokeWidth = 3.dp
+        )
         Text("${(progress * 100).toInt()}%", color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
     }
 }
@@ -224,7 +276,11 @@ internal fun ProgressRing(progress: Float, modifier: Modifier = Modifier) {
 internal fun OutgoingBubbles(outgoing: List<Outgoing>) {
     val c = Lambrk.colors
     val shape = RoundedCornerShape(20.dp)
-    Column(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(
+        Modifier.fillMaxWidth().padding(top = 6.dp),
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
         if (outgoing.size > 1 && outgoing.all { it.file.isAlbumPhoto }) {
             val overall = outgoing.sumOf { it.progress.toDouble() }.toFloat() / outgoing.size
             Box(Modifier.width(250.dp).clip(shape), contentAlignment = Alignment.Center) {
@@ -236,7 +292,12 @@ internal fun OutgoingBubbles(outgoing: List<Outgoing>) {
                                     Thumbnail(item.file, Modifier.matchParentSize())
                                     if (row * 2 + i == 3 && outgoing.size > 4) {
                                         Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.5f)))
-                                        Text("+${outgoing.size - 4}", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            "+${outgoing.size - 4}",
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.headlineSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
                                     }
                                 }
                             }
@@ -257,11 +318,22 @@ internal fun OutgoingBubbles(outgoing: List<Outgoing>) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             ProgressRing(item.progress)
                             Spacer(Modifier.width(10.dp))
-                            Text(item.file.name, color = c.foreground, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                item.file.name,
+                                color = c.foreground,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
                         }
                     }
                     if (item.file.caption.isNotBlank()) {
-                        Text(item.file.caption, color = c.foreground, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp))
+                        Text(
+                            item.file.caption,
+                            color = c.foreground,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
+                        )
                     }
                 }
             }

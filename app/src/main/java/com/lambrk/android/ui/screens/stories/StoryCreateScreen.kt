@@ -78,6 +78,7 @@ fun StoryCreateScreen(nav: AppNavigator, vm: StoryCreateViewModel = hiltViewMode
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) vm.pick(uri, context.contentResolver.getType(uri))
     }
+
     fun choose() = picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
 
     var tool by rememberSaveable { mutableStateOf<EditTool?>(null) }
@@ -95,10 +96,14 @@ fun StoryCreateScreen(nav: AppNavigator, vm: StoryCreateViewModel = hiltViewMode
             CropEditor(media, s.isVideo, s.filter, s.aspect, s.crop, s.trimStartMs, s.trimEndMs) { vm.crop(it); tool = null }
             return
         }
+
         EditTool.TRIM -> {
-            TrimEditor(media, s.filter, s.aspect, s.durationMs, s.trimStartMs, s.trimEndMs) { start, end -> vm.trim(start, end); tool = null }
+            TrimEditor(media, s.filter, s.aspect, s.durationMs, s.trimStartMs, s.trimEndMs) { start, end ->
+                vm.trim(start, end); tool = null
+            }
             return
         }
+
         null -> Unit
     }
     LightSystemBarIcons()
@@ -123,13 +128,30 @@ fun StoryCreateScreen(nav: AppNavigator, vm: StoryCreateViewModel = hiltViewMode
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             s.error?.let {
-                Text(it, color = Color.White, modifier = Modifier.fillMaxWidth().background(c.error.copy(alpha = 0.85f), RoundedCornerShape(14.dp)).padding(12.dp))
+                Text(
+                    it,
+                    color = Color.White,
+                    modifier = Modifier.fillMaxWidth().background(c.error.copy(alpha = 0.85f), RoundedCornerShape(14.dp)).padding(12.dp)
+                )
             }
-            if (s.canFilter) FilterRow(rememberThumbnail(media, s.isVideo, s.trimStartMs), s.filter, enabled = !s.sharing, onSelect = vm::filter)
+            if (s.canFilter) FilterRow(
+                rememberThumbnail(media, s.isVideo, s.trimStartMs),
+                s.filter,
+                enabled = !s.sharing,
+                onSelect = vm::filter
+            )
             OutlinedTextField(
                 value = s.caption,
                 onValueChange = vm::caption,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), placeholder = { Text("Add a caption...", color = Color.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                placeholder = {
+                    Text(
+                        "Add a caption...",
+                        color = Color.White.copy(alpha = 0.7f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 colors = OutlinedTextFieldDefaults.colors(

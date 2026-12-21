@@ -24,8 +24,13 @@ object Dismissed {
     private val authors = mutableStateMapOf<String, Boolean>()
 
     fun hides(viewerId: String?, post: Post) = posts["$viewerId:${post.id}"] == true || authors["$viewerId:${post.author.id}"] == true
-    fun post(viewerId: String?, postId: String, gone: Boolean = true) { posts["$viewerId:$postId"] = gone }
-    fun author(viewerId: String?, authorId: String, gone: Boolean = true) { authors["$viewerId:$authorId"] = gone }
+    fun post(viewerId: String?, postId: String, gone: Boolean = true) {
+        posts["$viewerId:$postId"] = gone
+    }
+
+    fun author(viewerId: String?, authorId: String, gone: Boolean = true) {
+        authors["$viewerId:$authorId"] = gone
+    }
 }
 
 /** What the options on someone else's post do. */

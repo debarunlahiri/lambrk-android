@@ -18,33 +18,42 @@ class E2eeCryptoTest {
 
     private fun message() = E2eeCrypto.seal(Payload("hello"), "chat|alice", alice.private, alicePublic, members)
 
-    @Test fun membersCanReadIncludingTheSender() {
+    @Test
+    fun membersCanReadIncludingTheSender() {
         val sealed = message()
         assertEquals("hello", E2eeCrypto.open(sealed, "chat|alice", "bob", bob.private)?.t)
         assertEquals("hello", E2eeCrypto.open(sealed, "chat|alice", "alice", alice.private)?.t)
         assertEquals(alicePublic, E2eeCrypto.senderKey(sealed))
     }
 
-    @Test fun theWordsAreNotInTheMessage() = assertEquals(false, message().contains("hello"))
+    @Test
+    fun theWordsAreNotInTheMessage() = assertEquals(false, message().contains("hello"))
 
-    @Test fun othersCannotReadIt() {
+    @Test
+    fun othersCannotReadIt() {
         assertNull(E2eeCrypto.open(message(), "chat|alice", "bob", eve.private))
         assertNull(E2eeCrypto.open(message(), "chat|alice", "eve", eve.private))
     }
 
-    @Test fun itCannotBeMovedToAnotherChatOrSender() {
+    @Test
+    fun itCannotBeMovedToAnotherChatOrSender() {
         assertNull(E2eeCrypto.open(message(), "other|alice", "bob", bob.private))
         assertNull(E2eeCrypto.open(message(), "chat|bob", "bob", bob.private))
     }
 
-    @Test fun backupOpensOnlyWithThePin() {
+    @Test
+    fun backupOpensOnlyWithThePin() {
         val locked = E2eeCrypto.lock(alice.private.encoded, "246810")
         assertArrayEquals(alice.private.encoded, E2eeCrypto.unlock(locked, "246810"))
         assertNull(E2eeCrypto.unlock(locked, "000000"))
     }
 
-    @Test fun bothSidesSeeTheSameSafetyCode() {
+    @Test
+    fun bothSidesSeeTheSameSafetyCode() {
         assertEquals(E2eeCrypto.safetyCode(alicePublic, bobPublic), E2eeCrypto.safetyCode(bobPublic, alicePublic))
-        assertNotEquals(E2eeCrypto.safetyCode(alicePublic, bobPublic), E2eeCrypto.safetyCode(alicePublic, E2eeCrypto.encode(eve.public.encoded)))
+        assertNotEquals(
+            E2eeCrypto.safetyCode(alicePublic, bobPublic),
+            E2eeCrypto.safetyCode(alicePublic, E2eeCrypto.encode(eve.public.encoded))
+        )
     }
 }

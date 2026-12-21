@@ -37,10 +37,13 @@ import javax.inject.Inject
  */
 @AndroidEntryPoint
 class LiveLocationService : Service() {
-    @Inject lateinit var messages: MessageRepository
-    @Inject lateinit var auth: AuthRepository
+    @Inject
+    lateinit var messages: MessageRepository
+    @Inject
+    lateinit var auth: AuthRepository
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
     /** Message id to the time (epoch ms) its share ends. */
     private val shares = mutableMapOf<String, Long>()
     private var ownerId: String? = null
@@ -112,6 +115,7 @@ class LiveLocationService : Service() {
                     listen()
                 }
             }
+
             ACTION_STOP -> intent.getStringExtra(EXTRA_ID)?.let { id -> scope.launch { messages.stopLiveLocation(id); end(id) } }
                 ?: scope.launch {
                     shares.keys.toList().forEach { messages.stopLiveLocation(it); shares.remove(it) }
@@ -197,6 +201,7 @@ class LiveLocationService : Service() {
         private const val NOTIFICATION_ID = 4102
         private const val UPDATE_MS = 2_000L
         private const val IDLE_BEAT_MS = 15_000L
+
         /** Metres a second; slower than this is standing still. */
         private const val IDLE_SPEED = 0.7f
 

@@ -75,7 +75,12 @@ private fun IconTile(icon: ImageVector, danger: Boolean) {
 private fun RowText(title: String, subtitle: String?, danger: Boolean, modifier: Modifier = Modifier) {
     val c = Lambrk.colors
     Column(modifier) {
-        Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = if (danger) c.error else c.foreground)
+        Text(
+            title,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = if (danger) c.error else c.foreground
+        )
         if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = c.muted)
     }
 }

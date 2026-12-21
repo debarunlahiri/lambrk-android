@@ -74,8 +74,10 @@ fun ComposeScreen(nav: AppNavigator, me: User?, vm: ComposeViewModel = hiltViewM
     Scaffold(
         topBar = {
             LambrkTopBar(s.title, onBack = nav::back) {
-                Button(onClick = vm::publish, enabled = s.canPublish, shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(containerColor = c.foreground, contentColor = c.background)) {
+                Button(
+                    onClick = vm::publish, enabled = s.canPublish, shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(containerColor = c.foreground, contentColor = c.background)
+                ) {
                     Icon(Fa.Send, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("Publish")
                 }
                 Spacer(Modifier.width(8.dp))
@@ -94,8 +96,10 @@ fun ComposeScreen(nav: AppNavigator, me: User?, vm: ComposeViewModel = hiltViewM
                 }
                 // Under the header at full width: its own inset puts the words in line with the picture.
                 TextField(
-                    value = s.content, onValueChange = vm::onContent,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), placeholder = { Text(s.placeholder, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                    value = s.content,
+                    onValueChange = vm::onContent,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    placeholder = { Text(s.placeholder, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                     textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Light),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp),
                     colors = TextFieldDefaults.colors(
@@ -108,10 +112,16 @@ fun ComposeScreen(nav: AppNavigator, me: User?, vm: ComposeViewModel = hiltViewM
                         itemsIndexed(s.media) { i, m ->
                             Box(Modifier.size(140.dp).clip(RoundedCornerShape(16.dp)).background(c.surface)) {
                                 AsyncImage(m.uri, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
-                                if (m.isVideo) Icon(Fa.Video, null, tint = Color.White, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp))
+                                if (m.isVideo) Icon(
+                                    Fa.Video,
+                                    null,
+                                    tint = Color.White,
+                                    modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
+                                )
                                 IconButton(
                                     onClick = { vm.removeMedia(i) }, enabled = !s.publishing,
-                                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(30.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)),
+                                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(30.dp).clip(CircleShape)
+                                        .background(Color.Black.copy(alpha = 0.5f)),
                                 ) { Icon(Fa.Close, "Remove", tint = Color.White, modifier = Modifier.size(16.dp)) }
                             }
                         }
@@ -119,13 +129,22 @@ fun ComposeScreen(nav: AppNavigator, me: User?, vm: ComposeViewModel = hiltViewM
                     Spacer(Modifier.height(12.dp))
                 }
                 HorizontalDivider(color = c.border)
-                Row(Modifier.fillMaxWidth().background(c.surface.copy(alpha = 0.5f)).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth().background(c.surface.copy(alpha = 0.5f)).padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     if (!s.isVideoKind) {
-                        IconButton(onClick = { pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = !s.publishing && !s.isFull) {
+                        IconButton(
+                            onClick = { pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                            enabled = !s.publishing && !s.isFull
+                        ) {
                             Icon(Fa.Image, "Add photos", tint = if (s.isFull) c.muted else c.accent)
                         }
                     }
-                    IconButton(onClick = { pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) }, enabled = !s.publishing && !s.isFull) {
+                    IconButton(
+                        onClick = { pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
+                        enabled = !s.publishing && !s.isFull
+                    ) {
                         Icon(Fa.Video, "Add videos", tint = if (s.isFull) c.muted else c.accent)
                     }
                     Box {
@@ -137,9 +156,15 @@ fun ComposeScreen(nav: AppNavigator, me: User?, vm: ComposeViewModel = hiltViewM
                         }
                         DropdownMenu(expanded = communityMenu, onDismissRequest = { communityMenu = false }) {
                             DropdownMenuItem(text = { Text("No community") }, onClick = { vm.selectCommunity(null); communityMenu = false })
-                            if (s.communities.isEmpty()) DropdownMenuItem(text = { Text("No subscriptions yet", color = c.muted) }, onClick = {}, enabled = false)
+                            if (s.communities.isEmpty()) DropdownMenuItem(
+                                text = { Text("No subscriptions yet", color = c.muted) },
+                                onClick = {},
+                                enabled = false
+                            )
                             s.communities.forEach { comm ->
-                                DropdownMenuItem(text = { Text("c/${comm.name}") }, onClick = { vm.selectCommunity(comm.id); communityMenu = false })
+                                DropdownMenuItem(
+                                    text = { Text("c/${comm.name}") },
+                                    onClick = { vm.selectCommunity(comm.id); communityMenu = false })
                             }
                         }
                     }
@@ -157,7 +182,11 @@ fun ComposeScreen(nav: AppNavigator, me: User?, vm: ComposeViewModel = hiltViewM
             }
             s.error?.let {
                 Spacer(Modifier.height(12.dp))
-                Text(it, color = c.error, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.error.copy(alpha = 0.1f)).padding(12.dp))
+                Text(
+                    it,
+                    color = c.error,
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.error.copy(alpha = 0.1f)).padding(12.dp)
+                )
             }
         }
     }

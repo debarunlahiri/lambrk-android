@@ -37,7 +37,13 @@ internal fun CatchUpCard(count: Int, summary: String?, loading: Boolean, onAsk: 
             } else {
                 Text("$count unread messages", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 if (loading) Text("Reading what you missed…", style = MaterialTheme.typography.labelMedium, color = c.muted)
-                else Text("What did I miss?", style = MaterialTheme.typography.labelLarge, color = c.accent, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onAsk))
+                else Text(
+                    "What did I miss?",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = c.accent,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable(onClick = onAsk)
+                )
             }
         }
         if (loading) CircularProgressIndicator(Modifier.size(18.dp).padding(end = 0.dp), strokeWidth = 2.dp)

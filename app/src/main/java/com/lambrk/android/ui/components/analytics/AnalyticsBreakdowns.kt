@@ -50,7 +50,11 @@ internal fun LazyListScope.watching(video: VideoStatsDto) {
                 if (length > 0) video.averageMs.toFloat() / length else 0f,
             )
             Spacer(Modifier.height(14.dp))
-            Meter("Watched to the end", "${video.finished} of ${video.viewers}", if (video.viewers > 0) video.finished.toFloat() / video.viewers else 0f)
+            Meter(
+                "Watched to the end",
+                "${video.finished} of ${video.viewers}",
+                if (video.viewers > 0) video.finished.toFloat() / video.viewers else 0f
+            )
         }
     }
 }
@@ -139,7 +143,13 @@ private fun Breakdown(title: String, icon: ImageVector, slices: List<SliceDto>, 
             val share = slice.count.toFloat() / total
             Spacer(Modifier.height(12.dp))
             Row {
-                Text(name(slice.label), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    name(slice.label),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
                 Text("${(share * 100).roundToInt()}%", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
             }
             Spacer(Modifier.height(6.dp))
@@ -184,7 +194,11 @@ private fun Legend(color: Color, label: String, count: Int, share: Float) {
         Spacer(Modifier.width(8.dp))
         Column {
             Text(label, style = MaterialTheme.typography.bodyMedium)
-            Text("${compact(count)} · ${(share * 100).roundToInt()}%", color = Lambrk.colors.muted, style = MaterialTheme.typography.bodySmall)
+            Text(
+                "${compact(count)} · ${(share * 100).roundToInt()}%",
+                color = Lambrk.colors.muted,
+                style = MaterialTheme.typography.bodySmall
+            )
         }
     }
 }

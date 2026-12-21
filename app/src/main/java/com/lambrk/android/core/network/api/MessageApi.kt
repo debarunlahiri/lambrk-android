@@ -153,7 +153,11 @@ interface MessageApi {
     suspend fun joinRequests(@Path("id") id: String): Envelope<NodeJoinRequestsDto>
 
     @POST("api/conversations/{id}/requests/{userId}")
-    suspend fun answerJoinRequest(@Path("id") id: String, @Path("userId") userId: String, @Body body: NodeJoinAnswerRequest): Envelope<NodeConversationWrapperDto>
+    suspend fun answerJoinRequest(
+        @Path("id") id: String,
+        @Path("userId") userId: String,
+        @Body body: NodeJoinAnswerRequest
+    ): Envelope<NodeConversationWrapperDto>
 
     @POST("api/conversations/{id}/report")
     suspend fun report(@Path("id") id: String, @Body body: NodeChatReportRequest): Envelope<Unit>

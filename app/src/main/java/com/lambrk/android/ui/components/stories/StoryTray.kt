@@ -75,7 +75,15 @@ private enum class RingStyle { NONE, SEEN, UNSEEN }
 
 /** The ring round a story you haven't watched; it ends on its first colour so there is no seam. */
 private val NewStoryRing = Brush.sweepGradient(
-    listOf(Color(0xFFFEDA75), Color(0xFFFA7E1E), Color(0xFFD62976), Color(0xFF962FBF), Color(0xFF4F5BD5), Color(0xFFD62976), Color(0xFFFEDA75)),
+    listOf(
+        Color(0xFFFEDA75),
+        Color(0xFFFA7E1E),
+        Color(0xFFD62976),
+        Color(0xFF962FBF),
+        Color(0xFF4F5BD5),
+        Color(0xFFD62976),
+        Color(0xFFFEDA75)
+    ),
 )
 
 @Composable
@@ -114,6 +122,13 @@ private fun StoryBubble(
             }
         }
         Spacer(Modifier.height(4.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = c.foreground, modifier = Modifier.padding(horizontal = 2.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = c.foreground,
+            modifier = Modifier.padding(horizontal = 2.dp)
+        )
     }
 }

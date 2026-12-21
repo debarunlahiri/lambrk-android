@@ -40,7 +40,9 @@ fun StoryPrivacySettings(vm: StoryPrivacyViewModel = hiltViewModel()) {
         Text("Who can see your stories", fontWeight = FontWeight.Bold)
         AUDIENCES.forEach { (value, title, detail) ->
             Row(
-                Modifier.fillMaxWidth().selectable(s.audience == value, enabled = s.audience != null, role = Role.RadioButton) { vm.choose(value) }.padding(vertical = 8.dp),
+                Modifier.fillMaxWidth()
+                    .selectable(s.audience == value, enabled = s.audience != null, role = Role.RadioButton) { vm.choose(value) }
+                    .padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RadioButton(selected = s.audience == value, onClick = null)
@@ -74,11 +76,17 @@ private fun CloseFriendsDialog(s: StoryPrivacyState, onSet: (StoryAuthor, Boolea
                     IconButton(onClick = onDismiss) { Icon(Fa.Back, "Back", Modifier.size(20.dp)) }
                     Text("Close friends", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 }
-                Text("Only you can see this list. People aren't told when you add or remove them.", color = c.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
+                Text(
+                    "Only you can see this list. People aren't told when you add or remove them.",
+                    color = c.muted,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
                 LazyColumn(Modifier.fillMaxSize()) {
                     items(people, key = { it.id }) { person ->
                         val on = person.id in chosen
-                        Row(Modifier.animateItem().fillMaxWidth().clickable { onSet(person, !on) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.animateItem().fillMaxWidth().clickable { onSet(person, !on) }
+                            .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Avatar(person.avatarUrl, person.initials, 44.dp)
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
@@ -89,7 +97,13 @@ private fun CloseFriendsDialog(s: StoryPrivacyState, onSet: (StoryAuthor, Boolea
                         }
                     }
                     if (s.followers == null) item { LoadingState() }
-                    else if (people.isEmpty()) item { Text("Your followers will show here.", color = c.muted, modifier = Modifier.padding(24.dp)) }
+                    else if (people.isEmpty()) item {
+                        Text(
+                            "Your followers will show here.",
+                            color = c.muted,
+                            modifier = Modifier.padding(24.dp)
+                        )
+                    }
                 }
             }
         }

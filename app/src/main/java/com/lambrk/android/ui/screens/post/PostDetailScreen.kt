@@ -52,7 +52,16 @@ fun PostDetailScreen(nav: AppNavigator, vm: PostDetailViewModel = hiltViewModel(
 
     Scaffold(
         topBar = { LambrkTopBar("Post", onBack = nav::back) },
-        bottomBar = { if (s.post != null) CommentComposer(s.draft, s.replyTo, s.sending, vm::onDraft, vm::sendComment, commentBox) { vm.replyTo(null) } },
+        bottomBar = {
+            if (s.post != null) CommentComposer(
+                s.draft,
+                s.replyTo,
+                s.sending,
+                vm::onDraft,
+                vm::sendComment,
+                commentBox
+            ) { vm.replyTo(null) }
+        },
     ) { padding ->
         when {
             s.loading -> LoadingState(Modifier.padding(padding))
@@ -63,13 +72,36 @@ fun PostDetailScreen(nav: AppNavigator, vm: PostDetailViewModel = hiltViewModel(
                 modifier = Modifier.padding(padding),
             ) {
                 // Already on the post's page, so its comment button starts a comment instead of opening it again.
-                item { PostCard(s.post!!, me, nav.postActions(vm).copy(onOpen = { commentBox.requestFocus(); keyboard?.show() }), expanded = true) }
+                item {
+                    PostCard(
+                        s.post!!,
+                        me,
+                        nav.postActions(vm).copy(onOpen = { commentBox.requestFocus(); keyboard?.show() }),
+                        expanded = true
+                    )
+                }
                 item { SectionTitle("Comments (${s.post!!.commentCount})") }
                 if (s.comments.isEmpty() && !s.commentsLoading) {
-                    item { EmptyState("Be the first to chime in", "No comments yet. Say something nice, smart or funny", EmptyArt.Comments) }
+                    item {
+                        EmptyState(
+                            "Be the first to chime in",
+                            "No comments yet. Say something nice, smart or funny",
+                            EmptyArt.Comments
+                        )
+                    }
                 }
                 items(s.comments, key = { it.id }) { c ->
-                    Box(Modifier.animateItem()) { CommentItem(c, depth = 0, me = me, nav = nav, onReply = vm::replyTo, onVote = vm::voteComment, onDelete = vm::deleteComment) }
+                    Box(Modifier.animateItem()) {
+                        CommentItem(
+                            c,
+                            depth = 0,
+                            me = me,
+                            nav = nav,
+                            onReply = vm::replyTo,
+                            onVote = vm::voteComment,
+                            onDelete = vm::deleteComment
+                        )
+                    }
                 }
                 if (s.commentsLoading) item { LoadingState() }
                 if (s.related.isNotEmpty()) {
@@ -105,15 +137,23 @@ internal fun CommentItem(
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(c.author.displayName, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.clickable { nav.user(c.author.username) })
+                    Text(
+                        c.author.displayName,
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.clickable { nav.user(c.author.username) })
                     Text(" · ${timeAgo(c.createdAt)}", color = colors.muted, style = MaterialTheme.typography.bodySmall)
                 }
                 Text(c.content, style = MaterialTheme.typography.bodyMedium, color = if (c.isDeleted) colors.muted else colors.foreground)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    SmallAction(if (c.userVote == Vote.LIKE) Fa.ThumbsUpSolid else Fa.ThumbsUp,
-                        compact(c.likeCount), if (c.userVote == Vote.LIKE) colors.accent else colors.muted) { onVote(c, Vote.LIKE) }
-                    SmallAction(if (c.userVote == Vote.DISLIKE) Fa.ThumbsDownSolid else Fa.ThumbsDown,
-                        compact(c.dislikeCount), if (c.userVote == Vote.DISLIKE) colors.accent else colors.muted) { onVote(c, Vote.DISLIKE) }
+                    SmallAction(
+                        if (c.userVote == Vote.LIKE) Fa.ThumbsUpSolid else Fa.ThumbsUp,
+                        compact(c.likeCount), if (c.userVote == Vote.LIKE) colors.accent else colors.muted
+                    ) { onVote(c, Vote.LIKE) }
+                    SmallAction(
+                        if (c.userVote == Vote.DISLIKE) Fa.ThumbsDownSolid else Fa.ThumbsDown,
+                        compact(c.dislikeCount), if (c.userVote == Vote.DISLIKE) colors.accent else colors.muted
+                    ) { onVote(c, Vote.DISLIKE) }
                     // Like the web, replies nest one level deep.
                     if (depth < 1) TextButton(onClick = { onReply(c) }) { Text("Reply", style = MaterialTheme.typography.labelMedium) }
                     if (c.author.id == me && !c.isDeleted) TextButton(onClick = { confirm = true }) {
@@ -128,7 +168,12 @@ internal fun CommentItem(
 }
 
 @Composable
-private fun SmallAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tint: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
+private fun SmallAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    tint: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit
+) {
     Row(Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onClick).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(4.dp))
@@ -151,14 +196,23 @@ internal fun CommentComposer(
         Column(Modifier.navigationBarsPadding().imePadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
             if (replyTo != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Replying to @${replyTo.author.username}", color = c.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    Text(
+                        "Replying to @${replyTo.author.username}",
+                        color = c.muted,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f)
+                    )
                     IconButton(onClick = onCancelReply, modifier = Modifier.size(28.dp)) { Icon(Fa.Close, "Cancel", Modifier.size(16.dp)) }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextField(
-                    value = draft, onValueChange = onDraft, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), placeholder = { Text("Add a comment…", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).focusRequester(focus), maxLines = 4,
+                    value = draft,
+                    onValueChange = onDraft,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    placeholder = { Text("Add a comment…", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).focusRequester(focus),
+                    maxLines = 4,
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = c.surface, unfocusedContainerColor = c.surface,
                         focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,

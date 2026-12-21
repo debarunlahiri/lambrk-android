@@ -33,14 +33,20 @@ fun BirthDateDialog(vm: AgeViewModel, onDismiss: () -> Unit) {
                     )
                 } else {
                     Text(s.dateOfBirth, style = MaterialTheme.typography.titleMedium)
-                    Text("It can no longer be changed. If it's wrong, email contact@lambrk.com.", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        "It can no longer be changed. If it's wrong, email contact@lambrk.com.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
                 s.note?.let { Text(it) }
             }
         },
         confirmButton = {
             if (s.canChange) {
-                TextButton(onClick = { if (isAdult(s.dateOfBirth)) vm.save() else confirm = true }, enabled = s.dateOfBirth.isNotEmpty() && !s.busy) { Text("Save") }
+                TextButton(
+                    onClick = { if (isAdult(s.dateOfBirth)) vm.save() else confirm = true },
+                    enabled = s.dateOfBirth.isNotEmpty() && !s.busy
+                ) { Text("Save") }
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
@@ -72,8 +78,20 @@ fun ChildSafetyReportDialog(vm: AgeViewModel, onDismiss: () -> Unit) {
                     Text(done)
                 } else {
                     Text("If a child is in immediate danger, call 112, or Childline on 1098 in India.")
-                    OutlinedTextField(about, { about = it.take(200) }, label = { Text("Username or link (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(details, { details = it.take(2000) }, label = { Text("What happened?") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(
+                        about,
+                        { about = it.take(200) },
+                        label = { Text("Username or link (optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        details,
+                        { details = it.take(2000) },
+                        label = { Text("What happened?") },
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         },

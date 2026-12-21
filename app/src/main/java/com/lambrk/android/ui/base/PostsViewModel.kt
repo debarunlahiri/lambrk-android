@@ -31,7 +31,10 @@ abstract class BaseViewModel(protected val authRepository: AuthRepository) : Vie
 
     protected val isLoggedIn get() = authRepository.currentUser.value != null
 
-    protected fun emit(event: UiEvent) { viewModelScope.launch { _events.send(event) } }
+    protected fun emit(event: UiEvent) {
+        viewModelScope.launch { _events.send(event) }
+    }
+
     protected fun message(text: String) = emit(UiEvent.Message(text))
 
     protected fun requireLogin(action: String, block: () -> Unit) {

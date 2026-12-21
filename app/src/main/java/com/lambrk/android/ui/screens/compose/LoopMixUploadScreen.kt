@@ -53,6 +53,7 @@ fun LoopMixUploadScreen(nav: AppNavigator, me: User?, vm: ComposeViewModel = hil
             step = LoopStep.Preview
         }
     }
+
     fun openGallery() = pickVideo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
 
     // Open the gallery straight away the first time, like Instagram.
@@ -87,6 +88,7 @@ fun LoopMixUploadScreen(nav: AppNavigator, me: User?, vm: ComposeViewModel = hil
                 onReplace = ::openGallery,
                 onNext = { step = LoopStep.Share },
             )
+
             else -> ShareStep(
                 state = s,
                 video = video,

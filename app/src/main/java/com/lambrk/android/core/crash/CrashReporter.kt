@@ -62,13 +62,15 @@ object CrashReporter {
     private var nonFatal = 0
 
     /** Who is signed in and where they are, kept up to date for the next report. */
-    @Volatile var userId: String? = null
+    @Volatile
+    var userId: String? = null
         set(value) {
             field = value
             // The id only, never a name or an email.
             if (app != null) FirebaseCrashlytics.getInstance().setUserId(value.orEmpty())
         }
-    @Volatile var screen: String? = null
+    @Volatile
+    var screen: String? = null
         set(value) {
             field = value
             if (app != null) FirebaseCrashlytics.getInstance().setCustomKey("screen", value.orEmpty())

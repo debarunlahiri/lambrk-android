@@ -125,7 +125,8 @@ private fun ChatDetailsScreen(nav: AppNavigator, vm: ChatViewModel) {
 
     Scaffold(topBar = { LambrkTopBar(if (s.isGroup) "Group info" else "Chat info", onBack = nav::back) }) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp),
+            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
+                .padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -139,7 +140,8 @@ private fun ChatDetailsScreen(nav: AppNavigator, vm: ChatViewModel) {
                         Modifier
                             .onlineDot(!s.isGroup && person?.online == true)
                             .then(
-                                if (picture != null) Modifier.clip(CircleShape).clickable(onClickLabel = "View picture") { viewingPicture = true }
+                                if (picture != null) Modifier.clip(CircleShape)
+                                    .clickable(onClickLabel = "View picture") { viewingPicture = true }
                                 else Modifier,
                             ),
                     )
@@ -172,7 +174,11 @@ private fun ChatDetailsScreen(nav: AppNavigator, vm: ChatViewModel) {
                         Icon(Fa.Pen, null, tint = c.muted, modifier = Modifier.size(14.dp))
                     }
                 }
-                Text(if (s.isGroup) "Group · ${s.members.size + 1} members" else "@${s.title}", color = c.muted, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    if (s.isGroup) "Group · ${s.members.size + 1} members" else "@${s.title}",
+                    color = c.muted,
+                    style = MaterialTheme.typography.bodyMedium
+                )
                 presence(!s.isGroup && person?.online == true, person?.lastSeenAt.takeUnless { s.isGroup })?.let {
                     Text(it, color = if (person?.online == true) c.success else c.muted, style = MaterialTheme.typography.bodySmall)
                 }
@@ -199,7 +205,12 @@ private fun ChatDetailsScreen(nav: AppNavigator, vm: ChatViewModel) {
                 if (!s.isGroup) QuickAction(Fa.User, "Profile", Modifier.weight(1f)) { nav.user(s.title) }
                 Box(Modifier.weight(1f)) {
                     var choosing by remember { mutableStateOf(false) }
-                    QuickAction(if (s.muted) Fa.BellSolid else Fa.Bell, if (s.muted) "Unmute" else "Mute", Modifier.fillMaxWidth(), active = s.muted) {
+                    QuickAction(
+                        if (s.muted) Fa.BellSolid else Fa.Bell,
+                        if (s.muted) "Unmute" else "Mute",
+                        Modifier.fillMaxWidth(),
+                        active = s.muted
+                    ) {
                         if (s.muted) vm.setMuted(false) else choosing = true
                     }
                     DropdownMenu(choosing, { choosing = false }) {
@@ -210,7 +221,13 @@ private fun ChatDetailsScreen(nav: AppNavigator, vm: ChatViewModel) {
                 }
                 QuickAction(Fa.Images, "Media", Modifier.weight(1f)) { nav.open(ChatMediaRoute) }
             }
-            if (s.muted) Text(mutedLine(s.mutedUntil), color = c.muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            if (s.muted) Text(
+                mutedLine(s.mutedUntil),
+                color = c.muted,
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
 
             if (s.isGroup) Section {
                 Text("Members", fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 4.dp))
@@ -219,7 +236,12 @@ private fun ChatDetailsScreen(nav: AppNavigator, vm: ChatViewModel) {
                     RoleLabel(creator = me.id == s.createdById, admin = iAmAdmin)
                 }
                 s.members.take(MEMBER_PREVIEW).forEach { user ->
-                    UserRow(user.copy(bio = null), onClick = { nav.user(user.username) }, status = recentPresence(user), online = user.online) {
+                    UserRow(
+                        user.copy(bio = null),
+                        onClick = { nav.user(user.username) },
+                        status = recentPresence(user),
+                        online = user.online
+                    ) {
                         RoleLabel(creator = user.id == s.createdById, admin = user.id in s.adminIds)
                     }
                 }
@@ -237,7 +259,11 @@ private fun ChatDetailsScreen(nav: AppNavigator, vm: ChatViewModel) {
             // Shown to admins while there is somewhere to ask from, or someone already waiting.
             if (iAmAdmin && (s.community != null || s.joinRequests > 0)) Section {
                 Box(Modifier.padding(horizontal = 4.dp)) {
-                    SheetRow(Fa.UserPlus, "Join requests", trailing = if (s.joinRequests > 0) "${s.joinRequests} waiting" else "None") { nav.open(ChatRequestsRoute) }
+                    SheetRow(
+                        Fa.UserPlus,
+                        "Join requests",
+                        trailing = if (s.joinRequests > 0) "${s.joinRequests} waiting" else "None"
+                    ) { nav.open(ChatRequestsRoute) }
                 }
             }
 
@@ -267,7 +293,11 @@ private fun ChatDetailsScreen(nav: AppNavigator, vm: ChatViewModel) {
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = c.border)
                 }
                 Box(Modifier.padding(horizontal = 4.dp)) {
-                    SheetRow(Fa.Shield, if (s.isGroup) "Report group" else "Report @${s.title}", tint = c.error) { nav.open(ChatReportRoute) }
+                    SheetRow(
+                        Fa.Shield,
+                        if (s.isGroup) "Report group" else "Report @${s.title}",
+                        tint = c.error
+                    ) { nav.open(ChatReportRoute) }
                 }
                 if (s.isGroup) {
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = c.border)
@@ -277,13 +307,28 @@ private fun ChatDetailsScreen(nav: AppNavigator, vm: ChatViewModel) {
         }
     }
     if (viewingPicture && picture != null) MediaViewer(listOf(Media(picture, null, false, false)), 0) { viewingPicture = false }
-    if (confirmClear) ConfirmDialog("Clear this chat?", "The messages disappear for you. Other people still have them.", "Clear", { vm.clearHistory() }, { confirmClear = false })
-    if (confirmUnlink) ConfirmDialog("Remove from community?", "It stops being listed there. Members stay in the group.", "Remove", { vm.setCommunity(null) }, { confirmUnlink = false })
+    if (confirmClear) ConfirmDialog(
+        "Clear this chat?",
+        "The messages disappear for you. Other people still have them.",
+        "Clear",
+        { vm.clearHistory() },
+        { confirmClear = false })
+    if (confirmUnlink) ConfirmDialog(
+        "Remove from community?",
+        "It stops being listed there. Members stay in the group.",
+        "Remove",
+        { vm.setCommunity(null) },
+        { confirmUnlink = false })
     if (confirmBlock && person != null) ConfirmDialog(
         "Block @${person.username}?", "They won't be able to message you, and neither of you will see the other's posts. They aren't told.",
         "Block", { vm.block(person, true) }, { confirmBlock = false },
     )
-    if (confirmLeave) ConfirmDialog("Leave group?", "You won't get its messages any more.", "Leave", { vm.leave() }, { confirmLeave = false })
+    if (confirmLeave) ConfirmDialog(
+        "Leave group?",
+        "You won't get its messages any more.",
+        "Leave",
+        { vm.leave() },
+        { confirmLeave = false })
 }
 
 /** A rounded card holding related rows. */

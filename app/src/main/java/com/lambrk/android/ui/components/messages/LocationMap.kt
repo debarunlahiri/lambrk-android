@@ -109,6 +109,7 @@ internal fun GoogleMap(
     var zoom by rememberSaveable { mutableIntStateOf(ZOOM) }
     var keepCentred by rememberSaveable { mutableStateOf(false) }
     val following = followable && keepCentred
+
     /** Whether the map was already following at the last update, so turning it on centres at once. */
     val followed = remember { booleanArrayOf(false) }
     // The pin travels from where it is to each new position, over about the time positions take to arrive.
@@ -165,7 +166,8 @@ internal fun GoogleMap(
                 } else {
                     val (right, down) = fromCentre(latitude, longitude, asked)
                     val density = view.resources.displayMetrics.density
-                    val strayed = view.width > 0 && (abs(right) > view.width / density * FOLLOW || abs(down) > view.height / density * FOLLOW)
+                    val strayed =
+                        view.width > 0 && (abs(right) > view.width / density * FOLLOW || abs(down) > view.height / density * FOLLOW)
                     if (justLeft || strayed || asked.zoom != zoom) {
                         view.tag = next
                         // The sliding map already has this place in the middle.
@@ -196,7 +198,12 @@ internal fun GoogleMap(
         // The sliding map's own credit is off the edge of the screen.
         if (following) {
             Surface(Modifier.align(Alignment.BottomStart).padding(6.dp), shape = CircleShape, color = Lambrk.colors.background) {
-                Text("Map data © Google", color = Lambrk.colors.foreground, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                Text(
+                    "Map data © Google",
+                    color = Lambrk.colors.foreground,
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                )
             }
         }
         if (zoomable) {

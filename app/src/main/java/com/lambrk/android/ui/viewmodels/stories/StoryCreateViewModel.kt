@@ -63,7 +63,12 @@ class StoryCreateViewModel @Inject constructor(
             // If this fails (offline), the server still enforces the limit.
             stories.userStories(me).onSuccess { list ->
                 if (list.size >= StoryLimits.MAX_ACTIVE) {
-                    _state.update { it.copy(full = true, error = "You already have ${StoryLimits.MAX_ACTIVE} stories up. Delete one or wait for one to expire.") }
+                    _state.update {
+                        it.copy(
+                            full = true,
+                            error = "You already have ${StoryLimits.MAX_ACTIVE} stories up. Delete one or wait for one to expire."
+                        )
+                    }
                 }
             }
         }
@@ -135,7 +140,13 @@ class StoryCreateViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(sharing = false, error = (e as? com.lambrk.android.core.common.AppException)?.message ?: "We couldn't prepare your story. Please try again.") }
+                _state.update {
+                    it.copy(
+                        sharing = false,
+                        error = (e as? com.lambrk.android.core.common.AppException)?.message
+                            ?: "We couldn't prepare your story. Please try again."
+                    )
+                }
             }
         }
     }

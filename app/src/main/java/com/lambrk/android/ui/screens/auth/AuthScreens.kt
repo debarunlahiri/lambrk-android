@@ -136,22 +136,22 @@ fun AuthBottomSheet(
                             color = Lambrk.colors.muted,
                         )
                     } else {
-                    Row {
+                        Row {
+                            Text(
+                                if (mode == AuthSheetMode.SIGN_IN) "Welcome " else "Join ",
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            BrandText(
+                                if (mode == AuthSheetMode.SIGN_IN) "back" else "Lambrk",
+                                MaterialTheme.typography.headlineSmall,
+                            )
+                        }
                         Text(
-                            if (mode == AuthSheetMode.SIGN_IN) "Welcome " else "Join ",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
+                            if (mode == AuthSheetMode.SIGN_IN) "Sign in to keep going" else if (s.step == 0) "Step 1 of 2: about you" else "Step 2 of 2: your account",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Lambrk.colors.muted,
                         )
-                        BrandText(
-                            if (mode == AuthSheetMode.SIGN_IN) "back" else "Lambrk",
-                            MaterialTheme.typography.headlineSmall,
-                        )
-                    }
-                    Text(
-                        if (mode == AuthSheetMode.SIGN_IN) "Sign in to keep going" else if (s.step == 0) "Step 1 of 2: about you" else "Step 2 of 2: your account",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Lambrk.colors.muted,
-                    )
                     }
                 }
             }
@@ -178,91 +178,103 @@ fun AuthBottomSheet(
             if (verify != null) {
                 VerifyPanel(verify, vm)
             } else {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                AuthSheetMode.entries.forEachIndexed { index, option ->
-                    SegmentedButton(
-                        selected = mode == option,
-                        onClick = {
-                            mode = option
-                            vm.clearError()
-                        },
-                        shape = SegmentedButtonDefaults.itemShape(index, AuthSheetMode.entries.size),
-                    ) { Text(if (option == AuthSheetMode.SIGN_IN) "Sign in" else "Create account") }
-                }
-            }
-
-            GoogleButton(
-                loading = s.googleLoading,
-                enabled = !s.loading && !s.googleLoading,
-                onClick = {
-                    vm.onGoogleStarted()
-                    scope.launch { vm.onGoogleResult(requestGoogleIdToken(context)) }
-                },
-            )
-            OrDivider()
-
-            // Forms slide sideways when switching tabs (no fade).
-            AnimatedContent(
-                targetState = mode,
-                transitionSpec = {
-                    val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
-                    val spec = tween<androidx.compose.ui.unit.IntOffset>(LambrkMotion.MEDIUM, easing = LambrkMotion.Emphasized)
-                    slideInHorizontally(spec) { it * dir } togetherWith slideOutHorizontally(spec) { -it * dir }
-                },
-                label = "authMode",
-            ) { current ->
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (current == AuthSheetMode.SIGN_IN) {
-                        AuthField("Email or username", s.username, vm::onUsername, error = s.fieldErrors["username"], keyboardType = KeyboardType.Email)
-                        PasswordField("Password", s.password, vm::onPassword, onDone = vm::login, error = s.fieldErrors["password"])
-                    } else if (s.step == 0) {
-                        AuthField("Your name", s.name, vm::onName, capitalization = KeyboardCapitalization.Words)
-                        com.lambrk.android.ui.components.BirthDateField(s.dateOfBirth, vm::onDateOfBirth)
-                        AuthField(
-                            label = "Bio (optional)",
-                            capitalization = KeyboardCapitalization.Sentences,
-                            value = s.bio,
-                            onChange = vm::onBio,
-                            supporting = "${s.bio.length}/160",
-                            imeAction = ImeAction.Done,
-                            onDone = vm::nextStep,
-                        )
-                    } else {
-                        val status = s.usernameStatus
-                        AuthField(
-                            label = "Username",
-                            value = s.regUsername,
-                            onChange = vm::onRegUsername,
-                            error = (status as? UsernameStatus.Unavailable)?.message,
-                            supporting = when (status) {
-                                UsernameStatus.Checking -> "Checking..."
-                                UsernameStatus.Available -> "@${s.regUsername} is available"
-                                else -> "Letters, numbers and underscores"
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    AuthSheetMode.entries.forEachIndexed { index, option ->
+                        SegmentedButton(
+                            selected = mode == option,
+                            onClick = {
+                                mode = option
+                                vm.clearError()
                             },
-                            imeAction = ImeAction.Next,
-                        )
-                        (status as? UsernameStatus.Unavailable)?.suggestion?.let { sug ->
-                            TextButton(onClick = { vm.onRegUsername(sug) }) { Text("Try @$sug") }
-                        }
-                        AuthField("Email", s.regEmail, vm::onRegEmail, keyboardType = KeyboardType.Email, supporting = "We'll send a code to confirm it")
-                        PasswordField("Password", s.regPassword, vm::onRegPassword, onDone = vm::register, error = null)
-                        AgreeToRules()
+                            shape = SegmentedButtonDefaults.itemShape(index, AuthSheetMode.entries.size),
+                        ) { Text(if (option == AuthSheetMode.SIGN_IN) "Sign in" else "Create account") }
                     }
                 }
-            }
 
-            s.error?.let { ErrorBanner(it) }
+                GoogleButton(
+                    loading = s.googleLoading,
+                    enabled = !s.loading && !s.googleLoading,
+                    onClick = {
+                        vm.onGoogleStarted()
+                        scope.launch { vm.onGoogleResult(requestGoogleIdToken(context)) }
+                    },
+                )
+                OrDivider()
 
-            val signIn = mode == AuthSheetMode.SIGN_IN
-            PrimaryButton(
-                text = if (signIn) "Sign in" else if (s.step == 0) "Continue" else "Create account",
-                loading = s.loading,
-                enabled = !s.googleLoading && (signIn || s.step == 0 || (s.usernameStatus == UsernameStatus.Available && s.regEmail.isNotBlank() && s.regPassword.isNotEmpty())),
-                onClick = if (signIn) vm::login else if (s.step == 0) vm::nextStep else vm::register,
-            )
-            if (!signIn && s.step == 1) {
-                TextButton(onClick = vm::previousStep, modifier = Modifier.fillMaxWidth()) { Text("Back") }
-            }
+                // Forms slide sideways when switching tabs (no fade).
+                AnimatedContent(
+                    targetState = mode,
+                    transitionSpec = {
+                        val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                        val spec = tween<androidx.compose.ui.unit.IntOffset>(LambrkMotion.MEDIUM, easing = LambrkMotion.Emphasized)
+                        slideInHorizontally(spec) { it * dir } togetherWith slideOutHorizontally(spec) { -it * dir }
+                    },
+                    label = "authMode",
+                ) { current ->
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (current == AuthSheetMode.SIGN_IN) {
+                            AuthField(
+                                "Email or username",
+                                s.username,
+                                vm::onUsername,
+                                error = s.fieldErrors["username"],
+                                keyboardType = KeyboardType.Email
+                            )
+                            PasswordField("Password", s.password, vm::onPassword, onDone = vm::login, error = s.fieldErrors["password"])
+                        } else if (s.step == 0) {
+                            AuthField("Your name", s.name, vm::onName, capitalization = KeyboardCapitalization.Words)
+                            com.lambrk.android.ui.components.BirthDateField(s.dateOfBirth, vm::onDateOfBirth)
+                            AuthField(
+                                label = "Bio (optional)",
+                                capitalization = KeyboardCapitalization.Sentences,
+                                value = s.bio,
+                                onChange = vm::onBio,
+                                supporting = "${s.bio.length}/160",
+                                imeAction = ImeAction.Done,
+                                onDone = vm::nextStep,
+                            )
+                        } else {
+                            val status = s.usernameStatus
+                            AuthField(
+                                label = "Username",
+                                value = s.regUsername,
+                                onChange = vm::onRegUsername,
+                                error = (status as? UsernameStatus.Unavailable)?.message,
+                                supporting = when (status) {
+                                    UsernameStatus.Checking -> "Checking..."
+                                    UsernameStatus.Available -> "@${s.regUsername} is available"
+                                    else -> "Letters, numbers and underscores"
+                                },
+                                imeAction = ImeAction.Next,
+                            )
+                            (status as? UsernameStatus.Unavailable)?.suggestion?.let { sug ->
+                                TextButton(onClick = { vm.onRegUsername(sug) }) { Text("Try @$sug") }
+                            }
+                            AuthField(
+                                "Email",
+                                s.regEmail,
+                                vm::onRegEmail,
+                                keyboardType = KeyboardType.Email,
+                                supporting = "We'll send a code to confirm it"
+                            )
+                            PasswordField("Password", s.regPassword, vm::onRegPassword, onDone = vm::register, error = null)
+                            AgreeToRules()
+                        }
+                    }
+                }
+
+                s.error?.let { ErrorBanner(it) }
+
+                val signIn = mode == AuthSheetMode.SIGN_IN
+                PrimaryButton(
+                    text = if (signIn) "Sign in" else if (s.step == 0) "Continue" else "Create account",
+                    loading = s.loading,
+                    enabled = !s.googleLoading && (signIn || s.step == 0 || (s.usernameStatus == UsernameStatus.Available && s.regEmail.isNotBlank() && s.regPassword.isNotEmpty())),
+                    onClick = if (signIn) vm::login else if (s.step == 0) vm::nextStep else vm::register,
+                )
+                if (!signIn && s.step == 1) {
+                    TextButton(onClick = vm::previousStep, modifier = Modifier.fillMaxWidth()) { Text("Back") }
+                }
             }
         }
     }

@@ -38,7 +38,9 @@ class StoryPrivacyViewModel @Inject constructor(
     private val _state = MutableStateFlow(StoryPrivacyState())
     val state = _state.asStateFlow()
 
-    init { load() }
+    init {
+        load()
+    }
 
     fun load() {
         viewModelScope.launch {
@@ -52,7 +54,8 @@ class StoryPrivacyViewModel @Inject constructor(
         val before = _state.value.audience
         _state.update { it.copy(audience = audience, note = null) }
         viewModelScope.launch {
-            stories.setAudience(audience).onFailure { e -> _state.update { it.copy(audience = before, note = e.message ?: "Couldn't save") } }
+            stories.setAudience(audience)
+                .onFailure { e -> _state.update { it.copy(audience = before, note = e.message ?: "Couldn't save") } }
         }
     }
 
@@ -74,7 +77,8 @@ class StoryPrivacyViewModel @Inject constructor(
         val before = _state.value.closeFriends
         _state.update { it.copy(closeFriends = if (on) listOf(person) + before else before.filterNot { f -> f.id == person.id }) }
         viewModelScope.launch {
-            stories.setCloseFriend(person.id, on).onFailure { e -> _state.update { it.copy(closeFriends = before, note = e.message ?: "Couldn't save") } }
+            stories.setCloseFriend(person.id, on)
+                .onFailure { e -> _state.update { it.copy(closeFriends = before, note = e.message ?: "Couldn't save") } }
         }
     }
 }

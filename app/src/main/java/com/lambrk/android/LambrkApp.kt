@@ -25,13 +25,20 @@ import javax.inject.Inject
 @HiltAndroidApp
 class LambrkApp : Application(), SingletonImageLoader.Factory {
 
-    @Inject lateinit var realtimeManager: RealtimeManager
-    @Inject lateinit var pushRegistrar: PushRegistrar
-    @Inject lateinit var appUpdates: com.lambrk.android.core.update.AppUpdates
-    @Inject lateinit var okHttpClient: OkHttpClient
-    @Inject lateinit var crashUploader: CrashUploader
-    @Inject lateinit var encryption: com.lambrk.android.core.crypto.E2eeManager
-    @Inject lateinit var accounts: com.lambrk.android.domain.repository.AuthRepository
+    @Inject
+    lateinit var realtimeManager: RealtimeManager
+    @Inject
+    lateinit var pushRegistrar: PushRegistrar
+    @Inject
+    lateinit var appUpdates: com.lambrk.android.core.update.AppUpdates
+    @Inject
+    lateinit var okHttpClient: OkHttpClient
+    @Inject
+    lateinit var crashUploader: CrashUploader
+    @Inject
+    lateinit var encryption: com.lambrk.android.core.crypto.E2eeManager
+    @Inject
+    lateinit var accounts: com.lambrk.android.domain.repository.AuthRepository
 
     override fun onCreate() {
         // Before anything else, so a crash while starting is caught too.
@@ -58,13 +65,16 @@ class LambrkApp : Application(), SingletonImageLoader.Factory {
         ImageLoader.Builder(context)
             .components {
                 // Chat pictures are kept by OfflineStore, locked if encrypted; the image cache would keep them opened.
-                add(object : coil3.intercept.Interceptor {
-                    override suspend fun intercept(chain: coil3.intercept.Interceptor.Chain): coil3.request.ImageResult {
-                        val request = chain.request
-                        if ("/api/conversations/files/" !in request.data.toString()) return chain.proceed()
-                        return chain.withRequest(request.newBuilder().diskCachePolicy(coil3.request.CachePolicy.DISABLED).build()).proceed()
+                add(
+                    object : coil3.intercept.Interceptor {
+                        override suspend fun intercept(chain: coil3.intercept.Interceptor.Chain): coil3.request.ImageResult {
+                            val request = chain.request
+                            if ("/api/conversations/files/" !in request.data.toString()) return chain.proceed()
+                            return chain.withRequest(request.newBuilder().diskCachePolicy(coil3.request.CachePolicy.DISABLED).build())
+                                .proceed()
+                        }
                     }
-                })
+                )
                 add(OkHttpNetworkFetcherFactory(callFactory = { okHttpClient }))
                 if (android.os.Build.VERSION.SDK_INT >= 28) add(AnimatedImageDecoder.Factory()) else add(GifDecoder.Factory())
             }

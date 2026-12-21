@@ -23,5 +23,7 @@ class LoopMixPrefs @Inject constructor(@ApplicationContext context: Context) {
         _autoScroll.value = on
     }
 
-    private companion object { const val AUTO_SCROLL = "auto_scroll" }
+    private companion object {
+        const val AUTO_SCROLL = "auto_scroll"
+    }
 }

@@ -57,6 +57,7 @@ fun Throwable.toAppException(): AppException = when (this) {
             extras = raw?.let(::nodeErrorExtras).orEmpty(),
         )
     }
+
     is IOException -> AppException(UserMessages.forConnection(this))
     // Sign-in by Google runs through Firebase, whose own errors are for developers.
     is FirebaseNetworkException -> AppException(UserMessages.OFFLINE)

@@ -57,7 +57,14 @@ fun linkified(base: AnnotatedString, linkColor: Color): AnnotatedString {
     val text = base.text
     val quick = remember(text) { findLinks(text, addresses = false) }
     val withAddresses by produceState<List<Found>?>(null, text) {
-        value = if (maybeAddress(text)) withContext(Dispatchers.Default) { runCatching { findLinks(text, addresses = true) }.getOrNull() } else null
+        value = if (maybeAddress(text)) withContext(Dispatchers.Default) {
+            runCatching {
+                findLinks(
+                    text,
+                    addresses = true
+                )
+            }.getOrNull()
+        } else null
     }
     val uriHandler = LocalUriHandler.current
     val links = withAddresses ?: quick

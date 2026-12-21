@@ -1,5 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!--
+<?xml version="1.0" encoding="utf-8"?><!--
   Plain HTTP is allowed to every host, in debug and release builds, so the app can reach:
    - the Lightsail server (http://65.2.206.215:4400)
    - your Mac on the local network (AppConfig.LOCAL_IP, any 192.168.x.x / 10.x.x.x address)
@@ -9,9 +8,9 @@
   a <domain-config> only for the local hosts you still need.
 -->
 <network-security-config>
-    <base-config cleartextTrafficPermitted="true">
-        <trust-anchors>
-            <certificates src="system" />
-        </trust-anchors>
-    </base-config>
+  <base-config cleartextTrafficPermitted="true">
+    <trust-anchors>
+      <certificates src="system" />
+    </trust-anchors>
+  </base-config>
 </network-security-config>

@@ -46,6 +46,7 @@ class ThemeStore @Inject constructor(@ApplicationContext context: Context) {
     private val _shade = MutableStateFlow(
         runCatching { DarkShade.valueOf(prefs.getString(SHADE, null) ?: "") }.getOrDefault(DarkShade.BLACK),
     )
+
     /** Used whenever the app is dark, whether chosen here or by the phone. */
     val shade: StateFlow<DarkShade> = _shade.asStateFlow()
 

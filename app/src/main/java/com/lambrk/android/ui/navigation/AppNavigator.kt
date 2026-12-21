@@ -49,14 +49,18 @@ class AppNavigator(val controller: NavHostController) {
     fun open(route: Any) {
         when (route) {
             is LoginRoute -> signIn(null)
-            is RegisterRoute -> { authUsername = null; authSheet = AuthSheetMode.CREATE }
+            is RegisterRoute -> {
+                authUsername = null; authSheet = AuthSheetMode.CREATE
+            }
             // Each video watched is its own page, so back goes to the one before. A second tap on the same
             // video must not stack it twice.
             is VideoWatchRoute -> {
                 val shown = controller.currentBackStackEntry
-                val same = shown?.destination?.hasRoute<VideoWatchRoute>() == true && shown.toRoute<VideoWatchRoute>().postId == route.postId
+                val same =
+                    shown?.destination?.hasRoute<VideoWatchRoute>() == true && shown.toRoute<VideoWatchRoute>().postId == route.postId
                 if (!same) controller.navigate(route)
             }
+
             else -> controller.navigate(route) { launchSingleTop = true }
         }
     }

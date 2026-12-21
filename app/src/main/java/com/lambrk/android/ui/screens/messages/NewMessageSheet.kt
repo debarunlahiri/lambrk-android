@@ -67,7 +67,8 @@ fun NewMessageSheet(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words), placeholder = { Text("Search people", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                placeholder = { Text("Search people", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
@@ -97,6 +98,7 @@ fun NewMessageSheet(
                             modifier = Modifier.padding(20.dp),
                         )
                     }
+
                     else -> items(people, key = { it.user.id }) { contact ->
                         val user = contact.user
                         val checked = user.id in selectedIds
@@ -116,7 +118,12 @@ fun NewMessageSheet(
                                     color = c.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1,
                                 )
                                 presence(user.online, user.lastSeenAt)?.let {
-                                    Text(it, color = if (user.online) c.success else c.muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                                    Text(
+                                        it,
+                                        color = if (user.online) c.success else c.muted,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1
+                                    )
                                 }
                             }
                             Surface(
@@ -125,7 +132,14 @@ fun NewMessageSheet(
                                 border = BorderStroke(1.5.dp, if (checked) c.foreground else c.muted),
                                 modifier = Modifier.size(24.dp),
                             ) {
-                                if (checked) Box(contentAlignment = Alignment.Center) { Icon(Fa.Check, null, Modifier.size(12.dp), tint = c.background) }
+                                if (checked) Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Fa.Check,
+                                        null,
+                                        Modifier.size(12.dp),
+                                        tint = c.background
+                                    )
+                                }
                             }
                         }
                     }

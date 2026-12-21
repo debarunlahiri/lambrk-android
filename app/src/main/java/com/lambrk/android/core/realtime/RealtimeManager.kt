@@ -77,9 +77,11 @@ class RealtimeManager @Inject constructor(
     // A socket idles for long stretches: no read timeout, and a ping of our own to notice a dead network.
     private val client = okHttpClient.newBuilder().readTimeout(0, TimeUnit.MILLISECONDS).pingInterval(25, TimeUnit.SECONDS).build()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     @Volatile
     private var socket: WebSocket? = null
     private var reconnectJob: Job? = null
+
     /** The socket is only held while the app is on screen: holding it is what shows this account as online. */
     @Volatile
     private var foreground = false
@@ -171,7 +173,10 @@ class RealtimeManager @Inject constructor(
     }
 
     fun decrementNotifications(by: Int = 1) = _unreadNotifications.update { (it - by).coerceAtLeast(0) }
-    fun clearNotifications() { _unreadNotifications.value = 0 }
+    fun clearNotifications() {
+        _unreadNotifications.value = 0
+    }
+
     fun decrementMessages(by: Int) = _unreadMessages.update { (it - by).coerceAtLeast(0) }
 
     @Synchronized
@@ -180,37 +185,42 @@ class RealtimeManager @Inject constructor(
         val token = sessionManager.accessToken ?: return
         val request = Request.Builder().url(AppConfig.wsUrl).header("Authorization", "Bearer $token").build()
         var self: WebSocket? = null
-        self = client.newWebSocket(request, object : WebSocketListener() {
-            override fun onOpen(webSocket: WebSocket, response: Response) {
-                if (socket === self) _connected.value = true
-                // Anything that happened while we were not connected.
-                refreshCounts()
-                _chatEvents.tryEmit(RealtimeEvent("chat", null))
-            }
-
-            override fun onMessage(webSocket: WebSocket, text: String) {
-                if (socket !== self) return
-                val obj = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return
-                val conversationId = obj["c"]?.jsonPrimitive?.contentOrNull
-                when (obj["t"]?.jsonPrimitive?.contentOrNull) {
-                    "chat" -> {
-                        _chatEvents.tryEmit(RealtimeEvent("chat", conversationId))
-                        // A message in a chat that is not open changes the badge; the open chat marks itself read.
-                        if (conversationId != activeConversationId) refreshUnreadMessages()
-                    }
-                    "typing" -> _chatEvents.tryEmit(RealtimeEvent("typing", conversationId))
-                    "loc" -> spot(obj)?.let { _spots.tryEmit(it) }
-                    "loc-ack" -> obj["m"]?.jsonPrimitive?.contentOrNull?.let {
-                        unanswered[it]?.complete(obj["ok"]?.jsonPrimitive?.booleanOrNull == true)
-                    }
-                    "presence" -> _chatEvents.tryEmit(RealtimeEvent("presence", null))
-                    "notif" -> refreshCounts()
+        self = client.newWebSocket(
+            request,
+            object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: Response) {
+                    if (socket === self) _connected.value = true
+                    // Anything that happened while we were not connected.
+                    refreshCounts()
+                    _chatEvents.tryEmit(RealtimeEvent("chat", null))
                 }
-            }
 
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = lost(self)
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = lost(self)
-        })
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                    if (socket !== self) return
+                    val obj = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return
+                    val conversationId = obj["c"]?.jsonPrimitive?.contentOrNull
+                    when (obj["t"]?.jsonPrimitive?.contentOrNull) {
+                        "chat" -> {
+                            _chatEvents.tryEmit(RealtimeEvent("chat", conversationId))
+                            // A message in a chat that is not open changes the badge; the open chat marks itself read.
+                            if (conversationId != activeConversationId) refreshUnreadMessages()
+                        }
+
+                        "typing" -> _chatEvents.tryEmit(RealtimeEvent("typing", conversationId))
+                        "loc" -> spot(obj)?.let { _spots.tryEmit(it) }
+                        "loc-ack" -> obj["m"]?.jsonPrimitive?.contentOrNull?.let {
+                            unanswered[it]?.complete(obj["ok"]?.jsonPrimitive?.booleanOrNull == true)
+                        }
+
+                        "presence" -> _chatEvents.tryEmit(RealtimeEvent("presence", null))
+                        "notif" -> refreshCounts()
+                    }
+                }
+
+                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = lost(self)
+                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = lost(self)
+            }
+        )
         socket = self
     }
 

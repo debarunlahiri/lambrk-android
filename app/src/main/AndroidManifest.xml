@@ -1,121 +1,133 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+  xmlns:tools="http://schemas.android.com/tools">
 
-    <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- The story camera. A phone without one can still pick from the gallery. -->
-    <uses-permission android:name="android.permission.CAMERA" />
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-feature android:name="android.hardware.camera" android:required="false" />
-    <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Saving chat attachments on Android 9 and older; newer versions need no permission. -->
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Background uploads: progress notification while a post, video or story is being published. -->
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-    <!-- Sending a location in a chat; the service keeps a live location moving with the app closed. -->
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
-    <!-- Android 17 (API 37) blocks LAN traffic (e.g. http://192.168.x.x) for apps targeting 37+
-         unless this runtime permission is granted. Needed only to reach a backend on the local network. -->
-    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+  <uses-permission android:name="android.permission.VIBRATE" />
+  <!-- The story camera. A phone without one can still pick from the gallery. -->
+  <uses-permission android:name="android.permission.CAMERA" />
+  <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
-    <!-- To find the browser, for lambrk.com pages the app has no screen for. -->
-    <queries>
-        <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <data android:scheme="https" />
-        </intent>
-    </queries>
+  <uses-feature
+    android:name="android.hardware.camera"
+    android:required="false" />
+  <uses-permission android:name="android.permission.INTERNET" />
+  <!-- Saving chat attachments on Android 9 and older; newer versions need no permission. -->
+  <uses-permission
+    android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+    android:maxSdkVersion="28" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <!-- Background uploads: progress notification while a post, video or story is being published. -->
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+  <!-- Sending a location in a chat; the service keeps a live location moving with the app closed. -->
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+  <!-- Android 17 (API 37) blocks LAN traffic (e.g. http://192.168.x.x) for apps targeting 37+
+       unless this runtime permission is granted. Needed only to reach a backend on the local network. -->
+  <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
-    <application
-        android:name=".LambrkApp"
-        android:allowBackup="true"
-        android:dataExtractionRules="@xml/data_extraction_rules"
-        android:fullBackupContent="@xml/backup_rules"
-        android:icon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
-        android:networkSecurityConfig="@xml/network_security_config"
-        android:usesCleartextTraffic="true"
-        android:roundIcon="@mipmap/ic_launcher_round"
-        android:supportsRtl="true"
-        android:theme="@style/Theme.Lambrk.Starting"
-        tools:targetApi="31">
-        <activity
-            android:name=".MainActivity"
-            android:exported="true"
-            android:label="@string/app_name"
-            android:theme="@style/Theme.Lambrk.Starting"
-            android:windowSoftInputMode="adjustResize"
-            android:supportsPictureInPicture="true"
-            android:launchMode="singleTop"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <!-- lambrk.com links open in the app, once the site lists it in /.well-known/assetlinks.json. -->
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" />
-                <data android:host="lambrk.com" />
-                <data android:host="www.lambrk.com" />
-                <data android:pathPrefix="/post/" />
-                <data android:pathPrefix="/user/" />
-            </intent-filter>
-        </activity>
-        <!-- Short links (lambrk.com/name, lambrk.com/k3Tq-9fZa), on Android 12 and later. -->
-        <activity-alias
-            android:name=".ShortLinks"
-            android:targetActivity=".MainActivity"
-            android:enabled="@bool/short_links"
-            android:exported="true">
-            <intent-filter android:autoVerify="true" tools:ignore="UnusedAttribute">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" />
-                <data android:host="lambrk.com" />
-                <data android:host="www.lambrk.com" />
-                <data android:pathAdvancedPattern="/[A-Za-z0-9_]{3,30}" />
-                <data android:pathAdvancedPattern="/[A-Za-z0-9]{4}-[A-Za-z0-9]{4}" />
-            </intent-filter>
-        </activity-alias>
-        <service
-            android:name=".core.upload.UploadService"
-            android:exported="false"
-            android:foregroundServiceType="dataSync" />
-        <service
-            android:name=".core.location.LiveLocationService"
-            android:exported="false"
-            android:foregroundServiceType="location" />
-        <!-- Reply, mark as read and mute, straight from a notification. -->
-        <receiver
-            android:name=".core.push.NotificationActionReceiver"
-            android:exported="false" />
-        <!-- Push notifications -->
-        <service
-            android:name=".core.push.LambrkMessagingService"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="com.google.firebase.MESSAGING_EVENT" />
-            </intent-filter>
-        </service>
-        <!-- Lets another app open a document downloaded from a chat. -->
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.files"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/file_paths" />
-        </provider>
-    </application>
+  <!-- To find the browser, for lambrk.com pages the app has no screen for. -->
+  <queries>
+    <intent>
+      <action android:name="android.intent.action.VIEW" />
+      <data android:scheme="https" />
+    </intent>
+  </queries>
+
+  <application
+    android:name=".LambrkApp"
+    android:allowBackup="true"
+    android:dataExtractionRules="@xml/data_extraction_rules"
+    android:fullBackupContent="@xml/backup_rules"
+    android:icon="@mipmap/ic_launcher"
+    android:label="@string/app_name"
+    android:networkSecurityConfig="@xml/network_security_config"
+    android:usesCleartextTraffic="true"
+    android:roundIcon="@mipmap/ic_launcher_round"
+    android:supportsRtl="true"
+    android:theme="@style/Theme.Lambrk.Starting"
+    tools:targetApi="31">
+    <activity
+      android:name=".MainActivity"
+      android:exported="true"
+      android:label="@string/app_name"
+      android:theme="@style/Theme.Lambrk.Starting"
+      android:windowSoftInputMode="adjustResize"
+      android:supportsPictureInPicture="true"
+      android:launchMode="singleTop"
+      android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+      <!-- lambrk.com links open in the app, once the site lists it in /.well-known/assetlinks.json. -->
+      <intent-filter android:autoVerify="true">
+        <action android:name="android.intent.action.VIEW" />
+
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+
+        <data android:scheme="https" />
+        <data android:host="lambrk.com" />
+        <data android:host="www.lambrk.com" />
+        <data android:pathPrefix="/post/" />
+        <data android:pathPrefix="/user/" />
+      </intent-filter>
+    </activity>
+    <!-- Short links (lambrk.com/name, lambrk.com/k3Tq-9fZa), on Android 12 and later. -->
+    <activity-alias
+      android:name=".ShortLinks"
+      android:targetActivity=".MainActivity"
+      android:enabled="@bool/short_links"
+      android:exported="true">
+      <intent-filter
+        android:autoVerify="true"
+        tools:ignore="UnusedAttribute">
+        <action android:name="android.intent.action.VIEW" />
+
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+
+        <data android:scheme="https" />
+        <data android:host="lambrk.com" />
+        <data android:host="www.lambrk.com" />
+        <data android:pathAdvancedPattern="/[A-Za-z0-9_]{3,30}" />
+        <data android:pathAdvancedPattern="/[A-Za-z0-9]{4}-[A-Za-z0-9]{4}" />
+      </intent-filter>
+    </activity-alias>
+
+    <service
+      android:name=".core.upload.UploadService"
+      android:exported="false"
+      android:foregroundServiceType="dataSync" />
+    <service
+      android:name=".core.location.LiveLocationService"
+      android:exported="false"
+      android:foregroundServiceType="location" />
+    <!-- Reply, mark as read and mute, straight from a notification. -->
+    <receiver
+      android:name=".core.push.NotificationActionReceiver"
+      android:exported="false" />
+    <!-- Push notifications -->
+    <service
+      android:name=".core.push.LambrkMessagingService"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="com.google.firebase.MESSAGING_EVENT" />
+      </intent-filter>
+    </service>
+    <!-- Lets another app open a document downloaded from a chat. -->
+    <provider
+      android:name="androidx.core.content.FileProvider"
+      android:authorities="${applicationId}.files"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/file_paths" />
+    </provider>
+  </application>
 
 </manifest>

@@ -62,7 +62,8 @@ private val vertical = tween<IntOffset>(LambrkMotion.MEDIUM, easing = LambrkMoti
  * instead of the story sliding out again from where it started (which looked like a jump back).
  */
 object StoryDismissal {
-    @Volatile var byGesture = false
+    @Volatile
+    var byGesture = false
 }
 
 private val Scope.fromStory get() = from.hasRoute<StoryViewerRoute>()

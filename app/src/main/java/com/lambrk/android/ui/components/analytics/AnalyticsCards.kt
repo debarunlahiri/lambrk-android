@@ -48,7 +48,10 @@ internal fun ContentRow(post: ContentDto, ofMost: Float, modifier: Modifier, onC
                     Text(post.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         "${kindName(post.kind)} · ${timeAgo(post.createdAt)} · ${compact(post.likes)} likes · ${compact(post.comments)} comments",
-                        color = Lambrk.colors.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        color = Lambrk.colors.muted,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.height(8.dp))
                     // Against the most seen of them.
@@ -180,8 +183,18 @@ internal fun PostHeader(post: ContentDto) {
         Thumbnail(post.thumbnailUrl, Modifier.size(56.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(post.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text("${kindName(post.kind)} · ${timeAgo(post.createdAt)}", color = Lambrk.colors.muted, style = MaterialTheme.typography.bodySmall)
+            Text(
+                post.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                "${kindName(post.kind)} · ${timeAgo(post.createdAt)}",
+                color = Lambrk.colors.muted,
+                style = MaterialTheme.typography.bodySmall
+            )
         }
     }
 }

@@ -52,7 +52,8 @@ class UriUploader @Inject constructor(
     /** content:// answers through the resolver; files in the app's own storage (drafts) go by extension. */
     fun mimeType(uri: Uri): String? =
         if (uri.scheme == "file") {
-            android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(uri.lastPathSegment?.substringAfterLast('.', "")?.lowercase())
+            android.webkit.MimeTypeMap.getSingleton()
+                .getMimeTypeFromExtension(uri.lastPathSegment?.substringAfterLast('.', "")?.lowercase())
         } else context.contentResolver.getType(uri)
 
     fun displayName(uri: Uri): String {
@@ -70,7 +71,8 @@ class UriUploader @Inject constructor(
         override fun contentType(): MediaType? = mimeType(uri)?.toMediaTypeOrNull()
         override fun contentLength(): Long = size(uri)
         override fun writeTo(sink: BufferedSink) {
-            val input = context.contentResolver.openInputStream(uri) ?: throw com.lambrk.android.core.common.AppException("We couldn't read the selected file. Please choose it again.")
+            val input = context.contentResolver.openInputStream(uri)
+                ?: throw com.lambrk.android.core.common.AppException("We couldn't read the selected file. Please choose it again.")
             input.use { stream ->
                 val source = stream.source()
                 val buffer = okio.Buffer()

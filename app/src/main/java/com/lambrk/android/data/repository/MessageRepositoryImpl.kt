@@ -111,6 +111,7 @@ class MessageRepositoryImpl @Inject constructor(
 
     /** Saving for later goes on by itself, whichever screen is open. */
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     /** Chat id to the last message time already saved. */
     private val synced = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val syncing = Mutex()
@@ -307,12 +308,15 @@ class MessageRepositoryImpl @Inject constructor(
     override suspend fun messages(conversationId: String, page: Int) = safeCall {
         val owner = session.currentUser?.id
         try {
-            val found = pager.load("messages:$conversationId", page, { cursor ->
-                api.messages(conversationId, cursor).require().let {
-                    store.saveMessages(owner, conversationId, it.messages, newest = cursor == null)
-                    Triple(it.messages, it.nextCursor, it.hasMore)
+            val found = pager.load(
+                "messages:$conversationId", page,
+                { cursor ->
+                    api.messages(conversationId, cursor).require().let {
+                        store.saveMessages(owner, conversationId, it.messages, newest = cursor == null)
+                        Triple(it.messages, it.nextCursor, it.hasMore)
+                    }
                 }
-            }) { it.domain() }
+            ) { it.domain() }
             _offline.value = false
             keepMedia(found.items)
             found
@@ -336,7 +340,14 @@ class MessageRepositoryImpl @Inject constructor(
         store.saveMessages(owner, conversationId, page.messages, newest = true)
         keepMedia(page.messages.map { it.domain() })
         val me = session.currentUser?.id
-        ChatUpdate(page.messages.map { it.domain() }, page.typing, page.members.filter { it.id != me }.map { it.person() }, page.members.filter { it.isAdmin }.map { it.id }.toSet(), page.members.readAt(), page.members.deliveredAt())
+        ChatUpdate(
+            page.messages.map { it.domain() },
+            page.typing,
+            page.members.filter { it.id != me }.map { it.person() },
+            page.members.filter { it.isAdmin }.map { it.id }.toSet(),
+            page.members.readAt(),
+            page.members.deliveredAt()
+        )
     }
 
     override suspend fun setTyping(conversationId: String, typing: Boolean) {
@@ -395,7 +406,10 @@ class MessageRepositoryImpl @Inject constructor(
     private suspend fun resend(message: ChatMessage, conversationId: String, chat: E2eeChatDto) {
         val hops = message.forwardCount + 1
         when (message.type) {
-            MessageType.TEXT -> api.send(conversationId, NodeSendMessageRequest(outgoing(conversationId, message.content), forwardCount = hops)).require()
+            MessageType.TEXT -> api.send(
+                conversationId,
+                NodeSendMessageRequest(outgoing(conversationId, message.content), forwardCount = hops)
+            ).require()
             // Someone else's live position is only passed on as the spot it was at.
             MessageType.LOCATION, MessageType.LIVE_LOCATION -> {
                 val lat = message.latitude
@@ -403,6 +417,7 @@ class MessageRepositoryImpl @Inject constructor(
                 if (lat == null || lon == null) throw AppException("That location can't be forwarded")
                 place(conversationId, chat, lat, lon, null, hops)
             }
+
             else -> {
                 val file = download(message).getOrThrow()
                 val name = message.fileName ?: file.name
@@ -454,18 +469,39 @@ class MessageRepositoryImpl @Inject constructor(
 
     private fun captionPart(caption: String) = caption.takeIf { it.isNotBlank() }?.toRequestBody("text/plain".toMediaType())
 
-    private suspend fun sendEncrypted(conversationId: String, chat: E2eeChatDto, uri: Uri, caption: String, onProgress: (Float) -> Unit): ChatMessage = withContext(Dispatchers.IO) {
+    private suspend fun sendEncrypted(
+        conversationId: String,
+        chat: E2eeChatDto,
+        uri: Uri,
+        caption: String,
+        onProgress: (Float) -> Unit
+    ): ChatMessage = withContext(Dispatchers.IO) {
         if (uploader.size(uri) > MAX_ENCRYPTED_FILE_BYTES) throw AppException("Files in encrypted chats can be up to 25 MB.")
         val file = PreparedFile.read(context, uri, uploader.mimeType(uri) ?: "application/octet-stream", uploader.displayName(uri))
         sendSealedFile(conversationId, chat, file, caption = caption, onProgress = onProgress)
     }
 
-    private suspend fun sendSealedFile(conversationId: String, chat: E2eeChatDto, file: PreparedFile, hops: Int = 0, caption: String = "", onProgress: (Float) -> Unit = {}): ChatMessage = withContext(Dispatchers.IO) {
+    private suspend fun sendSealedFile(
+        conversationId: String,
+        chat: E2eeChatDto,
+        file: PreparedFile,
+        hops: Int = 0,
+        caption: String = "",
+        onProgress: (Float) -> Unit = {}
+    ): ChatMessage = withContext(Dispatchers.IO) {
         val key = E2eeCrypto.randomBytes(32)
         val iv = E2eeCrypto.randomBytes(12)
         val payload = Payload(
             t = caption,
-            f = FilePayload(file.name, file.mime, E2eeCrypto.encode(key), E2eeCrypto.encode(iv), file.bytes.size.toLong(), file.width, file.height),
+            f = FilePayload(
+                file.name,
+                file.mime,
+                E2eeCrypto.encode(key),
+                E2eeCrypto.encode(iv),
+                file.bytes.size.toLong(),
+                file.width,
+                file.height
+            ),
         )
         // Locked first, so nothing is uploaded if a key is missing or has changed.
         val content = e2ee.seal(conversationId, chat, payload)
@@ -515,7 +551,13 @@ class MessageRepositoryImpl @Inject constructor(
         val conversationId = sealedShares[messageId]
         val request = if (conversationId != null) {
             // Stays locked even if encryption is switched off while the share is running.
-            NodeLocationRequest(content = e2ee.seal(conversationId, e2ee.chat(conversationId), Payload(g = GeoPayload(latitude, longitude, speed))))
+            NodeLocationRequest(
+                content = e2ee.seal(
+                    conversationId,
+                    e2ee.chat(conversationId),
+                    Payload(g = GeoPayload(latitude, longitude, speed))
+                )
+            )
         } else {
             NodeLocationRequest(latitude, longitude, speed = speed)
         }
@@ -601,7 +643,8 @@ class MessageRepositoryImpl @Inject constructor(
             others.firstOrNull()?.username.orEmpty()
         }
         val opened = lastSealed?.let { sealed -> words(id, sealed)?.let { it to kind(id, sealed) } }
-        return Conversation(id, name, isGroup, others, opened?.first ?: lastMessage, lastMessageAt, unreadCount,
+        return Conversation(
+            id, name, isGroup, others, opened?.first ?: lastMessage, lastMessageAt, unreadCount,
             lastMessageType = opened?.second ?: lastMessageType?.let { runCatching { MessageType.valueOf(it) }.getOrNull() },
             lastMessageMine = lastMessageMine, muted = muted,
             iconUrl = absoluteUrl(iconUrl), adminIds = members.filter { it.isAdmin }.map { it.id }.toSet(), createdById = createdById,
@@ -648,7 +691,12 @@ class MessageRepositoryImpl @Inject constructor(
         if (isDeleted || !content.startsWith(E2eeCrypto.PREFIX)) return message
         sealedIds.add(id)
         val opened = e2ee.open(conversationId, sender.id, content)
-            ?: return message.copy(content = "This message can't be read on this phone", type = MessageType.TEXT, attachmentUrl = null, fileName = null)
+            ?: return message.copy(
+                content = "This message can't be read on this phone",
+                type = MessageType.TEXT,
+                attachmentUrl = null,
+                fileName = null
+            )
         opened.payload.g?.let { return message.copy(content = "", latitude = it.lat, longitude = it.lon, speed = it.s) }
         val file = opened.payload.f ?: return message.copy(content = opened.payload.t)
         E2eeFiles.remember(id, file)
@@ -694,7 +742,12 @@ class MessageRepositoryImpl @Inject constructor(
             forwardCount = forwardCount,
             replyTo = replyTo?.let {
                 val kind = runCatching { MessageType.valueOf(it.type) }.getOrDefault(MessageType.TEXT)
-                ReplyPreview(it.id, it.senderUsername, linkWords.known(it.sealed?.let { sealed -> words(conversationId, sealed) } ?: it.text), kind, absoluteUrl(it.imageUrl))
+                ReplyPreview(
+                    it.id,
+                    it.senderUsername,
+                    linkWords.known(it.sealed?.let { sealed -> words(conversationId, sealed) } ?: it.text),
+                    kind,
+                    absoluteUrl(it.imageUrl))
             },
             reactions = reactions.map { Reaction(it.emoji, it.count, it.mine) },
         )
@@ -703,9 +756,11 @@ class MessageRepositoryImpl @Inject constructor(
     private companion object {
         fun countPart(hops: Int) = hops.toString().toRequestBody("text/plain".toMediaType())
         const val MAX_RESENDS = 50
+
         /** Chats saved in one go after reading the list. */
         const val SYNC_CHATS = 30
         const val MAX_FILE_BYTES = 50L * 1024 * 1024
+
         /** Encrypted files are held in memory whole, so they are capped lower. */
         const val MAX_ENCRYPTED_FILE_BYTES = 25L * 1024 * 1024
     }

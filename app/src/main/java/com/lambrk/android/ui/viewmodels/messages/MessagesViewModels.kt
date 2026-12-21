@@ -61,7 +61,8 @@ class ConversationsViewModel @Inject constructor(
     fun refresh() {
         viewModelScope.launch {
             val r = repo.refreshConversations()
-            _state.value = ConversationsState(loading = false, error = r.exceptionOrNull()?.message, emptyInbox = r.getOrNull()?.isEmpty() == true)
+            _state.value =
+                ConversationsState(loading = false, error = r.exceptionOrNull()?.message, emptyInbox = r.getOrNull()?.isEmpty() == true)
         }
     }
 }

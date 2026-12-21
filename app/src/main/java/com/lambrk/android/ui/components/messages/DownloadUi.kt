@@ -62,7 +62,14 @@ internal fun DownloadFooter(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when {
-            busy -> CircularProgressIndicator(progress = { overall }, modifier = Modifier.size(14.dp), color = tint, trackColor = tint.copy(alpha = 0.25f), strokeWidth = 2.dp)
+            busy -> CircularProgressIndicator(
+                progress = { overall },
+                modifier = Modifier.size(14.dp),
+                color = tint,
+                trackColor = tint.copy(alpha = 0.25f),
+                strokeWidth = 2.dp
+            )
+
             left.isEmpty() -> Icon(Fa.Check, null, tint = tint.copy(alpha = 0.6f), modifier = Modifier.size(12.dp))
             else -> Icon(Fa.Download, null, tint = tint, modifier = Modifier.size(12.dp))
         }
@@ -94,7 +101,14 @@ internal fun PhotoDownload(
         contentAlignment = Alignment.Center,
     ) {
         when {
-            busy -> CircularProgressIndicator(progress = { progress[message.id] ?: 0f }, modifier = Modifier.size(22.dp), color = Color.White, trackColor = Color.White.copy(alpha = 0.25f), strokeWidth = 2.5.dp)
+            busy -> CircularProgressIndicator(
+                progress = { progress[message.id] ?: 0f },
+                modifier = Modifier.size(22.dp),
+                color = Color.White,
+                trackColor = Color.White.copy(alpha = 0.25f),
+                strokeWidth = 2.5.dp
+            )
+
             done -> Icon(Fa.Check, "Saved", tint = Color.White, modifier = Modifier.size(12.dp))
             else -> Icon(Fa.Download, "Download", tint = Color.White, modifier = Modifier.size(13.dp))
         }

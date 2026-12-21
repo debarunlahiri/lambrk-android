@@ -144,9 +144,12 @@ fun MiniPlayer(nav: AppNavigator, quiet: Boolean) {
                             }
                             .clickable(onClickLabel = "Open video") { expand(fullScreen = false) },
                     )
-                    IconButton(onClick = { miniVideo = null }, modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .size(36.dp)) {
+                    IconButton(
+                        onClick = { miniVideo = null },
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .size(36.dp)
+                    ) {
                         Icon(Fa.Close, "Close video", tint = Color.White, modifier = Modifier.size(16.dp))
                     }
                     IconButton(

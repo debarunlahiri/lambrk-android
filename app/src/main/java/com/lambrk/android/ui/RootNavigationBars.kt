@@ -123,11 +123,13 @@ private fun androidx.compose.foundation.layout.RowScope.BarNavItem(
         selected = item.selected,
         onClick = { onNavigate(item.route) },
         icon = {
-            BadgedBox(badge = {
-                if (item.badge > 0) Badge(Modifier.appear()) {
-                    com.lambrk.android.ui.components.RollingText(if (item.badge > 99) "99+" else "${item.badge}") { Text(it) }
+            BadgedBox(
+                badge = {
+                    if (item.badge > 0) Badge(Modifier.appear()) {
+                        com.lambrk.android.ui.components.RollingText(if (item.badge > 99) "99+" else "${item.badge}") { Text(it) }
+                    }
                 }
-            }) {
+            ) {
                 Crossfade(if (item.selected) item.selectedIcon else item.icon, Modifier.popWhen(item.selected), label = "tab") {
                     Icon(it, contentDescription = item.label)
                 }

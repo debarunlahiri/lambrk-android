@@ -69,7 +69,10 @@ internal fun MessageActions(
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 20.dp)) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()
+                .padding(start = 12.dp, end = 12.dp, bottom = 20.dp)
+        ) {
             if (!mine && !m.isDeleted) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                     REACTIONS.forEach { emoji ->
@@ -93,7 +96,10 @@ internal fun MessageActions(
             if (!m.isDeleted) SheetRow(Fa.Reply, "Reply") { act(onReply) }
             if (mine && !m.isDeleted && m.type == MessageType.TEXT) SheetRow(Fa.Pen, "Edit") { act(onEdit) }
             if (copyable(m)) SheetRow(Fa.Copy, "Copy") { act(onCopy) }
-            if (downloads.isNotEmpty()) SheetRow(Fa.Download, if (downloads.size > 1) "Download all (${downloads.size})" else "Download") { act { onDownload(downloads) } }
+            if (downloads.isNotEmpty()) SheetRow(
+                Fa.Download,
+                if (downloads.size > 1) "Download all (${downloads.size})" else "Download"
+            ) { act { onDownload(downloads) } }
             if (!m.isDeleted) SheetRow(Fa.ForwardArrow, "Forward") { act(onForward) }
             if (!m.isDeleted) SheetRow(Fa.Check, "Select") { act(onSelect) }
             SheetRow(Fa.Trash, if (mine) "Delete for me" else "Delete", tint = c.error) { act(onDeleteForMe) }

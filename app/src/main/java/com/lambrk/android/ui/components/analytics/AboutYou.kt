@@ -32,7 +32,12 @@ fun AboutYouSettings(vm: AboutYouViewModel = hiltViewModel()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 GENDERS.forEach { (value, label) -> PillChip(label, about.gender == value, { vm.edit(about.copy(gender = value)) }) }
             }
-            PlaceField("State or region", about.region.orEmpty(), { vm.edit(about.copy(region = it.take(60))) }, detail = PlaceDetail.REGION)
+            PlaceField(
+                "State or region",
+                about.region.orEmpty(),
+                { vm.edit(about.copy(region = it.take(60))) },
+                detail = PlaceDetail.REGION
+            )
             Button(onClick = vm::save, enabled = !s.saving) { Text("Save") }
         }
         s.note?.let { Text(it, color = c.muted, style = MaterialTheme.typography.bodySmall) }

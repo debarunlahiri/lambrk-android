@@ -20,7 +20,8 @@ import java.io.File
 object VideoCache {
     private const val MAX_BYTES = 300L * 1024 * 1024
 
-    @Volatile private var cache: SimpleCache? = null
+    @Volatile
+    private var cache: SimpleCache? = null
 
     private fun cache(context: Context): SimpleCache =
         cache ?: synchronized(this) {

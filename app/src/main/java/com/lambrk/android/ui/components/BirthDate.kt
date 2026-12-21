@@ -41,7 +41,8 @@ fun BirthDateField(value: String, onValue: (String) -> Unit, modifier: Modifier 
     val shown = remember(value) { runCatching { format("d MMMM yyyy").format(parser.parse(value)!!) }.getOrNull() }
     val shape = RoundedCornerShape(16.dp)
     Row(
-        modifier.fillMaxWidth().clip(shape).border(1.dp, c.border, shape).clickable(onClickLabel = "Choose your date of birth") { picking = true }.padding(16.dp),
+        modifier.fillMaxWidth().clip(shape).border(1.dp, c.border, shape)
+            .clickable(onClickLabel = "Choose your date of birth") { picking = true }.padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {

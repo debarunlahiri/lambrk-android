@@ -110,7 +110,12 @@ fun ReelMoreSheet(
                     ) {
                         Icon(Fa.Forward, null, tint = c.foreground, modifier = Modifier.width(24.dp))
                         Spacer(Modifier.width(16.dp))
-                        Text("Auto scroll", color = c.foreground, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        Text(
+                            "Auto scroll",
+                            color = c.foreground,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f)
+                        )
                         LambrkSwitch(checked = autoScroll, onCheckedChange = null)
                     }
                     MoreRow(Fa.User, "About @${post.author.username}") { onOpenProfile(); onDismiss() }
@@ -118,9 +123,21 @@ fun ReelMoreSheet(
                     if (!isMine) {
                         val name = "@${post.author.username}"
                         MoreRow(Fa.EyeSlash, "Not interested") { onNotInterested(); onDismiss() }
-                        MoreRow(Fa.ThumbsDown, "Show fewer like this") { options.feedback(viewerId, post, "fewer"); onNotInterested(); onDismiss() }
+                        MoreRow(Fa.ThumbsDown, "Show fewer like this") {
+                            options.feedback(
+                                viewerId,
+                                post,
+                                "fewer"
+                            ); onNotInterested(); onDismiss()
+                        }
                         MoreRow(Fa.Close, "Hide this clip") { options.feedback(viewerId, post, "hidden"); onNotInterested(); onDismiss() }
-                        MoreRow(Fa.User, "Hide all posts from $name") { options.restrict(viewerId, post, "hide"); onNotInterested(); onDismiss() }
+                        MoreRow(Fa.User, "Hide all posts from $name") {
+                            options.restrict(
+                                viewerId,
+                                post,
+                                "hide"
+                            ); onNotInterested(); onDismiss()
+                        }
                         MoreRow(Fa.Bell, "Mute $name") { options.restrict(viewerId, post, "mute"); onDismiss() }
                         MoreRow(Fa.Lock, "Block $name", tint = c.error) { blocking = true }
                         MoreRow(Fa.Shield, "Report", tint = c.error) { reporting = true }

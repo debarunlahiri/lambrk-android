@@ -181,9 +181,11 @@ fun VideoWatchScreen(nav: AppNavigator, mediaIndex: Int, startFullScreen: Boolea
     Scaffold(
         contentWindowInsets = if (full.active) WindowInsets(0) else ScaffoldDefaults.contentWindowInsets,
     ) { padding ->
-        Column(Modifier
-            .padding(padding)
-            .fillMaxSize()) {
+        Column(
+            Modifier
+                .padding(padding)
+                .fillMaxSize()
+        ) {
             val video = post?.media?.getOrNull(mediaIndex)?.takeIf { it.isVideo } ?: post?.media?.firstOrNull { it.isVideo }
             Box(
                 // Above what follows, so the seek bar hanging off its edge is drawn and touched first.
@@ -258,7 +260,10 @@ fun VideoWatchScreen(nav: AppNavigator, mediaIndex: Int, startFullScreen: Boolea
                     enter = fadeIn(), exit = fadeOut(), modifier = Modifier.matchParentSize(),
                 ) {
                     Box(Modifier.fillMaxSize()) {
-                        IconButton(onClick = { if (full.active) full.exit() else nav.closeVideos() }, modifier = Modifier.align(Alignment.TopStart)) {
+                        IconButton(
+                            onClick = { if (full.active) full.exit() else nav.closeVideos() },
+                            modifier = Modifier.align(Alignment.TopStart)
+                        ) {
                             Icon(Fa.Close, "Close", tint = Color.White)
                         }
                         pip.enter?.let { enter ->
@@ -271,33 +276,37 @@ fun VideoWatchScreen(nav: AppNavigator, mediaIndex: Int, startFullScreen: Boolea
             }
             // Comments open over what is below the video, which stays in view and keeps playing.
             if (!videoOnly) Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().consumeWindowInsets(padding)) {
-              when {
-                s.loading -> LoadingState()
-                post == null -> ErrorState(s.error ?: "Video not found", vm::load)
-                else -> LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 24.dp), modifier = Modifier.fillMaxSize()) {
-                    item { Details(post) }
-                    item { AuthorRow(post.author, s.author, me, s.following, nav, vm::toggleFollow) }
-                    item {
-                        Actions(
-                            post,
-                            onVote = { vm.vote(post, it) },
-                            onShare = { share(post.toShareItem().copy(atMs = player?.currentPosition?.coerceAtLeast(0L) ?: 0L)) },
-                            onSave = { vm.toggleBookmark(post) },
-                        )
-                        HorizontalDivider(color = Lambrk.colors.border)
+                when {
+                    s.loading -> LoadingState()
+                    post == null -> ErrorState(s.error ?: "Video not found", vm::load)
+                    else -> LazyColumn(
+                        state = listState,
+                        contentPadding = PaddingValues(bottom = 24.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        item { Details(post) }
+                        item { AuthorRow(post.author, s.author, me, s.following, nav, vm::toggleFollow) }
+                        item {
+                            Actions(
+                                post,
+                                onVote = { vm.vote(post, it) },
+                                onShare = { share(post.toShareItem().copy(atMs = player?.currentPosition?.coerceAtLeast(0L) ?: 0L)) },
+                                onSave = { vm.toggleBookmark(post) },
+                            )
+                            HorizontalDivider(color = Lambrk.colors.border)
+                        }
+                        if (post.author.id == me) item { AnalyticsLink { nav.open(AnalyticsRoute(post.id)) } }
+                        item { CommentPill(post.commentCount, s.topComments) { showComments = true } }
+                        if (s.upNext.isNotEmpty()) item { SectionTitle("Suggested videos") }
+                        items(s.upNext, key = { "rel-" + it.id }) { RelatedRow(it) }
+                        if (s.upNextLoading) item { LoadingState() }
                     }
-                    if (post.author.id == me) item { AnalyticsLink { nav.open(AnalyticsRoute(post.id)) } }
-                    item { CommentPill(post.commentCount, s.topComments) { showComments = true } }
-                    if (s.upNext.isNotEmpty()) item { SectionTitle("Suggested videos") }
-                    items(s.upNext, key = { "rel-" + it.id }) { RelatedRow(it) }
-                    if (s.upNextLoading) item { LoadingState() }
                 }
-            }
-              androidx.compose.animation.AnimatedVisibility(
-                  showComments && post != null, enter = slideInVertically { it }, exit = slideOutVertically { it },
-              ) {
-                  CommentsPanel(s, me, nav, vm, commentBox) { showComments = false; vm.loadTopComments() }
-              }
+                androidx.compose.animation.AnimatedVisibility(
+                    showComments && post != null, enter = slideInVertically { it }, exit = slideOutVertically { it },
+                ) {
+                    CommentsPanel(s, me, nav, vm, commentBox) { showComments = false; vm.loadTopComments() }
+                }
             }
         }
     }

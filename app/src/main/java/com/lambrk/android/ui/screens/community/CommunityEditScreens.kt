@@ -53,8 +53,22 @@ fun CreateCommunityScreen(nav: AppNavigator, vm: CreateCommunityViewModel = hilt
     Scaffold(
         topBar = { LambrkTopBar("Create community", onBack = nav::back) },
         bottomBar = {
-            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).navigationBarsPadding().imePadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                s.error?.let { Text(it, color = c.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 8.dp)) }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.background)
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                s.error?.let {
+                    Text(
+                        it,
+                        color = c.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                }
                 AccentButton("Create community", vm::submit, Modifier.fillMaxWidth(), enabled = s.canSubmit, loading = s.saving)
             }
         },
@@ -80,9 +94,29 @@ fun EditCommunityScreen(nav: AppNavigator, vm: EditCommunityViewModel = hiltView
     Scaffold(
         topBar = { LambrkTopBar("Edit community", onBack = nav::back) },
         bottomBar = {
-            if (s.id != null) Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).navigationBarsPadding().imePadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                s.error?.let { Text(it, color = c.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 8.dp)) }
-                AccentButton("Save changes", vm::save, Modifier.fillMaxWidth(), enabled = s.title.isNotBlank() && !s.saving, loading = s.saving)
+            if (s.id != null) Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.background)
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                s.error?.let {
+                    Text(
+                        it,
+                        color = c.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                }
+                AccentButton(
+                    "Save changes",
+                    vm::save,
+                    Modifier.fillMaxWidth(),
+                    enabled = s.title.isNotBlank() && !s.saving,
+                    loading = s.saving,
+                )
             }
         },
     ) { padding ->
@@ -105,13 +139,25 @@ private fun CommunityForm(
     onToggleCategory: (String) -> Unit = {},
 ) {
     val c = Lambrk.colors
-    val pickIcon = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let { u -> update { it.copy(icon = u) } } }
-    val pickBanner = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let { u -> update { it.copy(banner = u) } } }
+    val pickIcon =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let { u -> update { it.copy(icon = u) } } }
+    val pickBanner =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let { u -> update { it.copy(banner = u) } } }
     val imageOnly = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
     val border = androidx.compose.foundation.BorderStroke(1.dp, c.border)
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(
+        modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+    ) {
         // Banner full width, with the icon overlapping its bottom edge (like a profile).
-        Box(Modifier.fillMaxWidth().height(160.dp).background(c.surface).clickable { pickBanner.launch(imageOnly) }) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(160.dp)
+                .background(c.surface)
+                .clickable { pickBanner.launch(imageOnly) }
+        ) {
             val banner: Any? = s.banner ?: s.bannerUrl
             if (banner != null) AsyncImage(banner, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
             else Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -119,12 +165,27 @@ private fun CommunityForm(
                 Spacer(Modifier.height(6.dp))
                 Text("Add a banner", color = c.muted, style = MaterialTheme.typography.bodyMedium)
             }
-            CameraChip(Modifier.align(Alignment.BottomEnd).padding(10.dp))
+            CameraChip(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(10.dp)
+            )
         }
-        Box(Modifier.padding(horizontal = 16.dp).offset(y = (-40).dp).size(88.dp)) {
+        Box(
+            Modifier
+                .padding(horizontal = 16.dp)
+                .offset(y = (-40).dp)
+                .size(88.dp)
+        ) {
             Box(
-                Modifier.fillMaxSize().clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.background).padding(4.dp)
-                    .clip(RoundedCornerShape(22.dp)).background(c.fill).clickable { pickIcon.launch(imageOnly) },
+                Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(4.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(c.fill)
+                    .clickable { pickIcon.launch(imageOnly) },
                 contentAlignment = Alignment.Center,
             ) {
                 val icon: Any? = s.icon ?: s.iconUrl
@@ -137,7 +198,12 @@ private fun CommunityForm(
             CameraChip(Modifier.align(Alignment.BottomEnd))
         }
 
-        Column(Modifier.padding(horizontal = 16.dp).offset(y = (-24).dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(
+            Modifier
+                .padding(horizontal = 16.dp)
+                .offset(y = (-24).dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
             Text("About", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             if (showName) {
                 OutlinedTextField(
@@ -147,12 +213,34 @@ private fun CommunityForm(
                     isError = s.name.isNotEmpty() && !s.nameValid, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
                 )
             }
-            OutlinedTextField(s.title, { v -> update { it.copy(title = v.take(100)) } }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words), label = { Text("Title") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp))
             OutlinedTextField(
-                s.description, { v -> update { it.copy(description = v.take(500)) } }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), label = { Text("Description") }, minLines = 3,
-                supportingText = { Text("${s.description.length}/500") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+                s.title,
+                { v -> update { it.copy(title = v.take(100)) } },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                label = { Text("Title") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
             )
-            OutlinedTextField(s.sidebar, { v -> update { it.copy(sidebar = v) } }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), label = { Text("Rules (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp))
+            OutlinedTextField(
+                s.description,
+                { v -> update { it.copy(description = v.take(500)) } },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                label = { Text("Description") },
+                minLines = 3,
+                supportingText = { Text("${s.description.length}/500") },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+            )
+            OutlinedTextField(
+                s.sidebar,
+                { v -> update { it.copy(sidebar = v) } },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                label = { Text("Rules (optional)") },
+                minLines = 2,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+            )
 
             if (s.categories.isNotEmpty()) {
                 Text("Categories", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -191,7 +279,9 @@ private fun CommunityForm(
 private fun CameraChip(modifier: Modifier = Modifier) {
     val c = Lambrk.colors
     Box(
-        modifier.size(30.dp).background(c.accent, androidx.compose.foundation.shape.CircleShape)
+        modifier
+            .size(30.dp)
+            .background(c.accent, androidx.compose.foundation.shape.CircleShape)
             .border(2.dp, MaterialTheme.colorScheme.background, androidx.compose.foundation.shape.CircleShape),
         contentAlignment = Alignment.Center,
     ) { Icon(Fa.Camera, null, tint = c.onAccent, modifier = Modifier.size(14.dp)) }
@@ -199,7 +289,13 @@ private fun CameraChip(modifier: Modifier = Modifier) {
 
 @Composable
 fun ToggleRow(title: String, subtitle: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(enabled = enabled) { onChange(!checked) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled) { onChange(!checked) }
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f)) {
             Text(title, fontWeight = FontWeight.SemiBold)
             if (subtitle != null) Text(subtitle, color = Lambrk.colors.muted, style = MaterialTheme.typography.bodySmall)

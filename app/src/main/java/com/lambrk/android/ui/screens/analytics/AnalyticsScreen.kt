@@ -30,7 +30,12 @@ import com.lambrk.android.ui.viewmodels.shared.*
 
 private enum class Section(val label: String) { OVERVIEW("Overview"), AUDIENCE("Audience"), CONTENT("Content") }
 
-private enum class Kind(val label: String, val key: String?) { ALL("All", null), POSTS("Posts", "POST"), VIDEOS("Videos", "VIDEO"), LOOPMIX("LoopMix", "LOOPMIX") }
+private enum class Kind(val label: String, val key: String?) {
+    ALL("All", null), POSTS("Posts", "POST"), VIDEOS("Videos", "VIDEO"), LOOPMIX(
+        "LoopMix",
+        "LOOPMIX"
+    )
+}
 
 /** How the creator's posts are doing and who sees them: all of them, or one. Only ever their own, only ever totals. */
 @Composable
@@ -59,7 +64,12 @@ fun AnalyticsScreen(nav: AppNavigator, vm: AnalyticsViewModel = hiltViewModel())
                 when (section) {
                     Section.OVERVIEW -> {
                         if (one) report.items.firstOrNull()?.let { post -> item { PostHeader(post) } }
-                        item { Hero(report.views, if (one) "views" else "views across ${report.items.size} ${if (report.items.size == 1) "post" else "posts"}") }
+                        item {
+                            Hero(
+                                report.views,
+                                if (one) "views" else "views across ${report.items.size} ${if (report.items.size == 1) "post" else "posts"}"
+                            )
+                        }
                         item {
                             Tiles(
                                 Tile(Fa.Users, "People reached", compact(report.viewers)),
@@ -76,6 +86,7 @@ fun AnalyticsScreen(nav: AppNavigator, vm: AnalyticsViewModel = hiltViewModel())
                         item { Trend(report.daily) }
                         s.video?.let { video -> watching(video) }
                     }
+
                     Section.AUDIENCE -> audience(report.audience, report.viewers)
                     Section.CONTENT -> {
                         item {

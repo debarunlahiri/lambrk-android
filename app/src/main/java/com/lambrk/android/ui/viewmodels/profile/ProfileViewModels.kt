@@ -51,7 +51,9 @@ class ProfileViewModel @Inject constructor(
     private val _state = MutableStateFlow(ProfileState())
     val state: StateFlow<ProfileState> = _state.asStateFlow()
 
-    init { load() }
+    init {
+        load()
+    }
 
     fun load() {
         viewModelScope.launch {
@@ -64,7 +66,14 @@ class ProfileViewModel @Inject constructor(
                 .onFailure { e ->
                     // Fall back to the cached session user for my own profile.
                     val cached = if (routeUsername == null) me else null
-                    _state.update { it.copy(user = it.user ?: cached, isMe = cached != null || it.isMe, loading = false, error = if (cached == null && it.user == null) e.message else null) }
+                    _state.update {
+                        it.copy(
+                            user = it.user ?: cached,
+                            isMe = cached != null || it.isMe,
+                            loading = false,
+                            error = if (cached == null && it.user == null) e.message else null
+                        )
+                    }
                     if (cached != null) loadContent()
                 }
         }
@@ -132,7 +141,14 @@ class ProfileViewModel @Inject constructor(
             postRepository.userLoopMixes(id, page)
                 .onSuccess { p ->
                     val own = p.items.filter { it.isLoopMix }
-                    _state.update { it.copy(loopMixes = if (reset) own else it.loopMixes + own, loopPage = page, loopLast = p.isLast, loadingLoops = false) }
+                    _state.update {
+                        it.copy(
+                            loopMixes = if (reset) own else it.loopMixes + own,
+                            loopPage = page,
+                            loopLast = p.isLast,
+                            loadingLoops = false
+                        )
+                    }
                 }
                 .onFailure { _state.update { it.copy(loadingLoops = false) } }
         }
@@ -155,7 +171,16 @@ class ProfileViewModel @Inject constructor(
         viewModelScope.launch {
             _state.update { it.copy(loadingPosts = true) }
             postRepository.userPosts(id, page)
-                .onSuccess { p -> _state.update { it.copy(posts = if (reset) p.items else it.posts + p.items, page = page, last = p.isLast, loadingPosts = false) } }
+                .onSuccess { p ->
+                    _state.update {
+                        it.copy(
+                            posts = if (reset) p.items else it.posts + p.items,
+                            page = page,
+                            last = p.isLast,
+                            loadingPosts = false
+                        )
+                    }
+                }
                 .onFailure { _state.update { it.copy(loadingPosts = false) } }
         }
     }
@@ -180,11 +205,26 @@ class ProfileViewModel @Inject constructor(
     fun friendAction() = requireLogin("add friends") {
         val u = _state.value.user ?: return@requireLogin
         when {
-            u.isFriend -> act({ userRepository.removeFriend(u.id) }) { u.copy(isFriend = false, friendshipStatus = null, friendCount = u.friendCount?.minus(1)) }
+            u.isFriend -> act({ userRepository.removeFriend(u.id) }) {
+                u.copy(
+                    isFriend = false,
+                    friendshipStatus = null,
+                    friendCount = u.friendCount?.minus(1)
+                )
+            }
+
             u.friendshipStatus == "PENDING_SENT" || u.friendshipStatus == "PENDING_OUTGOING" ->
                 act({ userRepository.cancelFriendRequest(u.id) }) { u.copy(friendshipStatus = null) }
+
             u.friendshipStatus == "PENDING_RECEIVED" || u.friendshipStatus == "PENDING_INCOMING" ->
-                act({ userRepository.respondFriendRequest(u.id, true) }) { u.copy(isFriend = true, friendshipStatus = "ACCEPTED", friendCount = u.friendCount?.plus(1)) }
+                act({ userRepository.respondFriendRequest(u.id, true) }) {
+                    u.copy(
+                        isFriend = true,
+                        friendshipStatus = "ACCEPTED",
+                        friendCount = u.friendCount?.plus(1)
+                    )
+                }
+
             else -> act({ userRepository.sendFriendRequest(u.id) }) { u.copy(friendshipStatus = "PENDING_SENT") }
         }
     }
@@ -229,9 +269,13 @@ class SocialViewModel @Inject constructor(
     private val _state = MutableStateFlow(SocialState(tab = route.tab))
     val state: StateFlow<SocialState> = _state.asStateFlow()
 
-    init { load(reset = true) }
+    init {
+        load(reset = true)
+    }
 
-    fun selectTab(t: Int) { _state.update { SocialState(tab = t) }; load(reset = true) }
+    fun selectTab(t: Int) {
+        _state.update { SocialState(tab = t) }; load(reset = true)
+    }
 
     fun load(reset: Boolean = false) {
         val s = _state.value
@@ -243,7 +287,16 @@ class SocialViewModel @Inject constructor(
                 1 -> userRepository.following(route.userId, page)
                 else -> userRepository.friends(route.userId, page)
             }
-            r.onSuccess { p -> _state.update { it.copy(users = if (reset) p.items else it.users + p.items, page = page, last = p.isLast, loading = false) } }
+            r.onSuccess { p ->
+                _state.update {
+                    it.copy(
+                        users = if (reset) p.items else it.users + p.items,
+                        page = page,
+                        last = p.isLast,
+                        loading = false
+                    )
+                }
+            }
                 .onFailure { e -> _state.update { it.copy(loading = false, error = e.message) } }
         }
     }
@@ -303,16 +356,48 @@ class EditProfileViewModel @Inject constructor(
         usernameJob?.cancel()
         val unchanged = v.equals(_state.value.currentUsername, ignoreCase = true)
         when {
-            unchanged || v.isEmpty() -> _state.update { it.copy(username = v, usernameError = null, usernameChecking = false, usernameAvailable = false, error = null) }
-            !USERNAME.matches(v) -> _state.update { it.copy(username = v, usernameError = "Use 3-30 letters, numbers or underscores", usernameChecking = false, usernameAvailable = false, error = null) }
+            unchanged || v.isEmpty() -> _state.update {
+                it.copy(
+                    username = v,
+                    usernameError = null,
+                    usernameChecking = false,
+                    usernameAvailable = false,
+                    error = null
+                )
+            }
+
+            !USERNAME.matches(v) -> _state.update {
+                it.copy(
+                    username = v,
+                    usernameError = "Use 3-30 letters, numbers or underscores",
+                    usernameChecking = false,
+                    usernameAvailable = false,
+                    error = null
+                )
+            }
+
             else -> {
-                _state.update { it.copy(username = v, usernameError = null, usernameChecking = true, usernameAvailable = false, error = null) }
+                _state.update {
+                    it.copy(
+                        username = v,
+                        usernameError = null,
+                        usernameChecking = true,
+                        usernameAvailable = false,
+                        error = null
+                    )
+                }
                 usernameJob = viewModelScope.launch {
                     delay(400)
                     authRepository.checkUsername(v)
                         .onSuccess { r ->
                             if (_state.value.username == v) {
-                                _state.update { it.copy(usernameChecking = false, usernameAvailable = r.available, usernameError = if (r.available) null else r.message ?: "That username is already taken") }
+                                _state.update {
+                                    it.copy(
+                                        usernameChecking = false,
+                                        usernameAvailable = r.available,
+                                        usernameError = if (r.available) null else r.message ?: "That username is already taken"
+                                    )
+                                }
                             }
                         }
                         .onFailure { if (_state.value.username == v) _state.update { it.copy(usernameChecking = false) } }
@@ -326,7 +411,9 @@ class EditProfileViewModel @Inject constructor(
 
     fun save() {
         val s = _state.value
-        if (s.displayName.isBlank()) { _state.update { it.copy(error = "Display name is required") }; return }
+        if (s.displayName.isBlank()) {
+            _state.update { it.copy(error = "Display name is required") }; return
+        }
         if (s.username.isBlank() || s.usernameError != null || s.usernameChecking) {
             _state.update { it.copy(error = s.usernameError ?: "Pick a valid username") }
             return
@@ -340,8 +427,18 @@ class EditProfileViewModel @Inject constructor(
                 .onSuccess { _state.update { it.copy(saving = false, saved = true) }; message("Profile updated") }
                 .onFailure { e ->
                     // A name taken in the meantime shows under the username field, not just as a banner.
-                    val taken = e.message?.contains("username", ignoreCase = true) == true && e.message?.contains("taken", ignoreCase = true) == true
-                    _state.update { it.copy(saving = false, error = e.message, usernameError = if (taken) e.message else it.usernameError, usernameAvailable = false) }
+                    val taken = e.message?.contains("username", ignoreCase = true) == true && e.message?.contains(
+                        "taken",
+                        ignoreCase = true
+                    ) == true
+                    _state.update {
+                        it.copy(
+                            saving = false,
+                            error = e.message,
+                            usernameError = if (taken) e.message else it.usernameError,
+                            usernameAvailable = false
+                        )
+                    }
                 }
         }
     }

@@ -72,7 +72,12 @@ fun CreateOptionsSheet(onDismiss: () -> Unit, draftCount: Int = 0, onSelect: (ki
             Text("Create", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text("What do you want to share?", color = c.muted, style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.size(4.dp))
-            val shown = if (draftCount > 0) options + CreateOption(ComposeKind.DRAFTS, "Drafts", "$draftCount saved, not published yet", Fa.Folder) else options
+            val shown = if (draftCount > 0) options + CreateOption(
+                ComposeKind.DRAFTS,
+                "Drafts",
+                "$draftCount saved, not published yet",
+                Fa.Folder
+            ) else options
             shown.forEach { option ->
                 Surface(
                     shape = RoundedCornerShape(24.dp),

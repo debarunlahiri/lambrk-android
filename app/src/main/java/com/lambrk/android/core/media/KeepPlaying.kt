@@ -59,9 +59,13 @@ internal class PlaybackKeeper(private val player: ExoPlayer) : Player.Listener {
     private var backoffMs = 0L
 
     var wanted = false
-        set(value) { field = value; sync() }
+        set(value) {
+            field = value; sync()
+        }
     var onScreen = true
-        set(value) { field = value; sync() }
+        set(value) {
+            field = value; sync()
+        }
 
     private val shouldPlay get() = wanted && onScreen
     private val kick = Runnable { if (shouldPlay) resume() }

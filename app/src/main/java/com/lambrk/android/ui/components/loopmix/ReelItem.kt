@@ -238,6 +238,7 @@ private fun BoxScope.ReelVideo(
                 reel.player.play()
             }
         }
+
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) handOver()
@@ -257,6 +258,7 @@ private fun BoxScope.ReelVideo(
             if (startedAt > 0) playedMs += ((now - startedAt) * reel.player.playbackParameters.speed).toLong()
             startedAt = if (playing) now else 0L
         }
+
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) = tick(isPlaying)
         }
@@ -293,6 +295,7 @@ private fun BoxScope.ReelVideo(
                                 seekTrigger++
                                 reel.seekBy(if (forward) 10_000L else -10_000L)
                             }
+
                             else -> onLike()
                         }
                     },

@@ -45,10 +45,21 @@ fun FilesScreen(nav: AppNavigator, vm: FilesViewModel = hiltViewModel()) {
     val c = Lambrk.colors
     CollectEvents(vm.events, nav)
     val grid = rememberLazyGridState()
-    val nearEnd by remember { derivedStateOf { (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= grid.layoutInfo.totalItemsCount - 6 } }
+    val nearEnd by remember {
+        derivedStateOf {
+            (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= grid.layoutInfo.totalItemsCount - 6
+        }
+    }
     LaunchedEffect(nearEnd) { if (nearEnd && !s.loading) vm.load() }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { vm.upload(it, isVideo = false) }
-    val pickVideo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> u?.let { vm.upload(listOf(it), isVideo = true) } }
+    val pickVideo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u ->
+        u?.let {
+            vm.upload(
+                listOf(it),
+                isVideo = true
+            )
+        }
+    }
     var viewer by remember { mutableStateOf<AppFile?>(null) }
     var toDelete by remember { mutableStateOf<AppFile?>(null) }
     var uploadMenu by remember { mutableStateOf(false) }
@@ -62,15 +73,27 @@ fun FilesScreen(nav: AppNavigator, vm: FilesViewModel = hiltViewModel()) {
                     else Icon(Fa.Upload, null, Modifier.size(18.dp))
                 }
                 DropdownMenu(uploadMenu, { uploadMenu = false }) {
-                    DropdownMenuItem(text = { Text("Images") }, onClick = { uploadMenu = false; pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
-                    DropdownMenuItem(text = { Text("Video") }, onClick = { uploadMenu = false; pickVideo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) })
+                    DropdownMenuItem(
+                        text = { Text("Images") },
+                        onClick = {
+                            uploadMenu = false; pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        })
+                    DropdownMenuItem(
+                        text = { Text("Video") },
+                        onClick = {
+                            uploadMenu = false; pickVideo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+                        })
                 }
             }
         },
     ) { padding ->
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(110.dp), state = grid, modifier = Modifier.padding(padding),
-            contentPadding = PaddingValues(12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+            columns = GridCells.Adaptive(110.dp),
+            state = grid,
+            modifier = Modifier.padding(padding),
+            contentPadding = PaddingValues(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             s.stats?.let { st ->
                 item(span = { GridItemSpan(maxLineSpan) }) {
@@ -90,11 +113,23 @@ fun FilesScreen(nav: AppNavigator, vm: FilesViewModel = hiltViewModel()) {
             when {
                 s.loading && s.files.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) { LoadingState() }
                 s.error != null && s.files.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) { ErrorState(s.error!!, vm::refresh) }
-                s.files.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) { EmptyState("Your locker is empty", "Upload images or videos and they'll live here", EmptyArt.Files) }
+                s.files.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
+                    EmptyState(
+                        "Your locker is empty",
+                        "Upload images or videos and they'll live here",
+                        EmptyArt.Files
+                    )
+                }
+
                 else -> items(s.files, key = { it.id }) { f ->
                     Box(Modifier.aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(c.surface).clickable { viewer = f }) {
                         AsyncImage(f.thumbnailUrl ?: f.url, f.name, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
-                        if (f.isVideo) Icon(Fa.Video, null, tint = Color.White, modifier = Modifier.align(Alignment.BottomStart).padding(6.dp))
+                        if (f.isVideo) Icon(
+                            Fa.Video,
+                            null,
+                            tint = Color.White,
+                            modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
+                        )
                         IconButton(onClick = { toDelete = f }, modifier = Modifier.align(Alignment.TopEnd).size(30.dp)) {
                             Icon(Fa.Trash, "Delete", tint = Color.White, modifier = Modifier.size(18.dp))
                         }
@@ -105,7 +140,12 @@ fun FilesScreen(nav: AppNavigator, vm: FilesViewModel = hiltViewModel()) {
     }
     viewer?.let { f -> MediaViewer(listOf(Media(f.url, f.thumbnailUrl, f.isVideo, f.mimeType == "image/gif")), 0) { viewer = null } }
     toDelete?.let { f ->
-        ConfirmDialog("Delete file?", "${f.name} · ${fileSize(f.size)} · ${timeAgo(f.uploadedAt)}\nPosts using it may break.", "Delete", { vm.delete(f) }, { toDelete = null })
+        ConfirmDialog(
+            "Delete file?",
+            "${f.name} · ${fileSize(f.size)} · ${timeAgo(f.uploadedAt)}\nPosts using it may break.",
+            "Delete",
+            { vm.delete(f) },
+            { toDelete = null })
     }
 }
 

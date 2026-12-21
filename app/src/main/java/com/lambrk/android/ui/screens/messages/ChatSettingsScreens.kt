@@ -62,7 +62,14 @@ internal fun ChatCommunityScreen(nav: AppNavigator, vm: ChatViewModel, picker: G
             when {
                 found.error != null -> item { ErrorState(found.error!!, picker::load) }
                 communities == null -> item { LoadingState() }
-                communities.isEmpty() -> item { Text("You can add this group to a community you created. Create one first.", color = Lambrk.colors.muted, modifier = Modifier.padding(20.dp)) }
+                communities.isEmpty() -> item {
+                    Text(
+                        "You can add this group to a community you created. Create one first.",
+                        color = Lambrk.colors.muted,
+                        modifier = Modifier.padding(20.dp)
+                    )
+                }
+
                 else -> items(communities, key = { it.id }) { community ->
                     CommunityRow(community, onClick = { chosen = community })
                 }
@@ -115,13 +122,15 @@ internal fun ChatReportScreen(nav: AppNavigator, vm: ChatViewModel) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    chosen = null
-                    val block = if (group) blockGroup else exit
-                    vm.report(reason, exit = group && exit, block = block)
-                    // Leaving or blocking closes this page itself, once the report has gone through.
-                    if (!exit && !block) nav.back()
-                }) { Text(if (if (group) blockGroup else exit) "Report and block" else "Report", color = Lambrk.colors.error) }
+                TextButton(
+                    onClick = {
+                        chosen = null
+                        val block = if (group) blockGroup else exit
+                        vm.report(reason, exit = group && exit, block = block)
+                        // Leaving or blocking closes this page itself, once the report has gone through.
+                        if (!exit && !block) nav.back()
+                    }
+                ) { Text(if (if (group) blockGroup else exit) "Report and block" else "Report", color = Lambrk.colors.error) }
             },
             dismissButton = { TextButton(onClick = { chosen = null }) { Text("Cancel") } },
         )
@@ -132,7 +141,8 @@ internal fun ChatReportScreen(nav: AppNavigator, vm: ChatViewModel) {
 @Composable
 private fun CheckRow(label: String, detail: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().toggleable(checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange).padding(vertical = 4.dp),
+        Modifier.fillMaxWidth().toggleable(checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange)
+            .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)

@@ -98,46 +98,56 @@ class StoryMedia @Inject constructor(@ApplicationContext private val context: Co
 
     /** Transformer must be driven from the main thread; the encoding itself runs in the background. */
     @OptIn(UnstableApi::class)
-    private suspend fun exportVideo(source: Uri, filter: StoryFilter, crop: CropRect?, startMs: Long, endMs: Long): Uri = withContext(Dispatchers.Main) {
-        val file = newFile("mp4")
-        suspendCancellableCoroutine { continuation ->
-            val encoder = DefaultEncoderFactory.Builder(context)
-                // Two minutes at this rate stays well under the upload limit.
-                .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(VIDEO_BITRATE).build())
-                .build()
-            val transformer = Transformer.Builder(context)
-                .setVideoMimeType(MimeTypes.VIDEO_H264)
-                .setEncoderFactory(encoder)
-                .addListener(object : Transformer.Listener {
-                    override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                        continuation.resume(uriFor(file))
-                    }
+    private suspend fun exportVideo(source: Uri, filter: StoryFilter, crop: CropRect?, startMs: Long, endMs: Long): Uri =
+        withContext(Dispatchers.Main) {
+            val file = newFile("mp4")
+            suspendCancellableCoroutine { continuation ->
+                val encoder = DefaultEncoderFactory.Builder(context)
+                    // Two minutes at this rate stays well under the upload limit.
+                    .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(VIDEO_BITRATE).build())
+                    .build()
+                val transformer = Transformer.Builder(context)
+                    .setVideoMimeType(MimeTypes.VIDEO_H264)
+                    .setEncoderFactory(encoder)
+                    .addListener(
+                        object : Transformer.Listener {
+                            override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                                continuation.resume(uriFor(file))
+                            }
 
-                    override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
-                        file.delete()
-                        continuation.resumeWithException(com.lambrk.android.core.common.AppException("We couldn't process this video."))
-                    }
-                })
-                .build()
-            val media = MediaItem.Builder()
-                .setUri(source)
-                .setClippingConfiguration(
-                    MediaItem.ClippingConfiguration.Builder().setStartPositionMs(startMs).setEndPositionMs(endMs).build(),
-                )
-                .build()
-            val effects = buildList<Effect> {
-                // Media3 measures a crop from the middle, -1 to 1, with up being positive.
-                if (crop != null) add(Crop(2 * crop.left - 1, 2 * (crop.left + crop.width) - 1, 1 - 2 * (crop.top + crop.height), 1 - 2 * crop.top))
-                if (filter != StoryFilter.ORIGINAL) add(filter.videoEffect())
-            }
-            val item = EditedMediaItem.Builder(media).setEffects(Effects(emptyList(), effects)).build()
-            transformer.start(item, file.absolutePath)
-            continuation.invokeOnCancellation {
-                // Cancellation can arrive on any thread.
-                android.os.Handler(android.os.Looper.getMainLooper()).post { transformer.cancel(); file.delete() }
+                            override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
+                                file.delete()
+                                continuation.resumeWithException(com.lambrk.android.core.common.AppException("We couldn't process this video."))
+                            }
+                        }
+                    )
+                    .build()
+                val media = MediaItem.Builder()
+                    .setUri(source)
+                    .setClippingConfiguration(
+                        MediaItem.ClippingConfiguration.Builder().setStartPositionMs(startMs).setEndPositionMs(endMs).build(),
+                    )
+                    .build()
+                val effects = buildList<Effect> {
+                    // Media3 measures a crop from the middle, -1 to 1, with up being positive.
+                    if (crop != null) add(
+                        Crop(
+                            2 * crop.left - 1,
+                            2 * (crop.left + crop.width) - 1,
+                            1 - 2 * (crop.top + crop.height),
+                            1 - 2 * crop.top
+                        )
+                    )
+                    if (filter != StoryFilter.ORIGINAL) add(filter.videoEffect())
+                }
+                val item = EditedMediaItem.Builder(media).setEffects(Effects(emptyList(), effects)).build()
+                transformer.start(item, file.absolutePath)
+                continuation.invokeOnCancellation {
+                    // Cancellation can arrive on any thread.
+                    android.os.Handler(android.os.Looper.getMainLooper()).post { transformer.cancel(); file.delete() }
+                }
             }
         }
-    }
 
     private companion object {
         const val VIDEO_BITRATE = 3_500_000

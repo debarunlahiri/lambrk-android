@@ -89,7 +89,10 @@ fun UploadProgressPill(uploads: List<ActiveUpload>, modifier: Modifier = Modifie
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val title = if (uploads.size > 1) "Uploading ${uploads.size} items" else "Uploading your ${current.label}"
                 Text(title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                Text(if (current.preparing) "Preparing" else "${(current.progress * 100).toInt()}%", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    if (current.preparing) "Preparing" else "${(current.progress * 100).toInt()}%",
+                    style = MaterialTheme.typography.labelLarge
+                )
             }
             LinearWavyProgressIndicator(
                 progress = { current.progress },

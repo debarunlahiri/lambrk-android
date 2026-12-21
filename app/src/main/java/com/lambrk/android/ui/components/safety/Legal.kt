@@ -157,7 +157,9 @@ private fun WebPage(url: String, modifier: Modifier) {
         if (loading || failed) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
                 if (failed) {
-                    ErrorState("We couldn't load this page. Check your connection and try again.", onRetry = { failed = false; web?.reload() })
+                    ErrorState(
+                        "We couldn't load this page. Check your connection and try again.",
+                        onRetry = { failed = false; web?.reload() })
                 } else {
                     LoadingState()
                 }

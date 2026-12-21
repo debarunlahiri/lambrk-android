@@ -34,7 +34,15 @@ private enum class Page { OPTIONS, ABOUT, REPORT }
 /** What can be done about someone else's account. [onChanged] reloads the profile after a block or unblock. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileMenu(user: User, open: Boolean, signedIn: Boolean, onDismiss: () -> Unit, onSignIn: () -> Unit, onChanged: () -> Unit, vm: ProfileMenuViewModel = hiltViewModel()) {
+fun ProfileMenu(
+    user: User,
+    open: Boolean,
+    signedIn: Boolean,
+    onDismiss: () -> Unit,
+    onSignIn: () -> Unit,
+    onChanged: () -> Unit,
+    vm: ProfileMenuViewModel = hiltViewModel()
+) {
     val s by vm.state.collectAsStateWithLifecycle()
     val c = Lambrk.colors
     val context = LocalContext.current
@@ -58,9 +66,14 @@ fun ProfileMenu(user: User, open: Boolean, signedIn: Boolean, onDismiss: () -> U
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 20.dp)) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()
+                .padding(start = 12.dp, end = 12.dp, bottom = 20.dp)
+        ) {
             fun then(action: () -> Unit) {
-                if (signedIn) action() else { onDismiss(); onSignIn() }
+                if (signedIn) action() else {
+                    onDismiss(); onSignIn()
+                }
             }
             when (page) {
                 Page.OPTIONS -> {
@@ -76,15 +89,17 @@ fun ProfileMenu(user: User, open: Boolean, signedIn: Boolean, onDismiss: () -> U
                     val restricted = "restrict" in s.on
                     MenuRow(Fa.EyeSlash, if (restricted) "Unrestrict $name" else "Restrict $name") {
                         then {
-                            if (restricted) { vm.set(user.id, "restrict", false, "$name is no longer restricted") {}; onDismiss() }
-                            else confirm = "restrict"
+                            if (restricted) {
+                                vm.set(user.id, "restrict", false, "$name is no longer restricted") {}; onDismiss()
+                            } else confirm = "restrict"
                         }
                     }
                     val blocked = "block" in s.on
                     MenuRow(Fa.Lock, if (blocked) "Unblock $name" else "Block $name", tint = c.error) {
                         then {
-                            if (blocked) { vm.set(user.id, "block", false, "$name is unblocked", onChanged); onDismiss() }
-                            else confirm = "block"
+                            if (blocked) {
+                                vm.set(user.id, "block", false, "$name is unblocked", onChanged); onDismiss()
+                            } else confirm = "block"
                         }
                     }
                     MenuRow(Fa.Shield, "Report", tint = c.error) { then { page = Page.REPORT } }
@@ -117,8 +132,12 @@ fun ProfileMenu(user: User, open: Boolean, signedIn: Boolean, onDismiss: () -> U
         "restrict" -> ConfirmDialog(
             "Restrict $name?",
             "You won't get notifications from them, and their comments on your posts will only be visible to them and you. They aren't told.",
-            "Restrict", { vm.set(user.id, "restrict", true, "$name is restricted") {}; onDismiss() }, { confirm = null }, destructive = false,
+            "Restrict",
+            { vm.set(user.id, "restrict", true, "$name is restricted") {}; onDismiss() },
+            { confirm = null },
+            destructive = false,
         )
+
         "block" -> ConfirmDialog(
             "Block $name?",
             "Neither of you will see the other's posts or be able to message or follow. You can undo this in Settings.",

@@ -67,9 +67,22 @@ fun WebLinkCard(preview: WebPreview, content: Color, onClick: () -> Unit, onLong
             AsyncImage(preview.imageUrl, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().aspectRatio(1.91f))
         }
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(preview.title, color = content, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                preview.title,
+                color = content,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
             preview.description?.let {
-                Text(it, color = content.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    it,
+                    color = content.copy(alpha = 0.7f),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             Text(preview.siteName, color = content.copy(alpha = 0.6f), style = MaterialTheme.typography.labelSmall, maxLines = 1)
         }
@@ -91,10 +104,12 @@ fun LinkCard(link: LambrkLink, preview: LinkPreview, content: Color) {
             LinkPreview.Loading -> Box(Modifier.fillMaxWidth().height(96.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(Modifier.size(22.dp), color = content, strokeWidth = 2.dp)
             }
+
             LinkPreview.Unavailable -> Text(
                 if (link.isProfile) "This profile isn't available" else "This post isn't available",
                 color = content.copy(alpha = 0.7f), modifier = Modifier.padding(14.dp),
             )
+
             is LinkPreview.OfPost -> PostPreview(preview.post, content)
             is LinkPreview.OfProfile -> ProfilePreview(preview.user, content)
         }
@@ -106,27 +121,60 @@ private fun PostPreview(post: Post, content: Color) {
     val media = post.media.firstOrNull()
     val openProfile = LocalOpenProfile.current
     // The author opens their profile; the rest of the card opens the post.
-    Row(Modifier.fillMaxWidth().clickable(onClickLabel = "View profile") { openProfile(post.author.username) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClickLabel = "View profile") { openProfile(post.author.username) }.padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         UserAvatar(post.author, 30.dp)
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
-            Text(post.author.displayName, color = content, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                post.author.displayName,
+                color = content,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
             Text("@${post.author.username}", color = content.copy(alpha = 0.6f), style = MaterialTheme.typography.labelSmall, maxLines = 1)
         }
-        if (post.isLoopMix) Text("LoopMix", color = content.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+        if (post.isLoopMix) Text(
+            "LoopMix",
+            color = content.copy(alpha = 0.7f),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold
+        )
     }
     if (media != null) {
-        Box(Modifier.fillMaxWidth().aspectRatio(if (post.isLoopMix) 3f / 4f else 1f).background(Color.Black), contentAlignment = Alignment.Center) {
-            AsyncImage(if (media.isVideo) media.thumbnailUrl else media.url, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(if (post.isLoopMix) 3f / 4f else 1f).background(Color.Black),
+            contentAlignment = Alignment.Center
+        ) {
+            AsyncImage(
+                if (media.isVideo) media.thumbnailUrl else media.url,
+                null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize()
+            )
             if (media.isVideo) {
-                Box(Modifier.size(52.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.size(52.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)),
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(Fa.Play, "Video", tint = Color.White, modifier = Modifier.size(20.dp))
                 }
             }
         }
     }
     if (post.content.isNotBlank()) {
-        Text(post.content, color = content, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp))
+        Text(
+            post.content,
+            color = content,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)
+        )
     }
     ViewButton(if (post.isLoopMix) "Watch" else "View post", content)
 }
@@ -136,10 +184,22 @@ private fun ProfilePreview(user: User, content: Color) {
     Column(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         UserAvatar(user, 72.dp)
         Spacer(Modifier.height(8.dp))
-        Text(user.displayName, color = content, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            user.displayName,
+            color = content,
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
         Text("@${user.username}", color = content.copy(alpha = 0.6f), style = MaterialTheme.typography.bodySmall)
         user.followerCount?.let {
-            Text("${compact(it)} followers", color = content.copy(alpha = 0.6f), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 2.dp))
+            Text(
+                "${compact(it)} followers",
+                color = content.copy(alpha = 0.6f),
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(top = 2.dp)
+            )
         }
         ViewButton("View profile", content)
     }

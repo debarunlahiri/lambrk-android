@@ -21,7 +21,11 @@ fun absoluteUrl(url: String?): String? = when {
 /** 1 / -1 / "upvote" / "downvote" → "UPVOTE" / "DOWNVOTE" (understood by Vote.from). */
 fun JsonElement?.toVoteString(): String? {
     val p = this as? JsonPrimitive ?: return null
-    p.intOrNull?.let { return when { it > 0 -> "UPVOTE"; it < 0 -> "DOWNVOTE"; else -> null } }
+    p.intOrNull?.let {
+        return when {
+            it > 0 -> "UPVOTE"; it < 0 -> "DOWNVOTE"; else -> null
+        }
+    }
     return when (p.content.lowercase()) {
         "upvote", "like" -> "UPVOTE"
         "downvote", "dislike" -> "DOWNVOTE"

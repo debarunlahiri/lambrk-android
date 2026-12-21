@@ -47,6 +47,7 @@ fun TrackWatching(postId: String, player: Player?, vm: WatchTrackingViewModel = 
             vm.report(postId, position, duration, watched)
             watched = 0
         }
+
         val job = CoroutineScope(Dispatchers.Main.immediate).launch {
             var since = 0L
             var wasPlaying = false

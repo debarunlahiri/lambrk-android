@@ -39,8 +39,32 @@ data class LambrkColors(
     val fill: Brush get() = SolidColor(accent)
 }
 
-private val LightLambrk = LambrkColors(LightBackground, LightForeground, LightCard, LightMuted, LightAccent, LightAccent2, LightOnAccent, LightSurface, LightBorder, LightError, LightSuccess)
-private val DarkLambrk = LambrkColors(DarkBackground, DarkForeground, DarkCard, DarkMuted, DarkAccent, DarkAccent2, DarkOnAccent, DarkSurface, DarkBorder, DarkError, DarkSuccess)
+private val LightLambrk = LambrkColors(
+    LightBackground,
+    LightForeground,
+    LightCard,
+    LightMuted,
+    LightAccent,
+    LightAccent2,
+    LightOnAccent,
+    LightSurface,
+    LightBorder,
+    LightError,
+    LightSuccess
+)
+private val DarkLambrk = LambrkColors(
+    DarkBackground,
+    DarkForeground,
+    DarkCard,
+    DarkMuted,
+    DarkAccent,
+    DarkAccent2,
+    DarkOnAccent,
+    DarkSurface,
+    DarkBorder,
+    DarkError,
+    DarkSuccess
+)
 
 /** Material 3 Expressive shape scale: rounder corners than baseline M3. */
 val LambrkShapes = Shapes(
@@ -90,7 +114,11 @@ fun LambrkTheme(
     CompositionLocalProvider(LocalLambrkColors provides c) {
         // Expressive: components spring and overshoot a little instead of easing to a stop.
         MaterialExpressiveTheme(
-            colorScheme = scheme, motionScheme = MotionScheme.expressive(), typography = Typography, shapes = LambrkShapes, content = content,
+            colorScheme = scheme,
+            motionScheme = MotionScheme.expressive(),
+            typography = Typography,
+            shapes = LambrkShapes,
+            content = content,
         )
     }
 }

@@ -95,7 +95,12 @@ internal fun Bubble(
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
         if (senderName != null) {
-            Text(senderName, style = MaterialTheme.typography.labelSmall, color = c.muted, modifier = Modifier.padding(start = 12.dp, bottom = 3.dp))
+            Text(
+                senderName,
+                style = MaterialTheme.typography.labelSmall,
+                color = c.muted,
+                modifier = Modifier.padding(start = 12.dp, bottom = 3.dp)
+            )
         }
         Column(
             Modifier
@@ -122,9 +127,18 @@ internal fun Bubble(
                 Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Fa.ForwardArrow, null, tint = onBubble.copy(alpha = 0.6f), modifier = Modifier.size(11.dp))
                     // A second arrow, overlapping the first.
-                    if (m.forwardedManyTimes) Icon(Fa.ForwardArrow, null, tint = onBubble.copy(alpha = 0.6f), modifier = Modifier.offset(x = (-5).dp).size(11.dp))
+                    if (m.forwardedManyTimes) Icon(
+                        Fa.ForwardArrow,
+                        null,
+                        tint = onBubble.copy(alpha = 0.6f),
+                        modifier = Modifier.offset(x = (-5).dp).size(11.dp)
+                    )
                     Spacer(Modifier.width(5.dp))
-                    Text(if (m.forwardedManyTimes) "Forwarded many times" else "Forwarded", style = MaterialTheme.typography.labelSmall, color = onBubble.copy(alpha = 0.6f))
+                    Text(
+                        if (m.forwardedManyTimes) "Forwarded many times" else "Forwarded",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = onBubble.copy(alpha = 0.6f)
+                    )
                 }
             }
             m.replyTo?.let { quoted ->
@@ -139,8 +153,20 @@ internal fun Bubble(
                 ) {
                     Box(Modifier.width(3.dp).fillMaxHeight().background(onBubble.copy(alpha = 0.6f)))
                     Column(Modifier.weight(1f, fill = false).padding(horizontal = 10.dp, vertical = 8.dp)) {
-                        Text("@${quoted.senderUsername}", color = onBubble, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
-                        Text(quoted.text, color = onBubble.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            "@${quoted.senderUsername}",
+                            color = onBubble,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                        Text(
+                            quoted.text,
+                            color = onBubble.copy(alpha = 0.7f),
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                     val icon = when (quoted.type) {
                         MessageType.VIDEO -> Fa.Play
@@ -149,9 +175,17 @@ internal fun Bubble(
                         else -> null
                     }
                     if (quotedImage != null) {
-                        AsyncImage(quotedImage, null, contentScale = ContentScale.Crop, modifier = Modifier.padding(6.dp).size(48.dp).clip(RoundedCornerShape(8.dp)))
+                        AsyncImage(
+                            quotedImage,
+                            null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.padding(6.dp).size(48.dp).clip(RoundedCornerShape(8.dp))
+                        )
                     } else if (icon != null) {
-                        Box(Modifier.padding(6.dp).size(48.dp).clip(RoundedCornerShape(8.dp)).background(onBubble.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier.padding(6.dp).size(48.dp).clip(RoundedCornerShape(8.dp)).background(onBubble.copy(alpha = 0.1f)),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Icon(icon, null, tint = onBubble, modifier = Modifier.size(18.dp))
                         }
                     }
@@ -166,26 +200,55 @@ internal fun Bubble(
                     }
                 } else {
                     val ratio = if (m.width > 0 && m.height > 0) (m.width.toFloat() / m.height).coerceIn(0.6f, 1.8f) else 1f
-                    AsyncImage(m.attachmentUrl, m.fileName, contentScale = ContentScale.Crop, modifier = Modifier.width(250.dp).aspectRatio(ratio))
+                    AsyncImage(
+                        m.attachmentUrl,
+                        m.fileName,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.width(250.dp).aspectRatio(ratio)
+                    )
                 }
-                MessageType.VIDEO -> Box(Modifier.width(250.dp).aspectRatio(16f / 10f).background(Color.Black), contentAlignment = Alignment.Center) {
+
+                MessageType.VIDEO -> Box(
+                    Modifier.width(250.dp).aspectRatio(16f / 10f).background(Color.Black),
+                    contentAlignment = Alignment.Center
+                ) {
                     if (opening) ProgressRing(openingProgress)
-                    else Box(Modifier.size(52.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
+                    else Box(
+                        Modifier.size(52.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Icon(Fa.Play, "Play video", tint = Color.White, modifier = Modifier.size(20.dp))
                     }
-                    Text("Video · ${fileSize(m.fileSize)}", color = Color.White, style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.BottomStart).padding(10.dp))
+                    Text(
+                        "Video · ${fileSize(m.fileSize)}",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.align(Alignment.BottomStart).padding(10.dp)
+                    )
                 }
+
                 MessageType.FILE -> Row(Modifier.padding(12.dp).width(240.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(content.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(content.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center
+                    ) {
                         if (opening) ProgressRing(openingProgress, Modifier.size(42.dp))
                         else Icon(Fa.Folder, null, tint = content, modifier = Modifier.size(20.dp))
                     }
                     Spacer(Modifier.width(10.dp))
                     Column {
-                        Text(m.fileName ?: "Document", color = content, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            m.fileName ?: "Document",
+                            color = content,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         Text(fileSize(m.fileSize), color = content.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
                     }
                 }
+
                 MessageType.LOCATION, MessageType.LIVE_LOCATION -> LocationCard(m, mine, content, onStopLive)
                 MessageType.TEXT -> {
                     val link = if (m.isDeleted) null else LambrkLink.find(m.content)
@@ -280,6 +343,7 @@ internal fun summary(m: ChatMessage, previews: Map<String, LinkPreview>): String
             else -> "Sent a post"
         }
     } ?: m.content
+
     MessageType.IMAGE -> "Photo"
     MessageType.GIF -> "GIF"
     MessageType.VIDEO -> "Video"
@@ -342,7 +406,15 @@ private fun LocationCard(m: ChatMessage, mine: Boolean, content: Color, onStopLi
         Box(Modifier.fillMaxWidth().height(160.dp).background(content.copy(alpha = 0.08f))) {
             val lat = m.latitude
             val lon = m.longitude
-            if (lat != null && lon != null) GoogleMap(lat, lon, m.senderAvatarUrl, m.senderUsername, Modifier.fillMaxSize(), status = if (active) movement(m) else null, speed = if (active) m.liveSpeed else null)
+            if (lat != null && lon != null) GoogleMap(
+                lat,
+                lon,
+                m.senderAvatarUrl,
+                m.senderUsername,
+                Modifier.fillMaxSize(),
+                status = if (active) movement(m) else null,
+                speed = if (active) m.liveSpeed else null
+            )
         }
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
             Text(
@@ -360,7 +432,12 @@ private fun LocationCard(m: ChatMessage, mine: Boolean, content: Color, onStopLi
             }
             Text(detail, color = content.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
             Text("View location", color = content, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
-            if (active && mine) TextButton(onClick = onStopLive, contentPadding = PaddingValues(0.dp)) { Text("Stop sharing", color = Lambrk.colors.error) }
+            if (active && mine) TextButton(onClick = onStopLive, contentPadding = PaddingValues(0.dp)) {
+                Text(
+                    "Stop sharing",
+                    color = Lambrk.colors.error
+                )
+            }
         }
     }
 }

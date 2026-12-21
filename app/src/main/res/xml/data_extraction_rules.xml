@@ -1,12 +1,19 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Sign-in tokens never leave the device (Android 12+). -->
+<?xml version="1.0" encoding="utf-8"?><!-- Sign-in tokens never leave the device (Android 12+). -->
 <data-extraction-rules>
-    <cloud-backup>
-        <exclude domain="file" path="datastore/lambrk_session.preferences_pb" />
-        <exclude domain="sharedpref" path="lambrk_accounts.xml" />
-    </cloud-backup>
-    <device-transfer>
-        <exclude domain="file" path="datastore/lambrk_session.preferences_pb" />
-        <exclude domain="sharedpref" path="lambrk_accounts.xml" />
-    </device-transfer>
+  <cloud-backup>
+    <exclude
+      domain="file"
+      path="datastore/lambrk_session.preferences_pb" />
+    <exclude
+      domain="sharedpref"
+      path="lambrk_accounts.xml" />
+  </cloud-backup>
+  <device-transfer>
+    <exclude
+      domain="file"
+      path="datastore/lambrk_session.preferences_pb" />
+    <exclude
+      domain="sharedpref"
+      path="lambrk_accounts.xml" />
+  </device-transfer>
 </data-extraction-rules>

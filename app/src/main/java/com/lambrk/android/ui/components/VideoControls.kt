@@ -85,8 +85,10 @@ fun VideoControls(
     var buffering by remember(player) { mutableStateOf(false) }
     var muted by remember(player) { mutableStateOf(player.volume == 0f) }
     var speed by remember(player) { mutableFloatStateOf(player.playbackParameters.speed) }
+
     /** Fraction under the finger while scrubbing. */
     var scrub by remember { mutableStateOf<Float?>(null) }
+
     /** "-10s" / "+10s" flash after a double-tap. */
     var skipped by remember { mutableStateOf<Pair<Long, Int>?>(null) }
     var taps by remember { mutableIntStateOf(0) }
@@ -160,7 +162,12 @@ fun VideoControls(
                         .clickable { onPausedChange(!paused) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(if (paused) Fa.Play else Fa.Pause, if (paused) "Play" else "Pause", tint = Color.White, modifier = Modifier.size(26.dp))
+                    Icon(
+                        if (paused) Fa.Play else Fa.Pause,
+                        if (paused) "Play" else "Pause",
+                        tint = Color.White,
+                        modifier = Modifier.size(26.dp)
+                    )
                 }
                 if (onPrevious != null || onNext != null) SkipButton(Icons.Filled.SkipNext, "Next video", onNext)
             }
@@ -189,7 +196,12 @@ fun VideoControls(
         }
 
         // While scrubbing the time stays up, however long the finger rests.
-        AnimatedVisibility(visible || scrub != null, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter)) {
+        AnimatedVisibility(
+            visible || scrub != null,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -208,15 +220,26 @@ fun VideoControls(
                     TextButton(onClick = { choosingSpeed = true }) {
                         Text(speedLabel(speed), color = Color.White, fontWeight = FontWeight.Bold)
                     }
-                    IconButton(onClick = {
-                        muted = !muted
-                        player.volume = if (muted) 0f else 1f
-                    }) {
-                        Icon(if (muted) Fa.VolumeOff else Fa.VolumeOn, if (muted) "Unmute" else "Mute", tint = Color.White, modifier = Modifier.size(20.dp))
+                    IconButton(
+                        onClick = {
+                            muted = !muted
+                            player.volume = if (muted) 0f else 1f
+                        }
+                    ) {
+                        Icon(
+                            if (muted) Fa.VolumeOff else Fa.VolumeOn,
+                            if (muted) "Unmute" else "Mute",
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                     if (onToggleStretch != null) {
                         IconButton(onClick = onToggleStretch) {
-                            Icon(Icons.Filled.AspectRatio, if (stretched) "Fit to screen" else "Stretch to fill", tint = if (stretched) EdgePlayed else Color.White)
+                            Icon(
+                                Icons.Filled.AspectRatio,
+                                if (stretched) "Fit to screen" else "Stretch to fill",
+                                tint = if (stretched) EdgePlayed else Color.White
+                            )
                         }
                     }
                     if (onToggleFullscreen != null) {

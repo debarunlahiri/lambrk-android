@@ -22,6 +22,7 @@ class RootViewModel @Inject constructor(
     private val updates: com.lambrk.android.core.update.AppUpdates,
 ) : ViewModel() {
     val update = updates.available
+
     /** "Later" holds until the app is next started. */
     var updatePutOff by mutableStateOf(false)
     fun checkForUpdate() {

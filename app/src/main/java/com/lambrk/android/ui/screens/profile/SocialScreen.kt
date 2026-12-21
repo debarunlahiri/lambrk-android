@@ -29,15 +29,33 @@ fun SocialScreen(nav: AppNavigator, vm: SocialViewModel = hiltViewModel()) {
     Scaffold(topBar = { LambrkTopBar("@${vm.route.username}", onBack = nav::back) }) { padding ->
         Column(Modifier.padding(padding)) {
             TabRow(selectedTabIndex = s.tab, containerColor = Lambrk.colors.background) {
-                listOf("Followers", "Following", "Friends").forEachIndexed { i, t -> Tab(s.tab == i, { vm.selectTab(i) }, text = { Text(t) }) }
+                listOf("Followers", "Following", "Friends").forEachIndexed { i, t ->
+                    Tab(
+                        s.tab == i,
+                        { vm.selectTab(i) },
+                        text = { Text(t) })
+                }
             }
             SlidingTabContent(selectedIndex = s.tab) {
                 LazyColumn(state = list, contentPadding = PaddingValues(bottom = 32.dp), modifier = Modifier.fillMaxSize()) {
                     when {
                         s.loading -> item { LoadingState() }
                         s.error != null && s.users.isEmpty() -> item { ErrorState(s.error!!, { vm.load(reset = true) }) }
-                        s.users.isEmpty() -> item { EmptyState("It's a little lonely here", "No one to show yet. Connections will pop up here", EmptyArt.People) }
-                        else -> items(s.users, key = { it.id }) { u -> Box(Modifier.animateItem()) { UserRow(u, { nav.user(u.username) }) } }
+                        s.users.isEmpty() -> item {
+                            EmptyState(
+                                "It's a little lonely here",
+                                "No one to show yet. Connections will pop up here",
+                                EmptyArt.People
+                            )
+                        }
+
+                        else -> items(s.users, key = { it.id }) { u ->
+                            Box(Modifier.animateItem()) {
+                                UserRow(
+                                    u,
+                                    { nav.user(u.username) })
+                            }
+                        }
                     }
                 }
             }
