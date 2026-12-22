@@ -31,7 +31,7 @@ class PictureInPicture(val active: Boolean, val enter: (() -> Unit)?)
 fun rememberPictureInPicture(
     player: Player?,
     bounds: Rect?,
-    /** False once this video has been handed to another player. */
+    /** False once this video has been handed on, or its page is no longer the one on top. */
     enabled: Boolean = true,
     onFullScreen: () -> Unit,
 ): PictureInPicture {
@@ -77,7 +77,7 @@ fun rememberPictureInPicture(
     LaunchedEffect(playing, size, bounds, enabled) {
         if (!enabled) return@LaunchedEffect
         owner = token
-        activity.setPictureInPictureParams(params(size, bounds, playing, actions))
+        activity.update(params(size, bounds, playing, actions))
     }
 
     val latest by rememberUpdatedState({ params(size, bounds, playing, actions) })
@@ -85,7 +85,7 @@ fun rememberPictureInPicture(
     DisposableEffect(activity) {
         // Android 12+ enters by itself (see the params); older versions have to be told.
         val leaving = Runnable {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && isPlaying && isEnabled) activity.enterPictureInPictureMode(latest())
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && isPlaying && isEnabled) activity.enter(latest())
         }
         activity.addOnUserLeaveHintListener(leaving)
         onDispose {
@@ -93,12 +93,23 @@ fun rememberPictureInPicture(
             // Other screens must not shrink into a window, unless another player has taken over.
             if (owner === token) {
                 owner = null
-                activity.setPictureInPictureParams(params(VideoSize.UNKNOWN, null, false, emptyList()))
+                activity.update(params(VideoSize.UNKNOWN, null, false, emptyList()))
             }
         }
     }
 
-    return PictureInPicture(active) { activity.enterPictureInPictureMode(latest()) }
+    return PictureInPicture(active) { activity.enter(latest()) }
+}
+
+// Android throws when the window's shape is changed too often; a missed update is no reason to crash.
+@RequiresApi(Build.VERSION_CODES.O)
+private fun ComponentActivity.update(params: PictureInPictureParams) {
+    runCatching { setPictureInPictureParams(params) }
+}
+
+@RequiresApi(Build.VERSION_CODES.O)
+private fun ComponentActivity.enter(params: PictureInPictureParams) {
+    runCatching { enterPictureInPictureMode(params) }
 }
 
 /** Which player last set up the floating window. */
@@ -118,12 +129,15 @@ private fun fullScreenAction(activity: ComponentActivity): RemoteAction {
 @RequiresApi(Build.VERSION_CODES.O)
 private fun params(size: VideoSize, bounds: Rect?, autoEnter: Boolean, actions: List<RemoteAction>): PictureInPictureParams {
     val known = size.width > 0 && size.height > 0
-    // Android refuses shapes narrower or wider than 2.39 to 1.
-    val ratio = if (known) (size.width.toFloat() / size.height).coerceIn(0.42f, 2.38f) else 16f / 9f
     return PictureInPictureParams.Builder()
-        .setAspectRatio(Rational((ratio * 1000).toInt(), 1000))
         .setActions(actions)
         .apply {
+            // Left alone until the shape is known, as changes of shape are rationed.
+            // Android refuses shapes narrower or wider than 2.39 to 1.
+            if (known) {
+                val ratio = (size.width.toFloat() / size.height).coerceIn(0.42f, 2.38f)
+                setAspectRatio(Rational((ratio * 1000).toInt(), 1000))
+            }
             if (bounds != null) setSourceRectHint(bounds)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setAutoEnterEnabled(autoEnter)
         }

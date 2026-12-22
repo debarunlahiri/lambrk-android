@@ -15,7 +15,7 @@ import com.lambrk.android.BuildConfig
 object AppConfig {
 
     /** true = production server, false = development server on your Mac. */
-    const val IS_PRODUCTION = false
+    const val IS_PRODUCTION = true
 
     /** Your Mac's IP on the local network (System Settings > Wi-Fi > Details > IP address). */
     const val LOCAL_IP = "192.168.0.135"

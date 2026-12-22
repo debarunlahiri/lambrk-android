@@ -42,6 +42,8 @@ fun VideoPlayer(
     onToggleFullscreen: (() -> Unit)? = null,
     /** Raise this to start the video again, undoing a pause. */
     resumeRequest: Int = 0,
+    /** Raise this to pause the video, as the controls would. */
+    pauseRequest: Int = 0,
     /** Rounds the video's own corners; a clip around it doesn't reach the video surface on every phone. */
     cornerRadius: Dp = 0.dp,
     /** Fill the space even if that changes the picture's shape. */
@@ -64,6 +66,7 @@ fun VideoPlayer(
     // What the person chose with the controls; swiping back to a paused video keeps it paused.
     var paused by remember(url) { mutableStateOf(false) }
     LaunchedEffect(resumeRequest) { if (resumeRequest > 0) paused = false }
+    LaunchedEffect(pauseRequest) { if (pauseRequest > 0) paused = true }
     com.lambrk.android.core.media.KeepPlaying(player, wanted = playWhenReady && !paused, whilePaused = playWhilePaused)
     LaunchedEffect(muted) { player.volume = if (muted) 0f else 1f }
 

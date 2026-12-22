@@ -1,6 +1,9 @@
 package com.lambrk.android.ui.screens.watch
 
 import android.graphics.Rect
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -29,16 +32,21 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.currentBackStackEntryAsState
+import coil3.compose.AsyncImage
+import com.lambrk.android.core.media.PlaybackNotification
 import com.lambrk.android.ui.base.CollectEvents
 import com.lambrk.android.ui.components.*
 import com.lambrk.android.ui.components.share.toShareItem
@@ -51,11 +59,15 @@ import com.lambrk.android.ui.components.watch.Details
 import com.lambrk.android.ui.components.watch.EndScreen
 import com.lambrk.android.ui.components.watch.MiniVideo
 import com.lambrk.android.ui.components.watch.RelatedRow
+import com.lambrk.android.ui.components.watch.arrivingVideo
 import com.lambrk.android.ui.components.watch.miniVideo
+import com.lambrk.android.ui.components.watch.movingFrom
+import com.lambrk.android.ui.components.watch.videoTitle
 import com.lambrk.android.ui.components.watch.rememberFullscreen
 import com.lambrk.android.ui.components.watch.rememberPictureInPicture
 import com.lambrk.android.ui.navigation.AnalyticsRoute
 import com.lambrk.android.ui.navigation.AppNavigator
+import com.lambrk.android.ui.navigation.LambrkMotion
 import com.lambrk.android.ui.navigation.VideoWatchRoute
 import com.lambrk.android.ui.theme.Lambrk
 import com.lambrk.android.ui.viewmodels.post.PostDetailViewModel
@@ -119,6 +131,15 @@ fun VideoWatchScreen(nav: AppNavigator, mediaIndex: Int, startFullScreen: Boolea
 
     var bounds by remember { mutableStateOf<Rect?>(null) }
 
+    // Opened from the mini player: the video grows from there, a still picture until it has arrived.
+    val arrival = remember { arrivingVideo }
+    val grown = remember { Animatable(if (arrival == null) 1f else 0f) }
+    var showing by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        grown.animateTo(1f, tween(LambrkMotion.MEDIUM, easing = LambrkMotion.Emphasized))
+        arrivingVideo = null
+    }
+
     /** Asked for from the floating window; acted on once the app is full size again. */
     var goFull by rememberSaveable { mutableStateOf(startFullScreen) }
 
@@ -128,8 +149,24 @@ fun VideoWatchScreen(nav: AppNavigator, mediaIndex: Int, startFullScreen: Boolea
     // Only one video at a time: this page replaces whatever was in the mini player.
     LaunchedEffect(Unit) { miniVideo = null }
     var resumes by remember { mutableIntStateOf(0) }
-    val pip = rememberPictureInPicture(player, bounds, enabled = !minimized) { goFull = true; resumes++ }
+    val entry by nav.controller.currentBackStackEntryAsState()
+    // While one video's page gives way to another both are composed; only the one on top may float.
+    val pageId = (LocalLifecycleOwner.current as? NavBackStackEntry)?.id
+    val onTop = entry?.id == pageId
+    val pip = rememberPictureInPicture(player, bounds, enabled = !minimized && onTop) { goFull = true; resumes++ }
     val full = rememberFullscreen(player, pip.active)
+    var pauses by remember { mutableIntStateOf(0) }
+    post?.let {
+        PlaybackNotification(
+            player, it.videoTitle(), it.author.displayName,
+            (it.media.getOrNull(mediaIndex)?.takeIf { m -> m.isVideo } ?: it.media.firstOrNull { m -> m.isVideo })?.thumbnailUrl,
+            onPlay = { resumes++ },
+            onPause = { pauses++ },
+            enabled = !minimized && onTop,
+            onPrevious = if (nav.hasPreviousVideo()) nav::back else null,
+            onNext = nextVideo?.let { next -> { watch(next.id, next.media.indexOfFirst { m -> m.isVideo }) } },
+        )
+    }
     val fullScreen by rememberUpdatedState(full)
     LaunchedEffect(goFull, pip.active) {
         if (goFull && !pip.active) {
@@ -152,7 +189,6 @@ fun VideoWatchScreen(nav: AppNavigator, mediaIndex: Int, startFullScreen: Boolea
     var pulled by remember { mutableFloatStateOf(0f) }
     // Leaving for another part of the app (back, ✕, a profile) takes a playing video along in the mini
     // player. Going to another video doesn't, and neither does leaving one that is paused or finished.
-    val entry by nav.controller.currentBackStackEntryAsState()
     LaunchedEffect(entry) {
         val there = entry?.destination ?: return@LaunchedEffect
         if (there.hasRoute<VideoWatchRoute>() || minimized) return@LaunchedEffect
@@ -160,23 +196,41 @@ fun VideoWatchScreen(nav: AppNavigator, mediaIndex: Int, startFullScreen: Boolea
         val shown = post?.media?.getOrNull(mediaIndex)?.takeIf { it.isVideo } ?: post?.media?.firstOrNull { it.isVideo }
         if (post != null && shown != null && current.playWhenReady && current.playbackState != Player.STATE_ENDED) {
             miniVideo = MiniVideo(post.id, mediaIndex, shown.url, startAtMs = current.currentPosition.coerceAtLeast(0L), paused = false)
+                .also {
+                    it.title = post.videoTitle()
+                    it.author = post.author.displayName
+                    it.leaving(bounds, shown.thumbnailUrl)
+                }
             minimized = true
         }
     }
     val minimize by rememberUpdatedState(
-        {
+        { drop: Float ->
             val shown = post?.media?.getOrNull(mediaIndex)?.takeIf { it.isVideo } ?: post?.media?.firstOrNull { it.isVideo }
             if (post != null && shown != null && !minimized) {
                 miniVideo = MiniVideo(
                     post.id, mediaIndex, shown.url,
                     startAtMs = player?.currentPosition?.coerceAtLeast(0L) ?: vm.resumeAt,
                     paused = player?.playWhenReady == false,
-                )
+                ).also {
+                    it.title = post.videoTitle()
+                    it.author = post.author.displayName
+                    it.leaving(bounds, shown.thumbnailUrl, drop)
+                }
                 minimized = true
                 nav.closeVideos()
             }
         },
     )
+    // ✕ and back: a playing video shrinks into the mini player, any other just closes.
+    val leave = {
+        val current = player
+        if (current != null && current.playWhenReady && current.playbackState != Player.STATE_ENDED &&
+            post?.media?.any { it.isVideo } == true
+        ) minimize(0f) else nav.closeVideos()
+    }
+    // With another video underneath, back goes to that one as usual.
+    BackHandler(enabled = onTop && !full.active && !showComments && !nav.hasPreviousVideo(), onBack = leave)
 
     Scaffold(
         contentWindowInsets = if (full.active) WindowInsets(0) else ScaffoldDefaults.contentWindowInsets,
@@ -198,15 +252,23 @@ fun VideoWatchScreen(nav: AppNavigator, mediaIndex: Int, startFullScreen: Boolea
                         val r = it.boundsInWindow()
                         if (!pip.active) bounds = Rect(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt())
                     }
+                    // After the measuring above, which is of where the video ends up.
+                    .movingFrom(
+                        arrival?.from,
+                        bounds?.let {
+                            androidx.compose.ui.geometry.Rect(it.left.toFloat(), it.top.toFloat(), it.right.toFloat(), it.bottom.toFloat())
+                        },
+                    ) { grown.value }
                     // Ahead of the offset, so the finger isn't measured against the thing it moves.
                     .pointerInput(Unit) {
                         val enough = 80.dp.toPx()
                         detectVerticalDragGestures(
                             onDragEnd = {
                                 val far = pulled >= enough
+                                val drop = pulled
                                 pulled = 0f
                                 // Pulling down leaves full screen first, then shrinks to the mini player.
-                                if (far) if (fullScreen.active) fullScreen.exit() else minimize()
+                                if (far) if (fullScreen.active) fullScreen.exit() else minimize(drop)
                             },
                             onDragCancel = { pulled = 0f },
                         ) { change, amount ->
@@ -223,7 +285,8 @@ fun VideoWatchScreen(nav: AppNavigator, mediaIndex: Int, startFullScreen: Boolea
                     // The controls pad for the navigation bar, which is nowhere near this player.
                     .consumeWindowInsets(WindowInsets.navigationBars),
             ) {
-                if (video != null) {
+                // A video surface can't be scaled on its way, so the player waits for the move to end.
+                if (video != null && (arrival == null || grown.value == 1f)) {
                     VideoPlayer(
                         video.url,
                         playWhenReady = !minimized && !ended,
@@ -234,6 +297,7 @@ fun VideoWatchScreen(nav: AppNavigator, mediaIndex: Int, startFullScreen: Boolea
                         onToggleFullscreen = full.toggle,
                         playWhilePaused = true,
                         resumeRequest = resumes,
+                        pauseRequest = pauses,
                         zoom = zoom,
                         stretched = stretched,
                         onToggleStretch = if (full.active) ({ stretched = !stretched }) else null,
@@ -243,7 +307,11 @@ fun VideoWatchScreen(nav: AppNavigator, mediaIndex: Int, startFullScreen: Boolea
                         onPrevious = if (nav.hasPreviousVideo()) nav::back else null,
                         onNext = nextVideo?.let { next -> { watch(next.id, next.media.indexOfFirst { it.isVideo }) } },
                         modifier = Modifier.fillMaxSize(),
+                        onFirstFrame = { showing = true },
                     )
+                }
+                if (arrival != null && !showing) {
+                    AsyncImage(arrival.thumbnailUrl, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                 }
                 if (ended && !pip.active) {
                     EndScreen(
@@ -261,7 +329,7 @@ fun VideoWatchScreen(nav: AppNavigator, mediaIndex: Int, startFullScreen: Boolea
                 ) {
                     Box(Modifier.fillMaxSize()) {
                         IconButton(
-                            onClick = { if (full.active) full.exit() else nav.closeVideos() },
+                            onClick = { if (full.active) full.exit() else leave() },
                             modifier = Modifier.align(Alignment.TopStart)
                         ) {
                             Icon(Fa.Close, "Close", tint = Color.White)

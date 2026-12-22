@@ -50,7 +50,6 @@ fun SettingsScreen(nav: AppNavigator, vm: SettingsViewModel = hiltViewModel()) {
     var confirmDelete by remember { mutableStateOf(false) }
     var showTheme by remember { mutableStateOf(false) }
     var showShade by remember { mutableStateOf(false) }
-    var showBirthDate by remember { mutableStateOf(false) }
     var showSafetyReport by remember { mutableStateOf(false) }
     val age: com.lambrk.android.ui.viewmodels.safety.AgeViewModel = hiltViewModel()
     var legal by remember { mutableStateOf<com.lambrk.android.ui.components.safety.LegalPage?>(null) }
@@ -116,12 +115,11 @@ fun SettingsScreen(nav: AppNavigator, vm: SettingsViewModel = hiltViewModel()) {
                 SettingsRow(
                     Fa.User,
                     "Account",
-                    "Edit profile, files, bookmarks, hidden accounts",
+                    "Edit profile, date of birth, files, bookmarks, hidden accounts",
                     onClick = { nav.open(AccountSettingsRoute) })
             }
 
             Group("Safety") {
-                SettingsRow(Fa.User, "Date of birth", "Private, used only to check your age", onClick = { showBirthDate = true })
                 SettingsRow(Fa.Shield, "Report a child safety concern", null, onClick = { showSafetyReport = true })
             }
 
@@ -231,7 +229,6 @@ fun SettingsScreen(nav: AppNavigator, vm: SettingsViewModel = hiltViewModel()) {
         )
     }
     legal?.let { page -> com.lambrk.android.ui.components.safety.LegalDialog(page) { legal = null } }
-    if (showBirthDate) com.lambrk.android.ui.screens.safety.BirthDateDialog(age) { showBirthDate = false }
     if (showSafetyReport) com.lambrk.android.ui.screens.safety.ChildSafetyReportDialog(age) { showSafetyReport = false }
     if (showShade) {
         AlertDialog(

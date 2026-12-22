@@ -6,6 +6,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -16,16 +19,21 @@ import com.lambrk.android.ui.components.settings.Group
 import com.lambrk.android.ui.components.settings.SettingsRow
 import com.lambrk.android.ui.components.settings.SettingsSwitch
 import com.lambrk.android.ui.navigation.*
+import com.lambrk.android.ui.screens.safety.BirthDateDialog
+import com.lambrk.android.ui.viewmodels.safety.AgeViewModel
 import com.lambrk.android.ui.viewmodels.settings.PrivacySettingsViewModel
 import com.lambrk.android.ui.viewmodels.shared.*
 
-/** Profile, files, bookmarks and the accounts you have limited. */
+/** Profile, date of birth, files, bookmarks and the accounts you have limited. */
 @Composable
 fun AccountSettingsScreen(nav: AppNavigator) {
+    var showBirthDate by remember { mutableStateOf(false) }
+    val age: AgeViewModel = hiltViewModel()
     Scaffold(topBar = { LambrkTopBar("Account", onBack = nav::back) }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
             Group("Account") {
                 SettingsRow(Fa.User, "Edit profile", "Name, bio, photos", onClick = { nav.open(EditProfileRoute) })
+                SettingsRow(Fa.User, "Date of birth", "Private, used only to check your age", onClick = { showBirthDate = true })
                 SettingsRow(Fa.Folder, "My files", "Uploaded images and videos", onClick = { nav.open(FilesRoute) })
                 SettingsRow(Fa.Bookmark, "Bookmarks", "Saved posts", onClick = { nav.open(BookmarksRoute) })
                 SettingsRow(
@@ -37,6 +45,7 @@ fun AccountSettingsScreen(nav: AppNavigator) {
             Spacer(Modifier.height(24.dp))
         }
     }
+    if (showBirthDate) BirthDateDialog(age) { showBirthDate = false }
 }
 
 /** Who can see you and reach you; the followers and following options are one step further in. */

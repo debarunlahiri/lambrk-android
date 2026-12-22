@@ -174,7 +174,8 @@ internal fun CommentPill(count: Int, top: List<Comment>, onClick: () -> Unit) {
     }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).clip(CircleShape).background(c.surface)
-            .clickable(onClickLabel = "Open comments", onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
+            .clickable(onClickLabel = "Open comments", onClick = onClick).heightIn(min = 56.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(if (count > 0) compact(count) else "", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
@@ -252,13 +253,15 @@ internal fun CommentsPanel(
     }
 }
 
+/** A post with no title of its own is named by the start of its text. */
+internal fun Post.videoTitle() = title?.takeIf { it.isNotBlank() } ?: content.lineSequence().firstOrNull { it.isNotBlank() } ?: "Video"
+
 /** Title and description; a tap opens and closes it. */
 @Composable
 internal fun Details(post: Post) {
     val c = Lambrk.colors
     var open by rememberSaveable { mutableStateOf(false) }
-    // A post with no title of its own is named by the start of its text.
-    val title = post.title?.takeIf { it.isNotBlank() } ?: post.content.lineSequence().firstOrNull { it.isNotBlank() } ?: "Video"
+    val title = post.videoTitle()
     Column(
         Modifier
             .fillMaxWidth()

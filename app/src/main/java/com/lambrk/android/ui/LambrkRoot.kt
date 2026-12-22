@@ -415,13 +415,16 @@ fun LambrkRoot(vm: RootViewModel = hiltViewModel(), accountsVm: AccountsViewMode
                     }
                 }
             }
-            MiniPlayer(
-                nav,
-                quiet = destination?.let {
-                    it.hasRoute<LoopMixRoute>() || it.hasRoute<LoopMixPlayerRoute>() || it.hasRoute<ComposeRoute>() ||
-                        it.hasRoute<com.lambrk.android.ui.navigation.StoryViewerRoute>()
-                } == true,
-            )
+            // A video's own page has its player; the small one is only for having left it.
+            if (destination?.hasRoute<VideoWatchRoute>() != true) {
+                MiniPlayer(
+                    nav,
+                    quiet = destination?.let {
+                        it.hasRoute<LoopMixRoute>() || it.hasRoute<LoopMixPlayerRoute>() || it.hasRoute<ComposeRoute>() ||
+                            it.hasRoute<com.lambrk.android.ui.navigation.StoryViewerRoute>()
+                    } == true,
+                )
+            }
         }
 
         val savePrompt by accountsVm.savePrompt.collectAsStateWithLifecycle()
